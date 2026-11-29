@@ -664,6 +664,12 @@ async fn claude_line(id: u32) -> Option<usage::ClaudeLine> {
     usage::session_line(id)
 }
 
+/// Id da conversa do Claude Code da aba `id` (o mesmo do coord); `None` antes de ela começar.
+#[tauri::command]
+async fn claude_session(id: u32) -> Option<String> {
+    agent_status::session_id(id)
+}
+
 /// Uso do plano do Claude (5 h e semana), do último `statusLine` das abas do Claude.
 #[tauri::command]
 async fn claude_usage() -> usage::Usage {
@@ -842,6 +848,7 @@ pub fn run() {
             coord_act,
             claude_usage,
             claude_line,
+            claude_session,
             ai_ask,
             review_status,
             review_diff,

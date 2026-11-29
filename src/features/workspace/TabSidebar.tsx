@@ -17,11 +17,12 @@ import { Scroller } from '../../lib/Scroller'
 import { tooltip } from '../../lib/ui'
 import { MAX_PROFILES } from '../../shared/settings'
 import type { Profile, SessionKind } from '../../shared/types'
-import { AGENT_LABEL, type AgentState } from '../agent-status/agentState'
+import { AGENT_LABEL, type AgentState, needsAttention } from '../agent-status/agentState'
 import { TabMenu } from '../context-menu/TabMenu'
 import type { TabMenuAction } from '../context-menu/types'
 import { ProfileEditor } from '../profiles/ProfileEditor'
 import { isPinned, profileColorCss } from '../profiles/profiles'
+import { type PlanProgress, progressLabel } from '../sessions/sessions'
 import { NewShellMenu } from '../shell-profiles/NewShellMenu'
 import { TabKindIcon } from '../tabs/TabKindIcon'
 import { lastLine, MAX_GROUP_NAME, MAX_TAB_LABEL, type Tab, type TabGroup } from '../tabs/tabs'
@@ -67,6 +68,8 @@ interface Props {
   partnerOf: (key: number) => number | undefined
   /** Estado do Claude Code de cada aba (avatar no lugar do ícone). */
   agents?: ReadonlyMap<number, AgentState>
+  /** Plano da tarefa no coord de cada aba do Claude (etapas feitas e a atual). */
+  tasks?: ReadonlyMap<number, PlanProgress>
   /** Arrastar: põe a aba antes de `before` (ou no fim do grupo `group`; `null` = soltas). */
   onReorder: (key: number, before: number | null, group: string | null) => void
   /** Abas que estão digitando junto (digitar em vários painéis): ganham um ícone de transmissão. */
@@ -311,6 +314,9 @@ export function TabSidebar(props: Props) {
     const folder = cwd ?? tab.cwd
     const label = tabLabel(tab, props.shellName)
     const agent = props.agents?.get(tab.key)
+    // Linha de status das abas com o Claude rodando: o que ele faz agora e, com plano no coord, as etapas.
+    const live = agent && agent !== 'off' ? agent : null
+    const task = live ? props.tasks?.get(tab.key) : undefined
     const isActive = tab.key === active
     const partner = props.partnerOf(tab.key)
     return (
@@ -331,7 +337,7 @@ export function TabSidebar(props: Props) {
         onAction={(action) => runTabAction(tab, action)}
         trigger={
           <div
-            className="group/row relative flex max-h-28 animate-row-in flex-col gap-1 overflow-hidden rounded-[10px] p-2.5 text-[12px] text-muted [transition:background-color_140ms_ease-out,color_140ms_ease-out,box-shadow_200ms_ease-out,scale_300ms_var(--spring)] hover:bg-surface-hover active:scale-[0.98] active:duration-60 data-active:bg-bg data-active:text-text data-active:shadow-tab data-closing:pointer-events-none data-closing:max-h-0 data-closing:py-0 data-closing:opacity-0 data-closing:[transition:max-height_180ms_var(--spring-soft),padding_180ms_var(--spring-soft),opacity_120ms_ease-out,translate_180ms_var(--spring-soft)] data-closing:-translate-x-2 motion-reduce:animate-none motion-reduce:active:scale-100 motion-reduce:data-closing:translate-x-0 data-dragging:pointer-events-none data-dragging:z-10 data-dragging:bg-bg data-dragging:text-text data-dragging:shadow-pop data-dragging:[transition:box-shadow_200ms_ease-out] data-dragging:animate-none"
+            className="group/row relative flex max-h-34 animate-row-in flex-col gap-1 overflow-hidden rounded-[10px] p-2.5 text-[12px] text-muted [transition:background-color_140ms_ease-out,color_140ms_ease-out,box-shadow_200ms_ease-out,scale_300ms_var(--spring)] hover:bg-surface-hover active:scale-[0.98] active:duration-60 data-active:bg-bg data-active:text-text data-active:shadow-tab data-closing:pointer-events-none data-closing:max-h-0 data-closing:py-0 data-closing:opacity-0 data-closing:[transition:max-height_180ms_var(--spring-soft),padding_180ms_var(--spring-soft),opacity_120ms_ease-out,translate_180ms_var(--spring-soft)] data-closing:-translate-x-2 motion-reduce:animate-none motion-reduce:active:scale-100 motion-reduce:data-closing:translate-x-0 data-dragging:pointer-events-none data-dragging:z-10 data-dragging:bg-bg data-dragging:text-text data-dragging:shadow-pop data-dragging:[transition:box-shadow_200ms_ease-out] data-dragging:animate-none"
             data-active={isActive || undefined}
             data-closing={closing.has(tab.key) || undefined}
             data-dragging={dragKey === tab.key || undefined}
@@ -383,9 +389,7 @@ export function TabSidebar(props: Props) {
             </span>
           ) : (
             // Sem pasta (Claude Code recém-aberto): o estado no lugar, para o cartão manter as duas linhas.
-            <span className="min-w-0 truncate">
-              {tab.kind === 'claude' ? AGENT_LABEL[agent && agent !== 'off' ? agent : 'idle'] : 'Iniciando…'}
-            </span>
+            <span className="min-w-0 truncate">{tab.kind === 'claude' && !live ? AGENT_LABEL.idle : 'Iniciando…'}</span>
           )}
           {git && (
             <>
@@ -397,6 +401,54 @@ export function TabSidebar(props: Props) {
             </>
           )}
         </span>
+        {live && (
+          <span
+            className="pointer-events-none flex min-w-0 items-center gap-1.5 pl-6.5 text-[11.5px]"
+            title={
+              task
+                ? `${
+                    task.titulo
+                      ? `${task.titulo}
+`
+                      : ''
+                  }${progressLabel(task)}${
+                    task.atual
+                      ? `
+Agora: ${task.atual}`
+                      : ''
+                  }`
+                : undefined
+            }
+          >
+            <span className={`flex-none ${needsAttention(live) ? 'font-medium text-text' : ''}`}>
+              {AGENT_LABEL[live]}
+            </span>
+            {task && (
+              <>
+                <span aria-hidden className="flex-none opacity-50">
+                  ·
+                </span>
+                <span className="flex-none tabular-nums">
+                  {task.done}/{task.total}
+                </span>
+                <span
+                  role="progressbar"
+                  aria-label="Etapas do plano"
+                  aria-valuemin={0}
+                  aria-valuemax={task.total}
+                  aria-valuenow={task.done}
+                  className="h-[3px] w-6 flex-none overflow-hidden rounded-full bg-border"
+                >
+                  <span
+                    className="block h-full rounded-full bg-claude [transition:width_300ms_var(--spring-soft)] motion-reduce:transition-none"
+                    style={{ width: `${Math.round((task.done / task.total) * 100)}%` }}
+                  />
+                </span>
+                {task.atual && <span className="min-w-0 truncate">{task.atual}</span>}
+              </>
+            )}
+          </span>
+        )}
         {tab.note && (
           // A nota numa linha: a última linha é o progresso mais recente (o Claude junta com `termo nota --add`).
           <span className="pointer-events-none flex min-w-0 items-center gap-1.5 pl-6.5 text-[11.5px]" title={tab.note}>
@@ -592,7 +644,8 @@ export function TabSidebar(props: Props) {
             <div data-drop-loose className="flex flex-col items-center">
               <NewShellMenu
                 defaultShell={props.defaultShell}
-                onPick={(kind, shellId) => onNew(kind, undefined, shellId)}
+                onPick={(kind, shellId, dir) => onNew(kind, dir, shellId)}
+                cwd={active == null ? null : info(active).cwd}
                 triggerClassName={RAIL_BUTTON}
                 triggerLabel="Nova aba: escolher o modo"
               >
@@ -697,7 +750,8 @@ export function TabSidebar(props: Props) {
                   </Button>
                   <NewShellMenu
                     defaultShell={props.defaultShell}
-                    onPick={(kind, shellId) => onNew(kind, undefined, shellId)}
+                    onPick={(kind, shellId, dir) => onNew(kind, dir, shellId)}
+                    cwd={active == null ? null : info(active).cwd}
                     triggerClassName="grid size-7 flex-none place-items-center rounded-md text-muted outline-none hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent data-open:bg-surface-hover data-open:text-text"
                     triggerLabel="Nova aba em outro modo"
                   >

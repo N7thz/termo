@@ -1,8 +1,9 @@
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuShortcut, MenuTrigger } from '@ui-sdk/react/menu'
-import { ChevronDown, GitBranch, LayoutGrid, UserRound } from 'lucide-react'
+import { ChevronDown, FolderOpen, GitBranch, LayoutGrid, UserRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { actionButton, menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import type { SessionKind } from '../../shared/types'
+import { pickFolder } from '../folder-picker/pickFolder'
 import { useLayouts } from '../layouts/LayoutsContext'
 import { useRoles } from '../roles/RolesContext'
 import { useOpenWorktrees } from '../worktree/WorktreeContext'
@@ -14,8 +15,10 @@ import { useSshHosts } from './useSshHosts'
 interface Props {
   /** `defaultShell` das configurações (`auto` marca o primeiro da lista). */
   defaultShell: string
-  /** Abre a aba: shell com o id escolhido, ou Claude Code. */
-  onPick: (kind: SessionKind, shellId?: string) => void
+  /** Abre a aba: shell com o id escolhido, ou Claude Code (em `cwd`, se a pessoa escolheu a pasta). */
+  onPick: (kind: SessionKind, shellId?: string, cwd?: string) => void
+  /** Pasta onde o seletor de "Claude Code em outra pasta…" começa (a da aba ativa). */
+  cwd?: string | null
   /** Classe e conteúdo do botão que abre o menu (padrão: a seta ao lado do "+"). */
   triggerClassName?: string
   triggerLabel?: string
@@ -23,6 +26,7 @@ interface Props {
 }
 
 const CLAUDE = '__claude'
+const CLAUDE_IN = '__claude_in'
 const MANAGE_LAYOUTS = '__layouts'
 const WORKTREE = '__worktree'
 const ROLE = '__role:'
@@ -36,6 +40,7 @@ export function NewShellMenu({
   onPick,
   triggerClassName = `${actionButton} px-1.5`,
   triggerLabel = 'Nova aba em outro modo',
+  cwd,
   children,
 }: Props) {
   const shells = useShells()
@@ -49,6 +54,8 @@ export function NewShellMenu({
       onAction={(value) => {
         const v = String(value)
         if (v === CLAUDE) return onPick('claude')
+        if (v === CLAUDE_IN)
+          return void pickFolder('Abrir o Claude Code em…', cwd).then((dir) => dir && onPick('claude', undefined, dir))
         if (v === MANAGE_LAYOUTS) return layouts?.onManage()
         if (v === WORKTREE) return openWorktrees?.()
         if (v.startsWith(ROLE)) return roles?.onOpen(v.slice(ROLE.length))
@@ -90,6 +97,10 @@ export function NewShellMenu({
           <ModeIcon mode="claude" size={14} />
           Claude Code
           <MenuShortcut>Ctrl+Shift+K</MenuShortcut>
+        </MenuItem>
+        <MenuItem className={menuItem} value={CLAUDE_IN}>
+          <FolderOpen aria-hidden size={14} className="flex-none text-claude" />
+          Claude Code em outra pasta…
         </MenuItem>
         {openWorktrees && (
           <MenuItem className={menuItem} value={WORKTREE}>

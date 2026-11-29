@@ -124,6 +124,10 @@ impl PtyManager {
         // O id sai antes do processo para os hooks do Claude saberem o arquivo de estado da aba.
         let id = self.next_id.fetch_add(1, Ordering::Relaxed) + 1;
         cmd.env(agent_status::ENV_VAR, agent_status::env_value(id));
+        // O `claude` digitado no shell usa o mesmo arquivo de hooks da aba do Claude (shell::PWSH_CLAUDE_HOOKS).
+        if let Some(hooks) = agent_status::settings_file() {
+            cmd.env(crate::shell::CLAUDE_SETTINGS_ENV, hooks);
+        }
         for (key, value) in crate::control::pty_env(id) {
             cmd.env(key, value);
         }

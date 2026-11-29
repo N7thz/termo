@@ -77,6 +77,8 @@ interface Props {
   onPrompt?: () => void
   /** Estado do Claude Code da aba, vindo dos hooks (pensando, trabalhando, esperando...). */
   onAgent?: (state: AgentState) => void
+  /** Id da conversa do Claude Code que roda na aba (para achar o plano no coord); `null` sem Claude. */
+  onClaudeSession?: (sessionId: string | null) => void
   /** Um comando terminou (texto, código e duração), para o aviso de comando longo. */
   onCommandEnd?: (cmd: FinishedCommand) => void
   /** Id onde guardar o fim da saída (`undefined` = não guarda). Lido só ao abrir o terminal. */
@@ -144,6 +146,7 @@ export function TerminalView({
   onCwd,
   onPrompt,
   onAgent,
+  onClaudeSession,
   onCommandEnd,
   outputId,
   restoreOutput,
@@ -197,6 +200,31 @@ export function TerminalView({
   /** Id do pty e estado do Claude da aba, para a barra do Claude. */
   const [ptyId, setPtyId] = useState<number | null>(null)
   const [agentState, setAgentState] = useState<AgentState | null>(null)
+  /** Claude rodando na aba: a aba do Claude Code ou um `claude` digitado no shell (os hooks avisam o estado). */
+  const claudeRunning = kind === 'claude' || (agentState != null && agentState !== 'off')
+  const onClaudeSessionRef = useRef(onClaudeSession)
+  onClaudeSessionRef.current = onClaudeSession
+  // A cada mudança de estado do Claude, relê o id da conversa (muda no `/clear` e no `--resume`). Um pouco
+  // depois, porque o hook do `SessionStart` que grava o id roda depois do que grava o estado.
+  useEffect(() => {
+    if (ptyId == null || agentState == null || agentState === 'off') {
+      onClaudeSessionRef.current?.(null)
+      return
+    }
+    let alive = true
+    const timer = window.setTimeout(
+      () =>
+        void ipc.claudeSession(ptyId).then(
+          (sid) => alive && onClaudeSessionRef.current?.(sid),
+          () => {},
+        ),
+      300,
+    )
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [ptyId, agentState])
   /** Manda bytes ao pty (definido quando a sessão abre). */
   const sendRef = useRef<(data: string) => void>(() => {})
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -238,6 +266,9 @@ export function TerminalView({
   activeRef.current = active
   const kindRef = useRef(kind)
   kindRef.current = kind
+  /** Claude rodando na aba (a do Claude Code ou um `claude` digitado no shell): o teclado e os anexos seguem ele. */
+  const claudeRef = useRef(claudeRunning)
+  claudeRef.current = claudeRunning
   const shellFamilyRef = useRef(shellFamily)
   shellFamilyRef.current = shellFamily
   // Callbacks mudam a cada render; a ref evita recriar o terminal.
@@ -537,19 +568,19 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     })
     insertPathsRef.current = (paths) => {
       if (exited || paths.length === 0) return
-      const target: PathTarget = kindRef.current === 'claude' ? 'claude' : shellFamilyRef.current
+      const target: PathTarget = claudeRef.current ? 'claude' : shellFamilyRef.current
       insertText(pathsText(paths, target))
       setAttachError(null)
       setAttachments((list) => addAttachments(list, paths))
     }
     /** Imagem copiada (print): vira um PNG temporário. No Claude o Ctrl+V já anexou; aqui só a miniatura. */
     pasteImageRef.current = () => {
-      if (kindRef.current === 'claude') send('\x16')
+      if (claudeRef.current) send('\x16')
       ipc
         .clipboardSaveImage()
         .then((path) => {
           if (!path) return
-          if (kindRef.current === 'claude') setAttachments((list) => addAttachments(list, [path]))
+          if (claudeRef.current) setAttachments((list) => addAttachments(list, [path]))
           else insertPathsRef.current([path])
         })
         .catch((err) => setAttachError(`Não deu para salvar a imagem colada: ${String(err)}`))
@@ -765,7 +796,8 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       }
       // Blocos: Ctrl+↑/↓ seleciona, e com um bloco selecionado Ctrl+C, Ctrl+Shift+C, Enter, / e Esc agem nele.
       // kindRef: a aba aberta como Claude vira shell quando o Claude não está instalado.
-      if (kindRef.current === 'shell' && !term.buffer.active.type.startsWith('alt')) {
+      // Com o Claude rodando num shell, as teclas são dele.
+      if (kindRef.current === 'shell' && !claudeRef.current && !term.buffer.active.type.startsWith('alt')) {
         const action = blockKeyAction(e, blocks.hasSelection(), term.hasSelection())
         if (action) {
           e.preventDefault()
@@ -802,6 +834,13 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           dismissRef.current()
           return false
         }
+      }
+      // Shift+Enter no Claude quebra a linha (Esc+Enter, o mesmo que o `/terminal-setup` configura); sem isso o
+      // xterm manda só o Enter e a mensagem vai embora.
+      if (claudeRef.current && e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        e.preventDefault()
+        if (!exited) send('\x1b\r')
+        return false
       }
       const ctrl = e.ctrlKey && !e.altKey
       const key = e.key.toLowerCase()
@@ -1128,7 +1167,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           <span className="rounded-md bg-surface px-2.5 py-1 shadow-tip">Solte para inserir o caminho</span>
         </div>
       )}
-      {kind === 'claude' && !dead && (
+      {claudeRunning && !dead && (
         <ClaudeBar
           ptyId={ptyId}
           agentState={agentState === 'off' ? null : agentState}
@@ -1150,7 +1189,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           }}
         />
       )}
-      {kind === 'shell' && !altBuffer && !dead && (
+      {!claudeRunning && kind === 'shell' && !altBuffer && !dead && (
         <ContextBar
           cwd={shellCwd}
           git={git}

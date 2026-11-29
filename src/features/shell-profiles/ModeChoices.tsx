@@ -1,6 +1,8 @@
 import { Button } from '@ui-sdk/react/button'
+import { FolderOpen } from 'lucide-react'
 import { actionButton } from '../../lib/ui'
 import type { SessionKind } from '../../shared/types'
+import { pickFolder } from '../folder-picker/pickFolder'
 import { ModeIcon } from './ModeIcon'
 import { resolveDefaultShell } from './modes'
 import { useShells } from './useShells'
@@ -9,9 +11,13 @@ import { useShells } from './useShells'
 export function ModeChoices({
   defaultShell,
   onPick,
+  cwd,
 }: {
   defaultShell: string
-  onPick: (kind: SessionKind, shellId?: string) => void
+  /** Abre a aba; `cwd` só vem quando a pessoa escolheu a pasta do Claude Code. */
+  onPick: (kind: SessionKind, shellId?: string, cwd?: string) => void
+  /** Pasta onde o seletor de "Claude em outra pasta…" começa. */
+  cwd?: string | null
 }) {
   const shells = useShells()
   const current = resolveDefaultShell(defaultShell, shells)
@@ -41,6 +47,17 @@ export function ModeChoices({
       <li>
         <Button className={`${actionButton} text-claude`} onClick={() => onPick('claude')} title="Ctrl+Shift+K">
           <ModeIcon mode="claude" size={13} /> Claude Code
+        </Button>
+      </li>
+      <li>
+        <Button
+          className={`${actionButton} text-claude`}
+          onClick={() =>
+            void pickFolder('Abrir o Claude Code em…', cwd).then((dir) => dir && onPick('claude', undefined, dir))
+          }
+          title="Escolher a pasta onde o Claude Code abre"
+        >
+          <FolderOpen aria-hidden size={13} /> Claude em outra pasta…
         </Button>
       </li>
     </ul>

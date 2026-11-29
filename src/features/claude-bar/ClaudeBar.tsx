@@ -4,6 +4,7 @@ import type { ITheme } from '@xterm/xterm'
 import {
   Check,
   ChevronDown,
+  ChevronRight,
   File as FileIcon,
   Folder,
   FolderPlus,
@@ -38,6 +39,7 @@ import {
   QUICK_COMMANDS,
   SHIFT_TAB,
 } from './claude'
+import { useBarCollapsed } from './useBarCollapsed'
 
 const POLL_MS = 3000
 const groupLabel = 'px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.04em] text-muted uppercase'
@@ -81,6 +83,7 @@ export function ClaudeBar({
   onCommand,
 }: Props) {
   const [line, setLine] = useState<ClaudeLine | null>(null)
+  const [collapsed, setCollapsed] = useBarCollapsed()
 
   useEffect(() => {
     if (ptyId == null || !visible) return
@@ -153,139 +156,169 @@ export function ClaudeBar({
       role="toolbar"
       aria-label="Opções do Claude"
     >
-      <Menu>
-        <MenuTrigger className={`${chip} text-text`} disabled={busy} title={waitTitle ?? 'Trocar o modelo (/model)'}>
-          <Sparkles aria-hidden size={12} className="flex-none text-claude" />
-          <span className="truncate">{modelLabel(line)}</span>
-          {line?.fastMode && <span className="text-muted">rápido</span>}
-          <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
-        </MenuTrigger>
-        <MenuContent className={menuContent} {...menuProps} aria-label="Modelos">
-          <MenuGroup>
-            <MenuGroupLabel className={groupLabel}>Modelo</MenuGroupLabel>
-            {MODELS.map((m) => (
-              <MenuItem key={m.alias} className={menuItem} onSelect={() => onCommand(`/model ${m.alias}`)}>
-                <span className="grid size-3.5 flex-none place-items-center">
-                  {currentModel === m.alias && <Check aria-hidden size={13} className="text-accent" />}
-                </span>
-                <span className="flex-1">{m.label}</span>
-                {m.hint && <span className="text-[11px] text-muted">{m.hint}</span>}
-              </MenuItem>
-            ))}
-          </MenuGroup>
-        </MenuContent>
-      </Menu>
-
-      <Menu>
-        <MenuTrigger className={`${chip} text-text`} disabled={busy} title={waitTitle ?? effortTitle}>
-          <Gauge
-            aria-hidden
-            size={12}
-            className="flex-none text-muted"
-            style={lowEffort ? { color: tone('yellow') } : undefined}
-          />
-          <span className="truncate">{effort ? `esforço ${EFFORT_LABEL[effort]}` : 'Esforço'}</span>
-          {lowEffort && <span className="sr-only">, abaixo do padrão do modelo</span>}
-          <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
-        </MenuTrigger>
-        <MenuContent className={menuContent} {...menuProps} aria-label="Esforço">
-          <MenuGroup>
-            <MenuGroupLabel className={groupLabel}>Esforço</MenuGroupLabel>
-            {/* `/effort auto` limpa o nível salvo para o modelo: volta ao padrão dele. */}
-            <MenuItem className={menuItem} onSelect={() => onCommand('/effort auto')}>
-              <span className="grid size-3.5 flex-none place-items-center" />
-              <span className="flex-1">Padrão do modelo</span>
-              <span className="text-[11px] text-muted">
-                {modelDefault ? `${EFFORT_LABEL[modelDefault]} · recomendado` : 'recomendado'}
-              </span>
-            </MenuItem>
-            {EFFORTS.map((e) => (
-              <MenuItem key={e} className={menuItem} onSelect={() => onCommand(`/effort ${e}`)}>
-                <span className="grid size-3.5 flex-none place-items-center">
-                  {effort === e && <Check aria-hidden size={13} className="text-accent" />}
-                </span>
-                <span className="flex-1">{EFFORT_LABEL[e]}</span>
-                {e === modelDefault && <span className="text-[11px] text-muted">padrão</span>}
-                <span className="font-mono text-[11px] text-muted">{e}</span>
-              </MenuItem>
-            ))}
-          </MenuGroup>
-        </MenuContent>
-      </Menu>
-
       <button
         type="button"
         className={`${chip} text-text`}
-        disabled={busy}
-        title={waitTitle ?? 'Alternar o modo de permissão (Shift+Tab): pede permissão → aceita edições → modo plano'}
-        onClick={() => onKeys(SHIFT_TAB)}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? 'Mostrar as opções do Claude' : 'Recolher as opções do Claude'}
+        title={collapsed ? 'Mostrar as opções do Claude' : 'Recolher as opções do Claude'}
+        onClick={() => setCollapsed(!collapsed)}
       >
-        <ShieldCheck aria-hidden size={12} className="flex-none text-muted" />
-        <span className="truncate">{permission ?? 'Permissões'}</span>
+        {collapsed ? (
+          <>
+            <ChevronRight aria-hidden size={12} className="flex-none opacity-60" />
+            <Sparkles aria-hidden size={12} className="flex-none text-claude" />
+            <span className="truncate">{modelLabel(line)}</span>
+            {effort && <span className="truncate text-muted">· {EFFORT_LABEL[effort]}</span>}
+            {permission && <span className="truncate text-muted">· {permission}</span>}
+          </>
+        ) : (
+          <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
+        )}
       </button>
+      {!collapsed && (
+        <>
+          <Menu>
+            <MenuTrigger
+              className={`${chip} text-text`}
+              disabled={busy}
+              title={waitTitle ?? 'Trocar o modelo (/model)'}
+            >
+              <Sparkles aria-hidden size={12} className="flex-none text-claude" />
+              <span className="truncate">{modelLabel(line)}</span>
+              {line?.fastMode && <span className="text-muted">rápido</span>}
+              <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
+            </MenuTrigger>
+            <MenuContent className={menuContent} {...menuProps} aria-label="Modelos">
+              <MenuGroup>
+                <MenuGroupLabel className={groupLabel}>Modelo</MenuGroupLabel>
+                {MODELS.map((m) => (
+                  <MenuItem key={m.alias} className={menuItem} onSelect={() => onCommand(`/model ${m.alias}`)}>
+                    <span className="grid size-3.5 flex-none place-items-center">
+                      {currentModel === m.alias && <Check aria-hidden size={13} className="text-accent" />}
+                    </span>
+                    <span className="flex-1">{m.label}</span>
+                    {m.hint && <span className="text-[11px] text-muted">{m.hint}</span>}
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            </MenuContent>
+          </Menu>
 
-      <Menu>
-        <MenuTrigger className={`${chip} text-text`} disabled={busy} title={waitTitle ?? 'Comandos do Claude'}>
-          <Slash aria-hidden size={12} className="flex-none text-muted" />
-          <span>Comandos</span>
-          <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
-        </MenuTrigger>
-        <MenuContent
-          className={`${menuContent} max-w-[min(380px,90vw)]`}
-          {...menuProps}
-          aria-label="Comandos do Claude"
-        >
-          {QUICK_COMMANDS.map((c) => (
-            <MenuItem key={c.command} className={menuItem} onSelect={() => onCommand(c.command)}>
-              <span className="w-18 flex-none font-mono text-[12px] text-accent">{c.command}</span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span>{c.label}</span>
-                <span className="truncate text-[11px] text-muted">{c.hint}</span>
-              </span>
-            </MenuItem>
-          ))}
-        </MenuContent>
-      </Menu>
+          <Menu>
+            <MenuTrigger className={`${chip} text-text`} disabled={busy} title={waitTitle ?? effortTitle}>
+              <Gauge
+                aria-hidden
+                size={12}
+                className="flex-none text-muted"
+                style={lowEffort ? { color: tone('yellow') } : undefined}
+              />
+              <span className="truncate">{effort ? `esforço ${EFFORT_LABEL[effort]}` : 'Esforço'}</span>
+              {lowEffort && <span className="sr-only">, abaixo do padrão do modelo</span>}
+              <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
+            </MenuTrigger>
+            <MenuContent className={menuContent} {...menuProps} aria-label="Esforço">
+              <MenuGroup>
+                <MenuGroupLabel className={groupLabel}>Esforço</MenuGroupLabel>
+                {/* `/effort auto` limpa o nível salvo para o modelo: volta ao padrão dele. */}
+                <MenuItem className={menuItem} onSelect={() => onCommand('/effort auto')}>
+                  <span className="grid size-3.5 flex-none place-items-center" />
+                  <span className="flex-1">Padrão do modelo</span>
+                  <span className="text-[11px] text-muted">
+                    {modelDefault ? `${EFFORT_LABEL[modelDefault]} · recomendado` : 'recomendado'}
+                  </span>
+                </MenuItem>
+                {EFFORTS.map((e) => (
+                  <MenuItem key={e} className={menuItem} onSelect={() => onCommand(`/effort ${e}`)}>
+                    <span className="grid size-3.5 flex-none place-items-center">
+                      {effort === e && <Check aria-hidden size={13} className="text-accent" />}
+                    </span>
+                    <span className="flex-1">{EFFORT_LABEL[e]}</span>
+                    {e === modelDefault && <span className="text-[11px] text-muted">padrão</span>}
+                    <span className="font-mono text-[11px] text-muted">{e}</span>
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            </MenuContent>
+          </Menu>
 
-      <Menu>
-        <MenuTrigger
-          className={`${chip} text-text`}
-          title="Anexar arquivos ou pastas: entram na mensagem como @menção (imagens, PDF, código, texto…)"
-        >
-          <Paperclip aria-hidden size={12} className="flex-none text-muted" />
-          <span>Anexar</span>
-          <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
-        </MenuTrigger>
-        <MenuContent className={menuContent} {...menuProps} aria-label="Anexar">
-          <MenuItem className={menuItem} onSelect={() => void attach(false)}>
-            <FileIcon aria-hidden size={13} className="flex-none text-muted" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span>Arquivos…</span>
-              <span className="text-[11px] text-muted">imagens, PDF, código, texto · vários de uma vez</span>
-            </span>
-          </MenuItem>
-          <MenuItem className={menuItem} onSelect={() => void attach(true)}>
-            <FolderPlus aria-hidden size={13} className="flex-none text-muted" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span>Pastas…</span>
-              <span className="text-[11px] text-muted">o Claude vê o conteúdo da pasta</span>
-            </span>
-          </MenuItem>
-        </MenuContent>
-      </Menu>
+          <button
+            type="button"
+            className={`${chip} text-text`}
+            disabled={busy}
+            title={
+              waitTitle ?? 'Alternar o modo de permissão (Shift+Tab): pede permissão → aceita edições → modo plano'
+            }
+            onClick={() => onKeys(SHIFT_TAB)}
+          >
+            <ShieldCheck aria-hidden size={12} className="flex-none text-muted" />
+            <span className="truncate">{permission ?? 'Permissões'}</span>
+          </button>
 
-      {dir && (
-        <button
-          type="button"
-          className={`${chip} max-w-[28%] text-text`}
-          title={`${dir}\nClique para abrir no Explorador`}
-          onClick={() => void ipc.openFolder(dir).catch(() => {})}
-        >
-          <Folder aria-hidden size={12} className="flex-none text-muted" />
-          <span className="truncate">{dir}</span>
-        </button>
+          <Menu>
+            <MenuTrigger className={`${chip} text-text`} disabled={busy} title={waitTitle ?? 'Comandos do Claude'}>
+              <Slash aria-hidden size={12} className="flex-none text-muted" />
+              <span>Comandos</span>
+              <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
+            </MenuTrigger>
+            <MenuContent
+              className={`${menuContent} max-w-[min(380px,90vw)]`}
+              {...menuProps}
+              aria-label="Comandos do Claude"
+            >
+              {QUICK_COMMANDS.map((c) => (
+                <MenuItem key={c.command} className={menuItem} onSelect={() => onCommand(c.command)}>
+                  <span className="w-18 flex-none font-mono text-[12px] text-accent">{c.command}</span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span>{c.label}</span>
+                    <span className="truncate text-[11px] text-muted">{c.hint}</span>
+                  </span>
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+
+          <Menu>
+            <MenuTrigger
+              className={`${chip} text-text`}
+              title="Anexar arquivos ou pastas: entram na mensagem como @menção (imagens, PDF, código, texto…)"
+            >
+              <Paperclip aria-hidden size={12} className="flex-none text-muted" />
+              <span>Anexar</span>
+              <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
+            </MenuTrigger>
+            <MenuContent className={menuContent} {...menuProps} aria-label="Anexar">
+              <MenuItem className={menuItem} onSelect={() => void attach(false)}>
+                <FileIcon aria-hidden size={13} className="flex-none text-muted" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span>Arquivos…</span>
+                  <span className="text-[11px] text-muted">imagens, PDF, código, texto · vários de uma vez</span>
+                </span>
+              </MenuItem>
+              <MenuItem className={menuItem} onSelect={() => void attach(true)}>
+                <FolderPlus aria-hidden size={13} className="flex-none text-muted" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span>Pastas…</span>
+                  <span className="text-[11px] text-muted">o Claude vê o conteúdo da pasta</span>
+                </span>
+              </MenuItem>
+            </MenuContent>
+          </Menu>
+
+          {dir && (
+            <button
+              type="button"
+              className={`${chip} max-w-[28%] text-text`}
+              title={`${dir}\nClique para abrir no Explorador`}
+              onClick={() => void ipc.openFolder(dir).catch(() => {})}
+            >
+              <Folder aria-hidden size={12} className="flex-none text-muted" />
+              <span className="truncate">{dir}</span>
+            </button>
+          )}
+          {git && <GitBranch git={git} className="min-w-0 flex-none px-1 text-(--ctx-branch)" />}
+        </>
       )}
-      {git && <GitBranch git={git} className="min-w-0 flex-none px-1 text-(--ctx-branch)" />}
 
       <span className="flex-1" />
 

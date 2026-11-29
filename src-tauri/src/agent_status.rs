@@ -50,6 +50,25 @@ pub fn env_value(id: u32) -> String {
     state_file(id).to_string_lossy().replace('\\', "/")
 }
 
+/// Arquivo onde o `SessionStart` grava o JSON de entrada do hook (traz o `session_id` da conversa).
+pub fn session_file(id: u32) -> PathBuf {
+    dir().join(format!("{id}.state.session"))
+}
+
+/// Id da conversa do Claude Code que roda na aba `id` (o mesmo do coord); `None` antes de ela começar.
+/// Muda a cada `/clear` ou `--resume`, porque o `SessionStart` roda de novo.
+pub fn session_id(id: u32) -> Option<String> {
+    parse_session(&fs::read_to_string(session_file(id)).ok()?)
+}
+
+fn parse_session(text: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
+    let sid = v.get("session_id")?.as_str()?.trim();
+    // Só o formato de id (letras, números e hífens): o valor vira chave de busca no painel do coord.
+    (!sid.is_empty() && sid.len() <= 64 && sid.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+        .then(|| sid.to_string())
+}
+
 /// Escreve (uma vez por processo) o `hooks.json` passado ao `claude --settings`.
 pub fn settings_file() -> Option<PathBuf> {
     static FILE: OnceLock<Option<PathBuf>> = OnceLock::new();
@@ -90,6 +109,9 @@ pub fn hooks_json() -> String {
     // No início da sessão o Claude fica sabendo do `termo` (nome da aba, outras abas).
     if let Some(start) = hooks.get_mut("SessionStart").and_then(|v| v[0]["hooks"].as_array_mut()) {
         start.push(serde_json::json!({ "type": "command", "command": termo_context_cmd() }));
+        // E grava o `session_id` para o card da aba achar o plano da sessão no coord.
+        let save = format!("[ -n \"${ENV_VAR}\" ] && cat > \"${ENV_VAR}.session\"; exit 0");
+        start.push(serde_json::json!({ "type": "command", "command": save }));
     }
     let mut settings = serde_json::json!({ "hooks": hooks });
     // A bateria de uso lê os limites que o Claude Code passa ao `statusLine` (veja usage.rs).
@@ -229,6 +251,19 @@ mod tests {
         let parsed: serde_json::Value = serde_json::from_str(&json.replace(r"'\''", "'")).unwrap();
         assert_eq!(parsed["hookSpecificOutput"]["hookEventName"], "SessionStart");
         assert!(parsed["hookSpecificOutput"]["additionalContext"].as_str().unwrap().contains("termo title"));
+    }
+
+    #[test]
+    fn session_start_saves_the_session_id() {
+        let v: serde_json::Value = serde_json::from_str(&hooks_json()).unwrap();
+        let cmd = v["hooks"]["SessionStart"][0]["hooks"][2]["command"].as_str().unwrap();
+        assert_eq!(cmd, "[ -n \"$TERMO_AGENT_STATUS\" ] && cat > \"$TERMO_AGENT_STATUS.session\"; exit 0");
+        let ok = r#"{"session_id":"25bec787-6869-4514-9a2a-75f880f21ca8","hook_event_name":"SessionStart"}"#;
+        assert_eq!(parse_session(ok).as_deref(), Some("25bec787-6869-4514-9a2a-75f880f21ca8"));
+        assert_eq!(parse_session(r#"{"session_id":"../x"}"#), None);
+        assert_eq!(parse_session(r#"{"session_id":"#), None);
+        assert_eq!(parse_session("{}"), None);
+        assert!(session_file(3).to_string_lossy().ends_with("3.state.session"));
     }
 
     #[test]

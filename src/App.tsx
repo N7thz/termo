@@ -18,6 +18,7 @@ import { CodeReviewPanel } from './features/code-review/CodeReviewPanel'
 import { TabMenu } from './features/context-menu/TabMenu'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
 import type { TabMenuAction, TerminalActions, TerminalMenuAction } from './features/context-menu/types'
+import { pickFolder } from './features/folder-picker/pickFolder'
 import type { Severity } from './features/highlights/matchers'
 import { ResizeEdge, useStoredWidth } from './features/layout/ResizeEdge'
 import { LayoutManager } from './features/layouts/LayoutManager'
@@ -77,6 +78,7 @@ import { tabLabel } from './features/workspace/format'
 import { GitDiff } from './features/workspace/GitDiff'
 import { StatusBar } from './features/workspace/StatusBar'
 import { TabSidebar } from './features/workspace/TabSidebar'
+import { useTaskProgress } from './features/workspace/useTaskProgress'
 import { useWorkspace } from './features/workspace/useWorkspace'
 import { WorktreeContext } from './features/worktree/WorktreeContext'
 import { WorktreeDialog } from './features/worktree/WorktreeDialog'
@@ -170,6 +172,8 @@ export function App() {
 
   // Estado do Claude Code de cada aba (avatar). "Terminou" vira "pronto" quando a pessoa abre a aba.
   const [agents, setAgents] = useState<ReadonlyMap<number, AgentState>>(new Map())
+  /** Conversa do Claude Code de cada aba (id do coord), para o card mostrar o plano da tarefa. */
+  const [claudeSessions, setClaudeSessions] = useState<ReadonlyMap<number, string>>(new Map())
   const notifier = useNotifier(settings.notifications)
   useBackgroundMemory()
   const inbox = useInbox({ persist: IS_MAIN_WINDOW, commandSecs: settings.notifications.commandSecs })
@@ -410,6 +414,12 @@ export function App() {
   // Digitar em vários painéis: o que é digitado na aba ativa vai também para as outras abas do grupo dela
   // (ou para o par da tela dividida). Fica ligado até desligar; não é salvo.
   const [broadcast, setBroadcast] = useState(false)
+  // Só as abas que ainda existem (a aba fechada não avisa que o Claude saiu).
+  const liveSessions = useMemo(() => {
+    const keys = new Set(state.tabs.map((t) => t.key))
+    return new Map([...claudeSessions].filter(([key]) => keys.has(key)))
+  }, [claudeSessions, state.tabs])
+  const tasks = useTaskProgress(liveSessions)
   const isClaudeTab = (t: Tab) => t.kind === 'claude' || (agents.get(t.key) ?? 'off') !== 'off'
   const broadcastTo = broadcast ? broadcastTargets(state, state.active, isClaudeTab) : []
   const receiving = new Set(broadcastTo)
@@ -897,6 +907,7 @@ export function App() {
                   partnerOf={partnerOf}
                   broadcasting={broadcasting}
                   agents={agents}
+                  tasks={tasks}
                   onReorder={(key, before, group) => dispatch({ type: 'reorder', key, before, group })}
                   collapsed={layout.sidebarCollapsed}
                   onToggleCollapsed={() =>
@@ -1046,7 +1057,8 @@ export function App() {
                       </Tooltip>
                       <NewShellMenu
                         defaultShell={settings.defaultShell}
-                        onPick={(kind, shellId) => openTab(kind, { shellId })}
+                        onPick={(kind, shellId, dir) => openTab(kind, { shellId, cwd: dir })}
+                        cwd={state.active == null ? cwd : (workspace.info(state.active).cwd ?? cwd)}
                       />
                     </>
                   )}
@@ -1136,6 +1148,15 @@ export function App() {
                             notifier.agent(tab.key, tab.title, s)
                             inbox.agent(tab.key, tab.label ?? tab.title, workspace.info(tab.key).cwd ?? null, s)
                           }}
+                          onClaudeSession={(sid) =>
+                            setClaudeSessions((m) => {
+                              if ((m.get(tab.key) ?? null) === sid) return m
+                              const next = new Map(m)
+                              if (sid) next.set(tab.key, sid)
+                              else next.delete(tab.key)
+                              return next
+                            })
+                          }
                           onSendToClaude={(text) => sendToClaude(text, false)}
                           onProgress={(p) =>
                             setProgress((m) => {
@@ -1234,7 +1255,8 @@ export function App() {
                         <span>Nenhuma aba no perfil {profile.name}.</span>
                         <ModeChoices
                           defaultShell={settings.defaultShell}
-                          onPick={(kind, shellId) => openTab(kind, { shellId })}
+                          onPick={(kind, shellId, dir) => openTab(kind, { shellId, cwd: dir })}
+                          cwd={state.active == null ? cwd : (workspace.info(state.active).cwd ?? cwd)}
                         />
                       </div>
                     </div>
@@ -1354,6 +1376,15 @@ export function App() {
                   label: 'Nova aba com Claude Code',
                   keys: keysFor('new-claude'),
                   run: () => openTab('claude'),
+                },
+                {
+                  id: 'new-claude-in',
+                  label: 'Claude Code em outra pasta…',
+                  run: () =>
+                    void pickFolder(
+                      'Abrir o Claude Code em…',
+                      state.active == null ? cwd : (workspace.info(state.active).cwd ?? cwd),
+                    ).then((dir) => dir && openTab('claude', { cwd: dir })),
                 },
                 {
                   id: 'worktree',

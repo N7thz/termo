@@ -84,6 +84,14 @@ if ($env:PATH -cne $global:__termoPath) { $global:__termoPath = $env:PATH; \
 $global:__termoNode = (Get-Command node -CommandType Application -ErrorAction Ignore | Select-Object -First 1).Source }; \
 $p = & $global:__termoPrompt; \"$e]133;D;$code$b$e]633;P;Cwd=$cwd$b$e]633;P;Node=$global:__termoNode$b$e]133;A$b$p$e]133;B$b\" } }";
 
+/// Variável com o `hooks.json` do Termo (veja `agent_status::settings_file`), posta em todo terminal.
+pub const CLAUDE_SETTINGS_ENV: &str = "TERMO_CLAUDE_SETTINGS";
+
+/// `claude` digitado no PowerShell passa a receber os hooks do Termo (`--settings`), como na aba do Claude Code:
+/// assim a aba mostra o estado e a barra do Claude. Não mexe num `claude` que o $PROFILE já definiu (função ou
+/// alias) nem quando a pessoa passa o próprio `--settings`.
+pub const PWSH_CLAUDE_HOOKS: &str = r#"try { if ($env:TERMO_CLAUDE_SETTINGS -and -not (Get-Command claude -CommandType Function,Alias -ErrorAction Ignore)) { function global:claude { $c = Get-Command claude -CommandType Application -ErrorAction Ignore | Select-Object -First 1; if (-not $c) { Write-Error 'claude não encontrado no PATH'; return }; if ($args -contains '--settings') { & $c.Source @args } else { & $c.Source --settings $env:TERMO_CLAUDE_SETTINGS @args } } } } catch {}"#;
+
 /// Início de cada comando para os blocos da interface: envolve o `PSConsoleHostReadLine` do PSReadLine (como faz o
 /// VS Code) e, quando a linha é aceita, emite `OSC 633;E;<comando>` e `OSC 133;C`. O comando vai escapado
 /// (`\` → `\\`, `;` → `\x3b`, quebras e caracteres de controle em `\xHH`). Sem PSReadLine não faz nada: os
@@ -107,6 +115,10 @@ pub fn shell_args(shell: &Path, claude: Option<&Path>, hooks: Option<&Path>, pre
             PWSH_COMMAND_MARKS.to_string(),
             PSREADLINE_COLORS.to_string(),
         ];
+        // Na aba do Claude o claude já é chamado com `--settings`; nas outras, o `claude` digitado ganha os hooks.
+        if claude.is_none() {
+            script.push(PWSH_CLAUDE_HOOKS.to_string());
+        }
         if predictions {
             script.push(PSREADLINE_PREDICTIONS.to_string());
         }
@@ -174,7 +186,7 @@ mod tests {
 
     #[test]
     fn plain_shell_gets_integration_and_colors() {
-        let script = format!("{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}");
+        let script = format!("{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}");
         assert_eq!(shell_args(Path::new("powershell.exe"), None, None, false), vec!["-NoLogo", "-NoExit", "-Command", &script]);
     }
 
