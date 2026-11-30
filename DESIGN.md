@@ -93,6 +93,11 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   depois da primeira resposta. Abas sem Claude numa linha de chips no fim do painel. Commit vem do git da pasta
   cruzado com os arquivos que a sessão editou (Edit/Write da conversa); git sem resposta = "?" e nunca zero. Um erro
   no painel não derruba a página (error boundary com "Tentar de novo").
+- 2026-11-30: links de sessão (pedido pelo gerente de sessões). No terminal, "aba N" (só se a aba existe), o id curto
+  de uma sessão viva (`4a8d6771`) e o nome de recado (`termo-48`) viram links sublinhados que levam à aba com um
+  clique, como os outros links do terminal; a dica ao parar o mouse diz para onde vai. Sessão viva sem aba neste
+  Termo: sem sublinhado nem cursor de mão, e a dica explica ("não tem aba aberta neste Termo"). O id de sessão ganha
+  do link de hash do git no mesmo lugar. `termo focus`/`--tab` aceitam o id (6+ caracteres) ou o nome de recado.
 
 ## Open questions
 

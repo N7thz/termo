@@ -40,6 +40,7 @@ import { attachScrollback } from '../scrollback/scrollback'
 import { ServerBar } from '../server/ServerBar'
 import type { ServerInfo } from '../server/server'
 import { ServerWatch } from '../server/serverWatch'
+import { registerSessionLinks } from '../sessions/sessionLinks'
 import { terminalFontSize } from '../settings/interfaceSize'
 import { MODE_TONE, modeOf } from '../shell-profiles/modes'
 import { isAppShortcut } from '../tabs/shortcuts'
@@ -503,6 +504,8 @@ export function TerminalView({
     term.onScroll(() => updateStickyRef.current())
     term.onWriteParsed(() => updateStickyRef.current())
     term.onResize(() => updateStickyRef.current())
+    // Antes dos destaques: no mesmo lugar, o id de uma sessão ganha do link de hash do git.
+    const sessionLinks = registerSessionLinks(term)
     const highlights = new TerminalHighlights(term, {
       settings: settings.highlights,
       colors: highlightColors(terminalTheme),
@@ -1017,6 +1020,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       wrap.removeEventListener('paste', onEditorPaste, true)
       if (sessionId != null) void ipc.kill(sessionId).catch(() => undefined)
       highlights.dispose()
+      sessionLinks.dispose()
       highlightsRef.current = null
       cbRef.current.onActions?.(null)
       blocks.dispose()

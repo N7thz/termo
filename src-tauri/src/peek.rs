@@ -218,6 +218,36 @@ fn live_info(root: &Path, id: &str) -> Option<(Option<String>, Option<String>)> 
     None
 }
 
+/// Sessão viva do Claude Code, como o Claude Code grava em `~/.claude/sessions/<pid>.json`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LiveSession {
+    pub session_id: String,
+    /// Nome de recado (ex.: `termo-48`).
+    pub name: Option<String>,
+    pub status: Option<String>,
+    pub cwd: Option<String>,
+}
+
+fn parse_live(text: &str) -> Option<LiveSession> {
+    let v: Value = serde_json::from_str(text).ok()?;
+    let get = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+    let session_id = get("sessionId").filter(|id| valid_id(id))?;
+    Some(LiveSession { session_id, name: get("name"), status: get("status"), cwd: get("cwd") })
+}
+
+/// Sessões vivas, para os links de sessão (id curto e nome de recado viram links para a aba).
+pub fn live_sessions() -> Vec<LiveSession> {
+    let Some(root) = claude_dir() else { return Vec::new() };
+    let Ok(dir) = fs::read_dir(root.join("sessions")) else { return Vec::new() };
+    dir.flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().and_then(|e| e.to_str()) == Some("json"))
+        .filter_map(|p| fs::read_to_string(p).ok())
+        .filter_map(|t| parse_live(&t))
+        .collect()
+}
+
 pub fn peek(id: &str, cwd: Option<&str>) -> Option<SessionPeek> {
     if !valid_id(id) {
         return None;
@@ -282,6 +312,15 @@ mod tests {
         assert_eq!(p.peek().last_prompt, None);
         p.feed(&format!("{}\n", &line[20..]));
         assert_eq!(p.peek().last_prompt.as_deref(), Some("oi"));
+    }
+
+    #[test]
+    fn parses_live_session_file() {
+        let s = parse_live(r#"{"pid":1,"sessionId":"2dc64448-de6c","cwd":"D:\t","name":"termo-9d","status":"busy"}"#).unwrap();
+        assert_eq!(s.name.as_deref(), Some("termo-9d"));
+        assert_eq!(s.cwd.as_deref(), Some(r"D:	"));
+        assert!(parse_live(r#"{"sessionId":"../x"}"#).is_none());
+        assert!(parse_live("lixo").is_none());
     }
 
     #[test]

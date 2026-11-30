@@ -44,6 +44,7 @@ import { portLabel, type ServerInfo, serverNotice, statusLabel } from './feature
 import type { TabSummary } from './features/sessions/board'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
 import { SessionsPage } from './features/sessions/SessionsPage'
+import { FOCUS_TAB_EVENT, type SessionEntry, setSessionDirectory } from './features/sessions/sessionLinks'
 import { useInterfaceZoom } from './features/settings/interfaceSize'
 import { SettingsButton, SettingsPage } from './features/settings/SettingsPage'
 import { ModeChoices } from './features/shell-profiles/ModeChoices'
@@ -509,6 +510,55 @@ export function App() {
     })
   }
   /** Abas para o painel de Sessões: número, nome, pasta, estado do Claude, sessão e servidor. */
+  // ---- Links de sessão: "aba 6", o id curto e o nome de recado levam à aba (terminal, painel, termo focus) ----
+  /** Sessões vivas do Claude Code (de ~/.claude/sessions), para ligar nome de recado e id à aba. */
+  const [peerSessions, setPeerSessions] = useState<{ sessionId: string; name: string | null }[]>([])
+  useEffect(() => {
+    let alive = true
+    const load = () => {
+      if (document.hidden) return
+      ipc
+        .sessionNames()
+        .then((list) =>
+          setPeerSessions((cur) => {
+            const next = list.map((x) => ({ sessionId: x.sessionId, name: x.name }))
+            return alive && JSON.stringify(cur) !== JSON.stringify(next) ? next : cur
+          }),
+        )
+        .catch(() => {})
+    }
+    load()
+    const timer = window.setInterval(load, 10_000)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [])
+  /** Sessão de cada aba com o nome de recado (para `termo focus <id|nome>` e os links). */
+  const sessionEntries = useMemo<SessionEntry[]>(() => {
+    const keyOf = new Map([...claudeSessions].map(([key, sid]) => [sid, key]))
+    const entries = peerSessions.map((x) => ({ ...x, key: keyOf.get(x.sessionId) ?? null }))
+    // Aba com sessão que ainda não apareceu em ~/.claude/sessions: entra só pelo id.
+    for (const [key, sid] of claudeSessions) {
+      if (!entries.some((e) => e.sessionId === sid)) entries.push({ sessionId: sid, name: null, key })
+    }
+    return entries
+  }, [peerSessions, claudeSessions])
+  const sessionEntriesRef = useRef(sessionEntries)
+  sessionEntriesRef.current = sessionEntries
+  useEffect(() => {
+    setSessionDirectory({ entries: sessionEntries, openTabs: new Set(state.tabs.map((t) => t.key)) })
+  }, [sessionEntries, state.tabs])
+  useEffect(() => {
+    const onFocus = (e: Event) => {
+      const key = (e as CustomEvent<{ key?: unknown }>).detail?.key
+      if (typeof key !== 'number') return
+      setShowSessions(false)
+      dispatch({ type: 'activate', key })
+    }
+    window.addEventListener(FOCUS_TAB_EVENT, onFocus)
+    return () => window.removeEventListener(FOCUS_TAB_EVENT, onFocus)
+  }, [])
   // Sem useMemo: a pasta vem do workspace (muda no `cd` sem mudar a lista de abas) e a conta é barata.
   const sessionTabs: TabSummary[] = state.tabs.map((t) => {
     const server = servers.get(t.key)
@@ -711,6 +761,10 @@ export function App() {
         openTab('claude', { cwd: dir, ...place })
       },
       activate: (key) => dispatch({ type: 'activate', key }),
+      sessionOf: (key) => {
+        const e = sessionEntriesRef.current.find((x) => x.key === key)
+        return e ? { id: e.sessionId, name: e.name } : null
+      },
       close: closeTab,
       actions: (key) => terminalActions.current.get(key),
       tabName: (key) => {

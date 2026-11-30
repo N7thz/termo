@@ -32,6 +32,8 @@ export interface CliContext {
   rename: (key: number, label: string | null) => void
   /** Troca a nota da aba (`null` apaga); `append` junta uma linha no fim. */
   setNote: (key: number, note: string | null, append: boolean) => void
+  /** Sessão do Claude da aba (id e nome de recado), para achar a aba por eles. */
+  sessionOf?: (key: number) => { id: string; name: string | null } | null
   /** Configurações atuais (lidas na hora). */
   settings: () => Settings
   /** Grava pelo `settings_set` e atualiza a interface; falha se o Rust recusar. */
@@ -54,6 +56,8 @@ function listTabs(ctx: CliContext): CliTab[] {
     label: t.label ?? null,
     profile: t.profile,
     cwd: ctx.tabCwd(t.key) ?? t.cwd ?? null,
+    session: ctx.sessionOf?.(t.key)?.id ?? null,
+    sessionName: ctx.sessionOf?.(t.key)?.name ?? null,
   }))
 }
 

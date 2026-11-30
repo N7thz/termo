@@ -623,6 +623,12 @@ async fn session_peek(id: String, cwd: Option<String>) -> Option<peek::SessionPe
     peek::peek(&id, cwd.as_deref())
 }
 
+/// Sessões vivas do Claude Code (id, nome de recado, situação), para os links de sessão.
+#[tauri::command]
+async fn session_names() -> Vec<peek::LiveSession> {
+    peek::live_sessions()
+}
+
 /// Code review: arquivos alterados do repositório da pasta (em relação ao HEAD); `None` fora de repositório.
 #[tauri::command]
 async fn review_status(cwd: String) -> Result<Option<review::ReviewStatus>, String> {
@@ -891,6 +897,7 @@ pub fn run() {
             claude_session,
             pty_kill_children,
             session_peek,
+            session_names,
             ai_ask,
             review_status,
             review_diff,

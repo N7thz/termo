@@ -123,6 +123,9 @@ export const ipc = {
   coordAgents: () => invoke<unknown>('coord_agents'),
   /** Histórico do coord (`/state`): sessões que já terminaram. */
   coordState: () => invoke<unknown>('coord_state'),
+  /** Sessões vivas do Claude Code (id, nome de recado, situação, pasta), para os links de sessão. */
+  sessionNames: () =>
+    invoke<{ sessionId: string; name: string | null; status: string | null; cwd: string | null }[]>('session_names'),
   /** Painel de Sessões: último pedido, última resposta, arquivos editados e nome de recado da sessão. */
   sessionPeek: (id: string, cwd: string | null) =>
     invoke<import('../features/sessions/board').SessionPeek | null>('session_peek', { id, cwd }),

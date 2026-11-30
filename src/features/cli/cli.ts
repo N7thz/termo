@@ -45,6 +45,9 @@ export interface CliTab {
   label: string | null
   profile: string
   cwd: string | null
+  /** Sessão do Claude Code da aba (id completo) e o nome de recado dela (`termo-48`), quando há. */
+  session?: string | null
+  sessionName?: string | null
 }
 
 const simplify = (text: string) =>
@@ -65,6 +68,12 @@ export function resolveTab(tabs: readonly CliTab[], ref: string): { key: number 
     const key = Number(num[1])
     return tabs.some((t) => t.key === key) ? { key } : { error: `aba ${key} não existe (veja termo tabs)` }
   }
+  // Sessão do Claude: o id (inteiro ou os primeiros 6+ caracteres, como `4a8d6771`) ou o nome de recado.
+  const lower = raw.toLowerCase()
+  const bySession = tabs.filter(
+    (t) => (/^[0-9a-f-]{6,}$/.test(lower) && t.session?.toLowerCase().startsWith(lower)) || t.sessionName === raw,
+  )
+  if (bySession.length === 1) return { key: bySession[0].key }
   const q = simplify(raw)
   const names = (t: CliTab) => [t.label, t.title].filter((n): n is string => !!n).map(simplify)
   const exact = tabs.filter((t) => names(t).includes(q))
