@@ -131,6 +131,9 @@ pub const TERMO_CONTEXT: &str = concat!(
     "`termo tabs` lista as abas com número e nome: use os nomes para se referir às outras sessões e processos. ",
     "`termo send --tab <nome|número> <texto>` escreve numa aba, `termo run <comando>` abre uma aba rodando um ",
     "comando e `termo help` mostra o resto. ",
+    "As abas que você abre (`termo run`, `termo open`, `termo claude`) entram ao lado desta e no grupo dela. ",
+    "Agrupe-as por assunto: passe `--grupo \"<assunto curto>\"` antes do comando (ex.: ",
+    "`termo run --grupo \"API\" bun dev`); o mesmo nome junta as abas no mesmo grupo, criado se não existir. ",
     "Esta aba também tem uma nota, que aparece na lateral do Termo: em tarefas longas, registre o progresso com ",
     "`termo nota --add \"<linha curta>\"` ao concluir cada etapa (decisões, o que falta, onde parou) e, ao terminar, ",
     "troque tudo por um resumo com `termo nota \"<resumo>\"`. `termo nota` sem texto mostra a nota atual."

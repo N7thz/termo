@@ -523,6 +523,9 @@ pub struct Profile {
     pub cwd: String,
     /// Pastas fixadas na lateral.
     pub pinned: Vec<String>,
+    /// Agente de `.claude/agents` com que as abas do Claude Code deste perfil abrem (`claude --agent`).
+    /// Vazio = o Claude Code comum.
+    pub agent: String,
 }
 
 impl Default for Profile {
@@ -533,6 +536,7 @@ impl Default for Profile {
             color: "accent".into(),
             cwd: String::new(),
             pinned: Vec::new(),
+            agent: String::new(),
         }
     }
 }
@@ -591,6 +595,9 @@ fn sanitize_profiles(list: Vec<Profile>) -> Vec<Profile> {
             .filter(|d| !d.is_empty() && d.len() <= 1000)
             .take(MAX_PINNED)
             .collect();
+        // Nome que não passaria no `--agent` vira o Claude Code comum.
+        let agent = p.agent.trim();
+        let agent = if crate::agents::valid_name(agent) { agent.to_string() } else { String::new() };
         out.push(Profile {
             id: p.id,
             name,
@@ -601,6 +608,7 @@ fn sanitize_profiles(list: Vec<Profile>) -> Vec<Profile> {
                 String::new()
             },
             pinned,
+            agent,
         });
         if out.len() == MAX_PROFILES {
             break;
@@ -1326,6 +1334,13 @@ mod tests {
                 id: "e".into(),
                 name: "e".into(),
                 pinned: vec!["".into(), " D:/x ".into()],
+                agent: " revisor ".into(),
+                ..ok.clone()
+            },
+            Profile {
+                id: "f".into(),
+                name: "f".into(),
+                agent: "nome com espaço".into(),
                 ..ok.clone()
             },
         ];
@@ -1349,6 +1364,8 @@ mod tests {
         );
         assert_eq!(s.profiles[2].id, "e");
         assert_eq!(s.profiles[2].pinned, vec!["D:/x".to_string()]);
+        assert_eq!(s.profiles[2].agent, "revisor");
+        assert_eq!((s.profiles[3].id.as_str(), s.profiles[3].agent.as_str()), ("f", ""));
         s.apply(SettingsPatch {
             profiles: Some(vec![]),
             ..Default::default()

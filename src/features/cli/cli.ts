@@ -3,9 +3,10 @@ import type { ImportFile } from '../config-io/configFile'
 
 /** Pedido do `termo` (linha de comando), já interpretado pelo Rust (`control.rs`). */
 export type CliAction =
-  | { type: 'open'; cwd: string; shell: string | null; split: boolean }
-  | { type: 'run'; cwd: string; command: string; split: boolean }
-  | { type: 'claude'; cwd: string; prompt: string | null }
+  /** Nas que abrem aba: `group` é o grupo pelo nome (`--grupo`) e `pty`, o terminal de quem chamou. */
+  | { type: 'open'; cwd: string; shell: string | null; split: boolean; group?: string | null; pty?: number | null }
+  | { type: 'run'; cwd: string; command: string; split: boolean; group?: string | null; pty?: number | null }
+  | { type: 'claude'; cwd: string; prompt: string | null; group?: string | null; pty?: number | null }
   | { type: 'tabs'; json: boolean }
   | { type: 'send'; tab: string | null; text: string; enter: boolean }
   | { type: 'focus'; tab: string | null }

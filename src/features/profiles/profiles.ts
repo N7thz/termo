@@ -1,5 +1,5 @@
 import { MAX_PINNED } from '../../shared/settings'
-import type { Profile } from '../../shared/types'
+import type { Profile, TabLaunch } from '../../shared/types'
 
 /**
  * Cores dos perfis: tons do tema escolhido, nunca cores fixas. O perfil guarda o nome do tom e a cor
@@ -50,7 +50,24 @@ export function createProfile(existing: readonly Profile[]): Profile {
   const name = `Perfil ${n}`
   const used = new Set(existing.map((p) => p.color))
   const color = PROFILE_COLORS.find((c) => !used.has(c)) ?? PROFILE_COLORS[existing.length % PROFILE_COLORS.length]
-  return { id: newProfileId(name, existing), name, color, cwd: '', pinned: [] }
+  return { id: newProfileId(name, existing), name, color, cwd: '', pinned: [], agent: '' }
+}
+
+const agentLaunches = new Map<string, TabLaunch>()
+
+/**
+ * Abertura das abas do Claude Code de um perfil com agente padrão (`claude --agent <nome>`). Sem agente,
+ * `undefined`. O mesmo objeto para o mesmo nome: a aba só lê isso ao abrir o processo.
+ */
+export function profileAgentLaunch(agent: string | null | undefined): TabLaunch | undefined {
+  const name = agent?.trim()
+  if (!name || !/^[A-Za-z0-9_-]{1,64}$/.test(name)) return undefined
+  let launch = agentLaunches.get(name)
+  if (!launch) {
+    launch = { args: ['--agent', name], promptFile: null, closeOnExit: false }
+    agentLaunches.set(name, launch)
+  }
+  return launch
 }
 
 /** Compara pastas sem diferenciar maiúsculas nem a barra do fim (Windows). */

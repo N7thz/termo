@@ -9,8 +9,8 @@ const current: Settings = {
   fontSize: 14,
   defaultCwd: 'D:\\aqui',
   profiles: [
-    { id: 'trabalho', name: 'Trabalho', color: 'green', cwd: '', pinned: [] },
-    { id: 'local', name: 'Só aqui', color: 'accent', cwd: '', pinned: [] },
+    { id: 'trabalho', name: 'Trabalho', color: 'green', cwd: '', pinned: [], agent: '' },
+    { id: 'local', name: 'Só aqui', color: 'accent', cwd: '', pinned: [], agent: '' },
   ],
   workflows: [{ name: 'Deploy', command: 'bun run deploy', description: '' }],
 }

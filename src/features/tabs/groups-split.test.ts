@@ -14,6 +14,37 @@ function three() {
 }
 
 describe('grupos', () => {
+  test('abrir com groupName entra no grupo de mesmo nome do perfil ou cria um', () => {
+    let s = three()
+    s = open(s, 'd', { groupName: ' Auth ' })
+    expect(s.groups).toEqual([{ id: 'g1', name: 'Auth', profile: 'p', collapsed: false }])
+    expect(s.tabs.find((t) => t.key === 4)?.group).toBe('g1')
+    s = tabsReducer(s, { type: 'group-toggle', id: 'g1' })
+    s = open(s, 'e', { groupName: 'auth' })
+    expect(s.groups).toHaveLength(1)
+    expect(s.groups[0].collapsed).toBe(false)
+    expect(s.tabs.find((t) => t.key === 5)?.group).toBe('g1')
+    // Em outro perfil, o mesmo nome é outro grupo.
+    s = open(s, 'f', { groupName: 'Auth', profile: 'q' })
+    expect(s.groups.map((g) => [g.id, g.profile])).toEqual([
+      ['g1', 'p'],
+      ['g2', 'q'],
+    ])
+  })
+
+  test('group-by junta as soltas pelo assunto; assunto novo só com 2+ abas', () => {
+    let s = three()
+    s = open(s, 'd')
+    s = tabsReducer(s, { type: 'group-create', key: 4, name: 'web' })
+    s = open(s, 'e')
+    s = tabsReducer(s, { type: 'group-by', topics: { 1: 'api', 2: 'API', 3: 'Web', 5: 'sozinho' } })
+    const groupOf = (k: number) => s.groups.find((g) => g.id === s.tabs.find((t) => t.key === k)?.group)?.name
+    expect([1, 2, 3, 4, 5].map(groupOf)).toEqual(['api', 'api', 'web', 'web', undefined])
+    // Aba já agrupada fica onde está.
+    const again = tabsReducer(s, { type: 'group-by', topics: { 4: 'api' } })
+    expect(again).toBe(s)
+  })
+
   test('criar grupo põe a aba dentro e ela vai para o topo da ordem de tela', () => {
     let s = three()
     s = tabsReducer(s, { type: 'group-create', key: 3, name: '  Servidores  ' })

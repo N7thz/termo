@@ -152,6 +152,11 @@ export type TabsAction =
       profile?: string
       cwd?: string
       group?: string
+      /**
+       * Grupo pelo nome (o `termo open --grupo`): o do perfil com esse nome, sem diferenciar maiúsculas, ou
+       * um novo. Vale sobre `group`.
+       */
+      groupName?: string
       /** Perfil de shell da aba nova (veja `Tab.shell`). */
       shell?: string
       /** Abre já em tela dividida com esta aba (a nova fica depois dela: à direita ou embaixo). */
@@ -182,6 +187,11 @@ export type TabsAction =
   | { type: 'group-toggle'; id: string }
   /** Desfaz o grupo: as abas continuam abertas, soltas. */
   | { type: 'group-delete'; id: string }
+  /**
+   * Agrupa as abas soltas do perfil atual pelo assunto de cada uma (`topics`: chave da aba → nome, como o
+   * projeto da pasta). Entra num grupo de mesmo nome que já exista; um assunto novo só vira grupo com 2+ abas.
+   */
+  | { type: 'group-by'; topics: Readonly<Record<number, string>> }
   /** Põe a aba num grupo do perfil dela (ou tira, com `null`). */
   | { type: 'set-group'; key: number; group: string | null }
   /** Põe `with` num painel novo ao lado de `key` (`dir: col`: embaixo), na tela dividida de `key`. */
@@ -270,6 +280,23 @@ function withPane(splits: SplitLayout[], key: number, added: number, dir: SplitD
 export const isShellId = (s: string) =>
   /^(pwsh|powershell|cmd|bash|wsl|wsl:[A-Za-z0-9._-]{1,64}|ssh:[A-Za-z0-9_][A-Za-z0-9._-]{0,254})$/.test(s)
 
+const sameGroupName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** Grupo do perfil com esse nome; sem ele, cria (aberto). Nome vazio: nenhum. */
+function groupNamed(state: TabsState, profile: string, raw: string): { state: TabsState; id: string | undefined } {
+  const name = raw.trim().slice(0, MAX_GROUP_NAME)
+  if (!name) return { state, id: undefined }
+  const found = state.groups.find((g) => g.profile === profile && sameGroupName(g.name, name))
+  if (found) {
+    if (!found.collapsed) return { state, id: found.id }
+    const groups = state.groups.map((g) => (g === found ? { ...g, collapsed: false } : g))
+    return { state: { ...state, groups }, id: found.id }
+  }
+  const id = `g${state.nextGroup}`
+  const group: TabGroup = { id, name, profile, collapsed: false }
+  return { state: { ...state, groups: [...state.groups, group], nextGroup: state.nextGroup + 1 }, id }
+}
+
 export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
   switch (action.type) {
     case 'open': {
@@ -277,7 +304,11 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
       const tab: Tab = { key: state.nextKey, kind: action.kind, title: action.title, profile }
       if (action.cwd) tab.cwd = action.cwd
       if (action.shell && isShellId(action.shell)) tab.shell = action.shell
-      if (action.group && state.groups.some((g) => g.id === action.group && g.profile === profile))
+      // O grupo pelo nome pode ter sido criado agora: daqui para baixo vale `base`.
+      const named = action.groupName?.trim() ? groupNamed(state, profile, action.groupName) : null
+      const base = named?.state ?? state
+      if (named) tab.group = named.id
+      else if (action.group && state.groups.some((g) => g.id === action.group && g.profile === profile))
         tab.group = action.group
       // Com `after`, entra logo à direita daquela aba (duplicar); senão, no fim.
       const at = action.after == null ? -1 : state.tabs.findIndex((t) => t.key === action.after)
@@ -286,7 +317,7 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
       const partner = action.splitWith == null ? undefined : state.tabs.find((t) => t.key === action.splitWith)
       if (partner && partner.profile === profile)
         splits = withPane(splits, partner.key, tab.key, action.splitDir ?? 'row')
-      return withActive({ ...state, tabs, splits, profile, nextKey: state.nextKey + 1 }, tab.key)
+      return withActive({ ...base, tabs, splits, profile, nextKey: state.nextKey + 1 }, tab.key)
     }
     case 'close': {
       const closing = state.tabs.find((t) => t.key === action.key)
@@ -443,6 +474,29 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
         groups: state.groups.filter((g) => g.id !== action.id),
         tabs: state.tabs.map((t) => (t.group === action.id ? { ...t, group: undefined } : t)),
       }
+    case 'group-by': {
+      const known = new Set(state.groups.filter((g) => g.profile === state.profile).map((g) => g.id))
+      const loose = state.tabs.filter((t) => t.profile === state.profile && (!t.group || !known.has(t.group)))
+      const byTopic = new Map<string, number[]>()
+      for (const t of loose) {
+        const topic = action.topics[t.key]?.trim().slice(0, MAX_GROUP_NAME)
+        if (!topic) continue
+        const k = topic.toLowerCase()
+        byTopic.set(k, [...(byTopic.get(k) ?? []), t.key])
+      }
+      let next = state
+      const assign = new Map<number, string>()
+      for (const keys of byTopic.values()) {
+        const name = action.topics[keys[0]].trim()
+        const exists = next.groups.some((g) => g.profile === state.profile && sameGroupName(g.name, name))
+        if (!exists && keys.length < 2) continue
+        const named = groupNamed(next, state.profile, name)
+        next = named.state
+        for (const k of keys) if (named.id) assign.set(k, named.id)
+      }
+      if (assign.size === 0) return state
+      return { ...next, tabs: next.tabs.map((t) => (assign.has(t.key) ? { ...t, group: assign.get(t.key) } : t)) }
+    }
     case 'set-group': {
       const tab = state.tabs.find((t) => t.key === action.key)
       if (!tab) return state

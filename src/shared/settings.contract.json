@@ -61,6 +61,7 @@
     "oscNotifications": true,
     "profiles": [
       {
+        "agent": "",
         "color": "green",
         "cwd": "",
         "id": "trabalho",
@@ -68,6 +69,7 @@
         "pinned": []
       },
       {
+        "agent": "",
         "color": "yellow",
         "cwd": "",
         "id": "pessoal",

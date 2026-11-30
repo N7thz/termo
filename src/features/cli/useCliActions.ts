@@ -7,15 +7,23 @@ import type { TerminalActions } from '../context-menu/types'
 import type { TabsState } from '../tabs/tabs'
 import { type CliAction, type CliReply, type CliRequest, type CliTab, fail, formatTabs, ok, resolveTab } from './cli'
 
+/** Onde entra a aba nova: perfil e posição de quem chamou, e o grupo (o id ou, vindo do `--grupo`, o nome). */
+export interface TabPlace {
+  profile?: string
+  after?: number
+  group?: string
+  groupName?: string
+}
+
 export interface CliContext {
   /** Estado atual das abas (lido na hora, não o do último render). */
   state: () => TabsState
   /** Pasta atual da aba (a do prompt), se já se sabe. */
   tabCwd: (key: number) => string | null
   /** Aba de shell nova; `command` roda no primeiro prompt; `splitWith` abre dividida com ela. */
-  openShell: (opts: { cwd: string; shellId?: string; command?: string; splitWith?: number }) => void
+  openShell: (opts: { cwd: string; shellId?: string; command?: string; splitWith?: number; place: TabPlace }) => void
   /** Aba do Claude Code nova; `prompt` vai quando ele ficar pronto. */
-  openClaude: (cwd: string, prompt: string | null) => void
+  openClaude: (cwd: string, prompt: string | null, place: TabPlace) => void
   activate: (key: number) => void
   close: (key: number) => void
   actions: (key: number) => TerminalActions | undefined
@@ -60,6 +68,29 @@ function target(ctx: CliContext, ref: string | null, pty: number | null = null):
   return active != null ? { key: active } : { error: 'nenhuma aba ativa' }
 }
 
+/**
+ * Aba nova pedida de dentro de um terminal do Termo (`pty`): entra logo depois da aba que pediu, no perfil e no
+ * grupo dela. Com `--grupo`, o grupo é o do nome (criado se faltar).
+ */
+export function placeFor(
+  ctx: Pick<CliContext, 'state' | 'actions'>,
+  pty: number | null,
+  groupName: string | null,
+): TabPlace {
+  const from = pty == null ? undefined : ctx.state().tabs.find((t) => ctx.actions(t.key)?.ptyId?.() === pty)
+  const place: TabPlace = {}
+  if (from) {
+    place.profile = from.profile
+    place.after = from.key
+    if (from.group) place.group = from.group
+  }
+  if (groupName?.trim()) {
+    place.groupName = groupName.trim()
+    delete place.group
+  }
+  return place
+}
+
 async function perform(ctx: CliContext, a: CliAction): Promise<CliReply> {
   const s = ctx.state()
   switch (a.type) {
@@ -68,9 +99,10 @@ async function perform(ctx: CliContext, a: CliAction): Promise<CliReply> {
     case 'claude': {
       const key = s.nextKey
       const splitWith = a.type !== 'claude' && a.split && s.active != null ? s.active : undefined
-      if (a.type === 'open') ctx.openShell({ cwd: a.cwd, shellId: a.shell ?? undefined, splitWith })
-      else if (a.type === 'run') ctx.openShell({ cwd: a.cwd, command: a.command, splitWith })
-      else ctx.openClaude(a.cwd, a.prompt)
+      const place = placeFor(ctx, a.pty ?? null, a.group ?? null)
+      if (a.type === 'open') ctx.openShell({ cwd: a.cwd, shellId: a.shell ?? undefined, splitWith, place })
+      else if (a.type === 'run') ctx.openShell({ cwd: a.cwd, command: a.command, splitWith, place })
+      else ctx.openClaude(a.cwd, a.prompt, place)
       await waitForTab(ctx, key)
       return ctx.state().tabs.some((t) => t.key === key) ? ok(`aba ${key}`) : fail('a aba não abriu')
     }

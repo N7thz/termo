@@ -164,6 +164,8 @@ export interface Profile {
   cwd: string
   /** Pastas fixadas na lateral (até 12). */
   pinned: string[]
+  /** Agente de `.claude/agents` com que as abas do Claude Code deste perfil abrem (`claude --agent`). Vazio = nenhum. */
+  agent: string
 }
 
 export interface LayoutSettings {

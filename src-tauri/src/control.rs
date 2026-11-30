@@ -37,11 +37,14 @@ const MAX_REQUEST: u64 = 256 * 1024;
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum Action {
     /// Aba nova de shell na pasta (`shell`: perfil `pwsh`, `cmd`, `wsl:Ubuntu`...).
-    Open { cwd: String, shell: Option<String>, split: bool },
+    ///
+    /// Nas três que abrem aba, `group` é o grupo pelo nome (`--grupo`; criado se não existir) e `pty`, o
+    /// terminal de quem chamou (`TERMO_PTY`): sem `--grupo`, a aba nova entra no grupo e no perfil dessa aba.
+    Open { cwd: String, shell: Option<String>, split: bool, group: Option<String>, pty: Option<u32> },
     /// Aba nova que roda o comando no primeiro prompt.
-    Run { cwd: String, command: String, split: bool },
+    Run { cwd: String, command: String, split: bool, group: Option<String>, pty: Option<u32> },
     /// Aba nova do Claude Code; `prompt` é mandado quando ele ficar pronto.
-    Claude { cwd: String, prompt: Option<String> },
+    Claude { cwd: String, prompt: Option<String>, group: Option<String>, pty: Option<u32> },
     /// Lista as abas.
     Tabs { json: bool },
     /// Escreve na aba (sem `tab`, a ativa). `enter: false` só cola.
@@ -159,32 +162,59 @@ fn parse_config(rest: &[String], cwd: &Path) -> Result<Action, String> {
     Ok(Action::ConfigImport { path: strip_verbatim(&cwd.join(t)), sections, keep_missing, dry_run, file: None })
 }
 
+/// Opções de grupo das abas novas, em `rest[*i]`: `--grupo`/`--group`/`-g <nome>` e `--pty <n>`. Avança `i` e
+/// devolve `true` se a opção era uma delas.
+fn tab_opt(rest: &[String], i: &mut usize, group: &mut Option<String>, pty: &mut Option<u32>) -> Result<bool, String> {
+    match rest[*i].as_str() {
+        "--grupo" | "--group" | "-g" => {
+            let name = rest.get(*i + 1).map(|n| n.trim()).filter(|n| !n.is_empty());
+            *group = Some(name.ok_or("--grupo precisa do nome do grupo (ex.: --grupo Auth)")?.to_string());
+        }
+        "--pty" => {
+            let raw = rest.get(*i + 1).ok_or("--pty precisa do número do terminal")?;
+            *pty = Some(raw.parse().map_err(|_| format!("--pty inválido: {raw}"))?);
+        }
+        _ => return Ok(false),
+    }
+    *i += 2;
+    Ok(true)
+}
+
 /// Interpreta os argumentos do cliente (sem o nome do programa). `cwd` é a pasta de quem chamou.
 pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
     let Some(first) = args.first() else {
-        return Ok(Action::Open { cwd: dir(None, cwd)?, shell: None, split: false });
+        return Ok(Action::Open { cwd: dir(None, cwd)?, shell: None, split: false, group: None, pty: None });
     };
     let rest = &args[1..];
     match first.as_str() {
         "open" | "split" => {
-            let mut shell = None;
-            let mut target = None;
-            let mut it = rest.iter();
-            while let Some(a) = it.next() {
-                match a.as_str() {
-                    "--shell" | "-s" => shell = Some(it.next().ok_or("--shell precisa de um perfil (pwsh, cmd, wsl:Ubuntu...)")?.clone()),
+            let (mut shell, mut target, mut group, mut pty) = (None, None, None, None);
+            let mut i = 0;
+            while i < rest.len() {
+                if tab_opt(rest, &mut i, &mut group, &mut pty)? {
+                    continue;
+                }
+                match rest[i].as_str() {
+                    "--shell" | "-s" => {
+                        shell = Some(rest.get(i + 1).ok_or("--shell precisa de um perfil (pwsh, cmd, wsl:Ubuntu...)")?.clone());
+                        i += 1;
+                    }
                     s if s.starts_with('-') => return Err(format!("opção desconhecida: {s}")),
                     s if target.is_none() => target = Some(s),
                     s => return Err(format!("argumento a mais: {s}")),
                 }
+                i += 1;
             }
-            Ok(Action::Open { cwd: dir(target, cwd)?, shell, split: first == "split" })
+            Ok(Action::Open { cwd: dir(target, cwd)?, shell, split: first == "split", group, pty })
         }
         "run" => {
-            let mut target = None;
+            let (mut target, mut group, mut pty) = (None, None, None);
             let mut split = false;
             let mut i = 0;
             while i < rest.len() {
+                if tab_opt(rest, &mut i, &mut group, &mut pty)? {
+                    continue;
+                }
                 match rest[i].as_str() {
                     "--cwd" | "-C" => {
                         target = Some(rest.get(i + 1).ok_or("--cwd precisa de uma pasta")?.as_str());
@@ -205,10 +235,14 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
             if command.trim().is_empty() {
                 return Err("faltou o comando: termo run <comando>".into());
             }
-            Ok(Action::Run { cwd: dir(target, cwd)?, command, split })
+            Ok(Action::Run { cwd: dir(target, cwd)?, command, split, group, pty })
         }
         "claude" => {
-            // `termo claude [pasta] [texto...]`: o primeiro argumento é a pasta se for uma pasta que existe.
+            // `termo claude [--grupo X] [pasta] [texto...]`: o primeiro argumento depois das opções é a pasta se
+            // for uma pasta que existe.
+            let (mut group, mut pty, mut i) = (None, None, 0);
+            while i < rest.len() && tab_opt(rest, &mut i, &mut group, &mut pty)? {}
+            let rest = &rest[i..];
             let (target, words) = match rest.first() {
                 Some(a) if a != "--" && cwd.join(a).is_dir() => (Some(a.as_str()), &rest[1..]),
                 _ => (None, rest),
@@ -218,7 +252,7 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
                 _ => words,
             };
             let prompt = words.join(" ");
-            Ok(Action::Claude { cwd: dir(target, cwd)?, prompt: (!prompt.trim().is_empty()).then_some(prompt) })
+            Ok(Action::Claude { cwd: dir(target, cwd)?, prompt: (!prompt.trim().is_empty()).then_some(prompt), group, pty })
         }
         "tabs" | "ls" => match rest {
             [] => Ok(Action::Tabs { json: false }),
@@ -342,7 +376,7 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
         "config" => parse_config(rest, cwd),
         // `termo .`, `termo D:\projeto`: abre aba na pasta, como o `code .`.
         a if !a.starts_with('-') && rest.is_empty() && cwd.join(a).is_dir() => {
-            Ok(Action::Open { cwd: dir(Some(a), cwd)?, shell: None, split: false })
+            Ok(Action::Open { cwd: dir(Some(a), cwd)?, shell: None, split: false, group: None, pty: None })
         }
         a => Err(format!("comando desconhecido: {a} (veja termo help)")),
     }
@@ -696,7 +730,7 @@ mod tests {
 
     #[test]
     fn empty_and_dot_open_here() {
-        let open = Action::Open { cwd: here_str(), shell: None, split: false };
+        let open = Action::Open { cwd: here_str(), shell: None, split: false, group: None, pty: None };
         assert_eq!(parse(&[], &here()).unwrap(), open);
         assert_eq!(parse(&args(&["."]), &here()).unwrap(), open);
         assert_eq!(parse(&args(&["open"]), &here()).unwrap(), open);
@@ -706,8 +740,26 @@ mod tests {
     fn open_with_shell_and_split() {
         assert_eq!(
             parse(&args(&["split", "src", "--shell", "cmd"]), &here()).unwrap(),
-            Action::Open { cwd: strip_verbatim(&std::fs::canonicalize("src").unwrap()), shell: Some("cmd".into()), split: true }
+            Action::Open {
+                cwd: strip_verbatim(&std::fs::canonicalize("src").unwrap()),
+                shell: Some("cmd".into()),
+                split: true,
+                group: None,
+                pty: None
+            }
         );
+        assert_eq!(
+            parse(&args(&["open", "--pty", "4", "--grupo", " Auth ", "src"]), &here()).unwrap(),
+            Action::Open {
+                cwd: strip_verbatim(&std::fs::canonicalize("src").unwrap()),
+                shell: None,
+                split: false,
+                group: Some("Auth".into()),
+                pty: Some(4)
+            }
+        );
+        assert!(parse(&args(&["open", "--grupo"]), &here()).is_err());
+        assert!(parse(&args(&["open", "--grupo", " "]), &here()).is_err());
         assert!(parse(&args(&["open", "nao-existe-xyz"]), &here()).unwrap_err().contains("não encontrada"));
         assert!(parse(&args(&["open", "--shell"]), &here()).is_err());
     }
@@ -716,11 +768,16 @@ mod tests {
     fn run_joins_command() {
         assert_eq!(
             parse(&args(&["run", "--split", "bun", "run", "dev"]), &here()).unwrap(),
-            Action::Run { cwd: here_str(), command: "bun run dev".into(), split: true }
+            Action::Run { cwd: here_str(), command: "bun run dev".into(), split: true, group: None, pty: None }
         );
         assert_eq!(
             parse(&args(&["run", "--", "--version"]), &here()).unwrap(),
-            Action::Run { cwd: here_str(), command: "--version".into(), split: false }
+            Action::Run { cwd: here_str(), command: "--version".into(), split: false, group: None, pty: None }
+        );
+        // Opções só antes do comando: o `-g` do fim é do comando.
+        assert_eq!(
+            parse(&args(&["run", "-g", "Web", "bun", "dev", "-g", "x"]), &here()).unwrap(),
+            Action::Run { cwd: here_str(), command: "bun dev -g x".into(), split: false, group: Some("Web".into()), pty: None }
         );
         assert!(parse(&args(&["run"]), &here()).is_err());
     }
@@ -731,14 +788,28 @@ mod tests {
             parse(&args(&["claude", "src", "explique", "isto"]), &here()).unwrap(),
             Action::Claude {
                 cwd: strip_verbatim(&std::fs::canonicalize("src").unwrap()),
-                prompt: Some("explique isto".into())
+                prompt: Some("explique isto".into()),
+                group: None,
+                pty: None
             }
         );
         assert_eq!(
             parse(&args(&["claude", "--", "src"]), &here()).unwrap(),
-            Action::Claude { cwd: here_str(), prompt: Some("src".into()) }
+            Action::Claude { cwd: here_str(), prompt: Some("src".into()), group: None, pty: None }
         );
-        assert_eq!(parse(&args(&["claude"]), &here()).unwrap(), Action::Claude { cwd: here_str(), prompt: None });
+        assert_eq!(
+            parse(&args(&["claude"]), &here()).unwrap(),
+            Action::Claude { cwd: here_str(), prompt: None, group: None, pty: None }
+        );
+        assert_eq!(
+            parse(&args(&["claude", "--pty", "7", "--grupo", "Auth", "src", "revise"]), &here()).unwrap(),
+            Action::Claude {
+                cwd: strip_verbatim(&std::fs::canonicalize("src").unwrap()),
+                prompt: Some("revise".into()),
+                group: Some("Auth".into()),
+                pty: Some(7)
+            }
+        );
     }
 
     #[test]

@@ -1,6 +1,14 @@
 import { expect, test } from 'bun:test'
 import { DEFAULT_SETTINGS, MAX_PINNED } from '../../shared/settings'
-import { createProfile, isPinned, newProfileId, PROFILE_COLORS, pinFolder, profileColorCss } from './profiles'
+import {
+  createProfile,
+  isPinned,
+  newProfileId,
+  PROFILE_COLORS,
+  pinFolder,
+  profileAgentLaunch,
+  profileColorCss,
+} from './profiles'
 
 const [trabalho] = DEFAULT_SETTINGS.profiles
 
@@ -31,4 +39,13 @@ test('profileColorCss usa os tons do tema', () => {
   expect(profileColorCss('accent')).toBe('var(--accent)')
   expect(profileColorCss('claude')).toBe('var(--claude)')
   expect(profileColorCss('#aabbcc')).toBe('#aabbcc')
+})
+
+test('profileAgentLaunch: --agent só com nome válido, e o mesmo objeto para o mesmo nome', () => {
+  expect(profileAgentLaunch('')).toBeUndefined()
+  expect(profileAgentLaunch(undefined)).toBeUndefined()
+  expect(profileAgentLaunch('nome com espaço')).toBeUndefined()
+  const a = profileAgentLaunch(' revisor ')
+  expect(a?.args).toEqual(['--agent', 'revisor'])
+  expect(profileAgentLaunch('revisor')).toBe(a)
 })

@@ -24,8 +24,8 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   layout: { sidebar: true, sidebarCollapsed: false, statusBar: true, diffBadge: true },
   profiles: [
-    { id: 'trabalho', name: 'Trabalho', color: 'green', cwd: '', pinned: [] },
-    { id: 'pessoal', name: 'Pessoal', color: 'yellow', cwd: '', pinned: [] },
+    { id: 'trabalho', name: 'Trabalho', color: 'green', cwd: '', pinned: [], agent: '' },
+    { id: 'pessoal', name: 'Pessoal', color: 'yellow', cwd: '', pinned: [], agent: '' },
   ],
   linkTarget: 'panel',
   interfaceSize: 'medium',

@@ -23,14 +23,16 @@ termo: controla o Termo aberto
 
 Uso:
   termo [pasta]                 abre uma aba na pasta (padrão: a atual), como o `code .`
-  termo open [pasta] [--shell <perfil>]
+  termo open [pasta] [--shell <perfil>] [--grupo <nome>]
                                 aba nova; perfil: pwsh, powershell, cmd, git-bash, wsl:Ubuntu...
   termo split [pasta] [--shell <perfil>]
                                 aba nova em tela dividida com a ativa
-  termo run [--cwd <pasta>] [--split] <comando...>
+  termo run [--cwd <pasta>] [--split] [--grupo <nome>] <comando...>
                                 aba nova que roda o comando (ex.: termo run bun dev)
-  termo claude [pasta] [texto...]
+  termo claude [--grupo <nome>] [pasta] [texto...]
                                 aba do Claude Code; o texto vai como primeira mensagem
+                                --grupo (-g) põe a aba nova no grupo com esse nome (cria se não
+                                existir). Sem ele, dentro do Termo, ela entra no grupo desta aba
   termo tabs [--json]           lista as abas (número, tipo, nome, pasta)
   termo title [--tab N] <texto> dá nome à aba (padrão: a deste terminal); --clear volta ao automático
   termo nota [--tab N] [--add] [texto...]
@@ -155,10 +157,13 @@ fn is_subcommand(a: &str) -> bool {
 
 /// `termo title`/`termo nota` rodados dentro de um terminal do Termo valem para a própria aba: o app põe o número do
 /// terminal em `TERMO_PTY`. Com `--tab`/`--pty` explícito, ou fora do Termo, fica como veio.
+/// `open`/`split`/`run`/`claude` também levam o terminal: a aba nova entra no grupo (e perfil) de quem chamou.
 fn with_own_tab(args: &[String], pty: Option<&str>) -> Vec<String> {
-    let explicit = args.iter().any(|a| matches!(a.as_str(), "--tab" | "-t" | "--pty"));
+    let opens = matches!(args.first().map(String::as_str), Some("open" | "split" | "run" | "claude"));
+    // Nas que abrem aba, o `-t` pode ser do comando (`termo run docker run -t`): só o `--pty` conta.
+    let explicit = args.iter().any(|a| matches!(a.as_str(), "--pty") || (!opens && matches!(a.as_str(), "--tab" | "-t")));
     match (args.first().map(String::as_str), pty) {
-        (Some(cmd @ ("title" | "nota" | "note")), Some(id)) if !explicit && !id.is_empty() => {
+        (Some(cmd @ ("title" | "nota" | "note" | "open" | "split" | "run" | "claude")), Some(id)) if !explicit && !id.is_empty() => {
             let mut out = vec![cmd.to_string(), "--pty".into(), id.to_string()];
             out.extend_from_slice(&args[1..]);
             out
@@ -270,6 +275,9 @@ mod tests {
         assert_eq!(with_own_tab(&v(&["title", "-t", "2", "x"]), Some("4")), v(&["title", "-t", "2", "x"]));
         assert_eq!(with_own_tab(&v(&["title", "x"]), None), v(&["title", "x"]));
         assert_eq!(with_own_tab(&v(&["tabs"]), Some("4")), v(&["tabs"]));
+        assert_eq!(with_own_tab(&v(&["run", "bun", "dev"]), Some("4")), v(&["run", "--pty", "4", "bun", "dev"]));
+        assert_eq!(with_own_tab(&v(&["run", "docker", "run", "-t"]), Some("4")), v(&["run", "--pty", "4", "docker", "run", "-t"]));
+        assert_eq!(with_own_tab(&v(&["claude", "--pty", "2"]), Some("4")), v(&["claude", "--pty", "2"]));
         assert_eq!(with_own_tab(&v(&["nota", "--add", "ok"]), Some("4")), v(&["nota", "--pty", "4", "--add", "ok"]));
     }
 

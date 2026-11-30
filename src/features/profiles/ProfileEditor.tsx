@@ -3,6 +3,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/r
 import { Check, ChevronDown, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { Profile } from '../../shared/types'
+import { useRoles } from '../roles/RolesContext'
 import { PROFILE_COLORS, profileColorCss, TONE_LABELS } from './profiles'
 
 const PANEL =
@@ -23,6 +24,10 @@ interface Props {
 
 /** Nome do perfil no topo da lateral; o clique abre a edição (nome, cor, pasta inicial, excluir). */
 export function ProfileEditor({ profile, canDelete, onChange, onDelete }: Props) {
+  const roles = useRoles()
+  const agents = roles?.agents ?? []
+  // O agente salvo pode não estar na lista (é de outro projeto): continua como opção para não sumir.
+  const agentMissing = !!profile.agent && !agents.some((a) => a.name === profile.agent)
   const [open, setOpen] = useState(false)
   const [name, setName] = useState(profile.name)
   const [cwd, setCwd] = useState(profile.cwd)
@@ -94,6 +99,22 @@ export function ProfileEditor({ profile, canDelete, onChange, onDelete }: Props)
             onBlur={commitCwd}
             onKeyDown={(e) => e.key === 'Enter' && commitCwd()}
           />
+        </label>
+        <label className={LABEL}>
+          Agente das abas do Claude Code
+          <select className={INPUT} value={profile.agent ?? ''} onChange={(e) => onChange({ agent: e.target.value })}>
+            <option value="">Nenhum (Claude Code comum)</option>
+            {agentMissing && <option value={profile.agent}>{profile.agent} (fora desta pasta)</option>}
+            {agents.map((a) => (
+              <option key={a.name} value={a.name}>
+                {a.name}
+                {a.project ? ' (projeto)' : ''}
+              </option>
+            ))}
+          </select>
+          <span className="text-[11px]">
+            Abre com <code>claude --agent</code>. Os agentes vêm de .claude/agents da pasta da aba e do usuário.
+          </span>
         </label>
         {canDelete && (
           <Button

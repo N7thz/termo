@@ -167,6 +167,7 @@ export function previewImport(file: ImportFile, current: Settings, dropMissing: 
           ...p,
           cwd: keep(p.cwd) ? p.cwd : '',
           pinned: Array.isArray(p.pinned) ? p.pinned.filter(keep) : [],
+          agent: typeof p.agent === 'string' ? p.agent : '',
         }))
         const r = mergeList(current.profiles, cleaned, (a, b) => a.id === b.id)
         if (r.added || r.replaced) patch.profiles = r.list
