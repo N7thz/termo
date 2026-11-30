@@ -1,5 +1,6 @@
 import { Button } from '@ui-sdk/react/button'
 import {
+  Bot,
   ChevronRight,
   Circle,
   CircleCheck,
@@ -369,6 +370,8 @@ interface Props {
   onClose: () => void
   /** Abre uma aba na pasta e, se houver, roda o comando nela (`claude attach`/`claude --resume`). */
   onOpen: (cwd: string, command: string | null, label?: string) => void
+  /** Abre (ou traz para a frente) a aba do agente `sessoes`, que faz o recap e aponta conflitos. */
+  onManager: () => void
 }
 
 /**
@@ -376,7 +379,7 @@ interface Props {
  * trabalhando ou esperando, modelo e esforço, o plano com as etapas, os arquivos que cada uma está editando
  * e reservou (com liberar/esquecer), abrir a sessão numa aba e as que já terminaram.
  */
-export function SessionsPage({ cwd, active, onClose, onOpen }: Props) {
+export function SessionsPage({ cwd, active, onClose, onOpen, onManager }: Props) {
   const [agents, setAgents] = useState<AgentsResponse | null>(null)
   const [state, setState] = useState<StateResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -445,6 +448,13 @@ export function SessionsPage({ cwd, active, onClose, onOpen }: Props) {
                   : 'Lendo as sessões (a primeira leitura leva alguns segundos)…'}
               </p>
             </div>
+            <Button
+              className={smallButton}
+              onClick={onManager}
+              title="Abre uma aba do Claude com o agente sessoes: recap de cada sessão, conflitos entre elas e recados"
+            >
+              <Bot aria-hidden size={13} /> Gerente
+            </Button>
             <Button className={smallButton} onClick={() => void load()} aria-label="Atualizar">
               <RefreshCw aria-hidden size={13} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} />
               Atualizar

@@ -32,6 +32,9 @@ function fakeTerm() {
       },
     },
     registerMarker: (offset: number) => ({ line: lines.length + offset, isDisposed: false, dispose() {} }),
+    scrollToBottom: () => {
+      scrolled = Number.MAX_SAFE_INTEGER
+    },
     scrollToLine: (row: number) => {
       scrolled = row
     },
@@ -124,4 +127,32 @@ test('reiniciar depois de cair roda na hora', () => {
   t.end(1)
   watch.restart()
   expect(restarted).toEqual(['node server.js'])
+})
+
+test('Ctrl+C no prompt depois de a porta ocupada encerrar o processo não prende a barra em "Parando"', () => {
+  const { t, watch, last } = setup()
+  t.run('bun dev')
+  t.print('error: listen EADDRINUSE: address already in use :::3000')
+  t.end(1)
+  expect(last()?.status).toBe('port-busy')
+  expect(watch.isRunning).toBe(false)
+  watch.noteInterrupt()
+  expect(last()?.status).toBe('port-busy')
+})
+
+test('Ctrl+C no prompt depois de cair não muda nada', () => {
+  const { t, watch, last } = setup()
+  t.run('node server.js')
+  t.end(1)
+  watch.noteInterrupt()
+  expect(last()?.status).toBe('crashed')
+})
+
+test('"Ver erro" sem linha de erro reconhecida vai para o fim da saída', () => {
+  const { t, watch } = setup()
+  t.run('node server.js')
+  t.print('algo deu muito errado', 'saindo')
+  t.end(3)
+  watch.jumpTo('error')
+  expect(t.scrolled()).toBe(Number.MAX_SAFE_INTEGER)
 })

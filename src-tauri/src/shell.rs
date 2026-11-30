@@ -115,10 +115,10 @@ pub fn shell_args(shell: &Path, claude: Option<&Path>, hooks: Option<&Path>, pre
             PWSH_COMMAND_MARKS.to_string(),
             PSREADLINE_COLORS.to_string(),
         ];
-        // Na aba do Claude o claude já é chamado com `--settings`; nas outras, o `claude` digitado ganha os hooks.
-        if claude.is_none() {
-            script.push(PWSH_CLAUDE_HOOKS.to_string());
-        }
+        // O `claude` digitado ganha os hooks. Vale também na aba do Claude: depois que o primeiro sai, ela vira
+        // um shell, e rodar `claude` de novo traz a barra de volta. A chamada abaixo (`& '<exe>'`) vai direto ao
+        // executável, sem passar por esta função.
+        script.push(PWSH_CLAUDE_HOOKS.to_string());
         if predictions {
             script.push(PSREADLINE_PREDICTIONS.to_string());
         }
@@ -179,7 +179,7 @@ mod tests {
                 "-NoLogo".to_string(),
                 "-NoExit".into(),
                 "-Command".into(),
-                format!(r"{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; & 'C:\Program Files\it''s\claude.exe'")
+                format!(r"{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}; & 'C:\Program Files\it''s\claude.exe'")
             ]
         );
     }
@@ -200,7 +200,7 @@ mod tests {
     #[test]
     fn order_is_integration_predictions_claude() {
         let args = shell_args(Path::new("pwsh.exe"), Some(Path::new(r"C:\c\claude.exe")), None, true);
-        assert_eq!(args[3], format!("{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PSREADLINE_PREDICTIONS}; & 'C:\\c\\claude.exe'"));
+        assert_eq!(args[3], format!("{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}; {PSREADLINE_PREDICTIONS}; & 'C:\\c\\claude.exe'"));
     }
 
     #[test]

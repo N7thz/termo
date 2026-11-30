@@ -213,11 +213,19 @@ export function TerminalView({
   /** Id do pty e estado do Claude da aba, para a barra do Claude. */
   const [ptyId, setPtyId] = useState<number | null>(null)
   const [agentState, setAgentState] = useState<AgentState | null>(null)
+  const agentStateRef = useRef<AgentState | null>(null)
   /** Servidor rodando na aba: troca a linha de contexto pela barra do servidor. */
   const [server, setServer] = useState<ServerInfo | null>(null)
   const serverRef = useRef<ServerWatch | null>(null)
+  /**
+   * O shell já mostrou um prompt. A aba do Claude roda `pwsh -NoExit -Command claude`: o primeiro prompt só
+   * aparece quando o claude sai, e daí em diante ela é um shell comum (até a pessoa rodar `claude` de novo).
+   */
+  const [promptSeen, setPromptSeen] = useState(false)
+  /** Shell no prompt: nenhum comando (nem o claude) está rodando. Lido no evento de estado do Claude. */
+  const shellIdleRef = useRef(false)
   /** Claude rodando na aba: a aba do Claude Code ou um `claude` digitado no shell (os hooks avisam o estado). */
-  const claudeRunning = kind === 'claude' || (agentState != null && agentState !== 'off')
+  const claudeRunning = (kind === 'claude' && !promptSeen) || (agentState != null && agentState !== 'off')
   const onClaudeSessionRef = useRef(onClaudeSession)
   onClaudeSessionRef.current = onClaudeSession
   // A cada mudança de estado do Claude, relê o id da conversa (muda no `/clear` e no `--resume`). Um pouco
@@ -400,7 +408,18 @@ export function TerminalView({
       },
       (idle) => {
         setIdle(idle)
-        if (idle) serverWatch?.promptReady()
+        shellIdleRef.current = idle
+        if (idle) {
+          setPromptSeen(true)
+          // O prompt voltou: o claude saiu, mesmo sem o hook do SessionEnd (fechado à força, caiu). A barra
+          // do Claude sai, e os botões dela não digitam mais `/model` e Shift+Tab no shell.
+          if (agentStateRef.current != null && agentStateRef.current !== 'off') {
+            agentStateRef.current = 'off'
+            setAgentState('off')
+            cbRef.current.onAgent?.('off')
+          }
+          serverWatch?.promptReady()
+        }
         // Primeiro prompt: roda o comando pedido na abertura da aba (uma vez só).
         if (idle && pendingCommand) {
           const command = pendingCommand
@@ -947,6 +966,9 @@ ${warn(`não foi possível copiar: ${err}`)}`),
               else earlyAck += ev.bytes
             })
           } else if (ev.kind === 'agent') {
+            // Estado atrasado de um claude que já saiu (o shell está no prompt): não traz a barra de volta.
+            if (shellIdleRef.current && ev.state !== 'off') return
+            agentStateRef.current = ev.state
             cbRef.current.onAgent?.(ev.state)
             setAgentState(ev.state)
           } else {
@@ -1256,7 +1278,8 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           onRestart={() => {
             const watch = serverRef.current
             if (!watch) return
-            const running = watch.current?.status !== 'crashed' && watch.current?.status !== 'stopped'
+            // Só manda Ctrl+C se o servidor ainda roda; já saído (inclusive "porta ocupada"), o shell está no prompt.
+            const running = watch.isRunning
             watch.restart()
             if (running) sendRef.current('')
             termRef.current?.focus()

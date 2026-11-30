@@ -59,9 +59,15 @@ export class ServerWatch implements IDisposable {
     return this.info
   }
 
+  /** O processo do servidor ainda está rodando (o shell não voltou ao prompt). */
+  get isRunning() {
+    return this.running
+  }
+
   /** Avisa que a pessoa mandou Ctrl+C (pelo teclado ou pelo botão): a saída do processo não é queda. */
   noteInterrupt() {
-    if (!this.info || this.info.status === 'crashed' || this.info.status === 'stopped') return
+    // Já saiu (caiu, parou ou a porta estava ocupada): o Ctrl+C foi para o prompt, não para o servidor.
+    if (!this.running || !this.info) return
     this.stopRequested = true
     if (this.info.status !== 'restarting' && this.info.status !== 'stopping') {
       this.set({ ...this.info, status: 'stopping', stuck: false })
@@ -84,6 +90,10 @@ export class ServerWatch implements IDisposable {
     }
     this.stopRequested = true
     this.set({ ...info, status: 'restarting', stuck: false })
+    // Ignorou o Ctrl+C: a barra oferece forçar a parada, como no Parar.
+    this.later(() => {
+      if (this.running && this.info?.status === 'restarting') this.set({ ...this.info, stuck: true })
+    }, STUCK_AFTER_MS)
   }
 
   /** Chamado quando o shell volta ao prompt ocioso: roda o reinício pendente. */
@@ -97,7 +107,11 @@ export class ServerWatch implements IDisposable {
   /** Rola até o primeiro erro (ou aviso) desde a última compilação que passou. */
   jumpTo(kind: 'error' | 'warning') {
     const marker = kind === 'error' ? this.errorMarker : this.warningMarker
-    if (!marker || marker.isDisposed || marker.line < 0) return
+    if (!marker || marker.isDisposed || marker.line < 0) {
+      // "Ver erro" de uma queda sem linha de erro reconhecida: o motivo está no fim da saída.
+      if (kind === 'error' && this.info?.status === 'crashed') this.term.scrollToBottom()
+      return
+    }
     this.term.scrollToLine(Math.max(0, marker.line - 2))
   }
 

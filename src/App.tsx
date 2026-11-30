@@ -123,6 +123,9 @@ const SIDEBAR_MAX = 420
 /** Pasta pedida para a primeira aba de uma janela nova (`?cwd=`, src-tauri/src/window.rs). */
 const WINDOW_CWD = new URLSearchParams(window.location.search).get('cwd')
 
+/** Agente gerente das sessões (arquivo em ~/.claude/agents/sessoes.md), aberto pelo botão "Gerente" das Sessões. */
+const SESSIONS_AGENT = 'sessoes'
+
 export function App() {
   const [state, dispatch] = useReducer(tabsReducer, initialTabs)
   const workspace = useWorkspace(state.active)
@@ -481,6 +484,28 @@ export function App() {
     launches.current.set(state.nextKey, l)
     setShowSessions(false)
     openTab('claude', { cwd: l.cwd ?? undefined, title: l.title ?? undefined })
+  }
+  /**
+   * Botão "Gerente" da página de Sessões: aba do Claude com o agente `sessoes` (~/.claude/agents/sessoes.md),
+   * que já começa pelo recap. Se ela já estiver aberta, só vai para ela.
+   */
+  const openSessionsManager = () => {
+    const open = new Set(state.tabs.map((t) => t.key))
+    const existing = [...launches.current].find(
+      ([key, l]) => open.has(key) && l.args[0] === '--agent' && l.args[1] === SESSIONS_AGENT,
+    )
+    if (existing) {
+      setShowSessions(false)
+      dispatch({ type: 'activate', key: existing[0] })
+      return
+    }
+    openLaunch({
+      args: ['--agent', SESSIONS_AGENT, 'Faça o recap das sessões abertas e aponte os conflitos entre elas.'],
+      cwd: state.active != null ? (workspace.info(state.active).cwd ?? null) : null,
+      title: 'Sessões',
+      promptFile: null,
+      closeOnExit: false,
+    })
   }
   const openLaunchRef = useRef(openLaunch)
   openLaunchRef.current = openLaunch
@@ -1339,6 +1364,7 @@ export function App() {
                       cwd={state.active != null ? workspace.info(state.active).cwd : null}
                       onClose={() => setShowSessions(false)}
                       onOpen={openTabWithCommand}
+                      onManager={openSessionsManager}
                     />
                   )}
                   {showThemes && (
