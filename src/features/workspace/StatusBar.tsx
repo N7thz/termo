@@ -1,5 +1,5 @@
 import { Button } from '@ui-sdk/react/button'
-import { Folder, Search } from 'lucide-react'
+import { FilePen, Folder, Search, TriangleAlert } from 'lucide-react'
 import { ipc } from '../../lib/ipc'
 import type { SessionKind } from '../../shared/types'
 import { BranchPicker } from '../git-branch/BranchPicker'
@@ -18,6 +18,10 @@ interface Props {
   /** Abre a busca geral. */
   onSearch: () => void
   searchKeys?: string
+  /** Somando os repositórios das abas: arquivos mexidos por 2+ abas e arquivos sem commit. */
+  sessions?: { conflicts: number; pending: number }
+  /** Abre a página Sessões no mapa de arquivos. */
+  onOpenSessions?: () => void
 }
 
 /** Cada item é um botão de verdade: borda fina, fundo da superfície e pressão no clique. */
@@ -29,7 +33,17 @@ const item = `${chip} [transition:background-color_140ms_ease-out,color_140ms_ea
  * Rodapé com as alterações (+/-), a busca e o modo da aba ativa. A pasta e a branch só aparecem no Claude
  * Code: nas abas de shell elas já estão na linha de contexto dentro do terminal (ContextBar).
  */
-export function StatusBar({ info, kind, shell, shellName, colors, onSearch, searchKeys }: Props) {
+export function StatusBar({
+  info,
+  kind,
+  shell,
+  shellName,
+  colors,
+  onSearch,
+  searchKeys,
+  sessions,
+  onOpenSessions,
+}: Props) {
   const { git } = info
   const cwd = kind === 'claude' ? info.cwd : null
   return (
@@ -52,6 +66,39 @@ export function StatusBar({ info, kind, shell, shellName, colors, onSearch, sear
       {git && cwd && <BranchPicker cwd={cwd} git={git} className={`${item} max-w-full flex-none`} />}
       {git && <GitDiff git={git} colors={colors} className="flex-none px-1" />}
       <div className="ml-auto flex flex-none items-center gap-1.5">
+        {sessions && (sessions.conflicts > 0 || sessions.pending > 0) && (
+          <Button
+            className={`${item} flex-none tabular-nums`}
+            onClick={onOpenSessions}
+            title={`${
+              sessions.conflicts > 0
+                ? `${sessions.conflicts} ${sessions.conflicts === 1 ? 'arquivo sem commit alterado' : 'arquivos sem commit alterados'} por mais de uma aba
+`
+                : ''
+            }${sessions.pending} ${sessions.pending === 1 ? 'arquivo' : 'arquivos'} sem commit nos repositórios das abas
+Clique para ver o mapa de arquivos`}
+          >
+            {sessions.conflicts > 0 ? (
+              <>
+                <TriangleAlert
+                  aria-hidden
+                  size={13}
+                  className="flex-none"
+                  style={{ color: 'var(--tone-yellow, var(--accent))' }}
+                />
+                <span className="text-text">
+                  {sessions.conflicts} {sessions.conflicts === 1 ? 'conflito' : 'conflitos'}
+                </span>
+                <span aria-hidden className="opacity-50">
+                  ·
+                </span>
+              </>
+            ) : (
+              <FilePen aria-hidden size={13} className="flex-none" />
+            )}
+            {sessions.pending} sem commit
+          </Button>
+        )}
         <Button className={`${item} flex-none`} onClick={onSearch} title="Buscar abas, pastas e arquivos">
           <Search aria-hidden size={13} className="flex-none" /> Buscar
           {searchKeys && <kbd className="font-mono text-[10.5px] opacity-70">{searchKeys}</kbd>}

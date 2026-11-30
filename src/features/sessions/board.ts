@@ -3,7 +3,7 @@
  * plano), o git (arquivos sem commit) e a conversa de cada sessão (último pedido e resposta, arquivos que ela
  * editou). Só lógica pura; a página busca os dados e desenha.
  */
-import type { ReviewStatus } from '../code-review/diff'
+import type { FileStatus, ReviewStatus } from '../code-review/diff'
 import type { CoordSession, PlanProgress } from './sessions'
 
 /** O que a aba diz de si (vem do App). `num` é o número que o `termo tabs` mostra. */
@@ -30,6 +30,14 @@ export interface SessionPeek {
   files: string[]
   name: string | null
   status: string | null
+  /** Pedidos, entregas (última resposta do turno) e commits, do mais velho para o mais novo. */
+  events?: PeekEvent[]
+}
+
+export interface PeekEvent {
+  kind: 'prompt' | 'reply' | 'commit'
+  at: string
+  text: string
 }
 
 /** `ok`: feito; `no`: a sessão disse que não fez; `null`: não dá para saber. */
@@ -71,11 +79,46 @@ export interface Card {
   peek: SessionPeek | null
 }
 
+/** Arquivo sem commit no mapa de arquivos. */
+export interface MapFile {
+  /** Relativo à raiz do repositório, com `/`. */
+  path: string
+  status: FileStatus
+  added: number
+  removed: number
+  /** Números das abas cujas sessões editaram o arquivo. */
+  tabs: number[]
+}
+
+export interface RepoMap {
+  root: string
+  name: string
+  branch: string | null
+  /** Em conflito primeiro (2+ abas), depois sem dono, depois o resto; cada parte por caminho. */
+  files: MapFile[]
+}
+
+/** Selos de uma aba na lateral. */
+export interface TabMarks {
+  /** Arquivos que a sessão editou e estão sem commit; `null` quando não dá para saber. */
+  pending: number | null
+  /** Desses, quantos outra aba também alterou. */
+  shared: number
+  /** Pronta, mas a resposta diz que ninguém viu na tela. */
+  unseen: boolean
+}
+
 export interface Board {
   attention: Card[]
   groups: { project: string; cards: Card[] }[]
   /** Abas sem Claude (shell, servidor), numa linha só. */
   plain: TabSummary[]
+  /** Arquivos sem commit por repositório das abas. */
+  repos: RepoMap[]
+  /** Selos por aba (chave da aba), só das abas com Claude. */
+  marks: Map<number, TabMarks>
+  /** Para a barra inferior: arquivos em conflito (2+ abas) e sem commit, somando os repositórios. */
+  totals: { conflicts: number; pending: number }
 }
 
 /** Correções feitas à mão nos selos, por sessão. */
@@ -272,11 +315,55 @@ export function buildBoard(input: {
   const rest = sorted.filter((c) => c.attention.length === 0)
   const groups = new Map<string, Card[]>()
   for (const c of rest) groups.set(c.project, [...(groups.get(c.project) ?? []), c])
+
+  const marks = new Map<number, TabMarks>()
+  for (const c of cards) {
+    marks.set(c.tab.key, {
+      pending: c.pending ? c.pending.length : null,
+      shared: c.shared.length,
+      unseen: c.ready === 'ok' && c.screen.value === 'no',
+    })
+  }
+
+  const repoMaps = fileMap(knownRepos, touchers)
+  let conflicts = 0
+  let pendingTotal = 0
+  for (const r of repoMaps) {
+    pendingTotal += r.files.length
+    conflicts += r.files.filter((f) => f.tabs.length > 1).length
+  }
+
   return {
     attention,
     groups: [...groups.entries()].map(([project, list]) => ({ project, cards: list })),
     plain,
+    repos: repoMaps,
+    marks,
+    totals: { conflicts, pending: pendingTotal },
   }
+}
+
+/** Mapa de arquivos: cada repositório (uma vez só, mesmo com várias abas nele) e os arquivos sem commit. */
+function fileMap(repos: readonly ReviewStatus[], touchers: ReadonlyMap<string, number[]>): RepoMap[] {
+  const seen = new Set<string>()
+  const out: RepoMap[] = []
+  for (const repo of repos) {
+    const root = norm(repo.root)
+    if (seen.has(root)) continue
+    seen.add(root)
+    const rank = (f: MapFile) => (f.tabs.length > 1 ? 0 : f.tabs.length === 0 ? 1 : 2)
+    const files = repo.files
+      .map((f) => ({
+        path: f.path,
+        status: f.status,
+        added: f.added,
+        removed: f.removed,
+        tabs: [...new Set(touchers.get(`${root}/${f.path.toLowerCase()}`) ?? [])].sort((a, b) => a - b),
+      }))
+      .sort((a, b) => rank(a) - rank(b) || a.path.localeCompare(b.path))
+    out.push({ root: repo.root, name: projectOf(repo.root), branch: repo.branch, files })
+  }
+  return out.sort((a, b) => b.files.length - a.files.length || a.name.localeCompare(b.name))
 }
 
 /** Próximo valor ao clicar num selo: o lido da resposta → feito → não feito → volta ao lido. */

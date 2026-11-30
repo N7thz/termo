@@ -116,3 +116,37 @@ test('clicar no selo alterna lido → feito → não → lido', () => {
   expect(nextOverride({ value: 'ok', why: null, manual: true })).toBe('no')
   expect(nextOverride({ value: 'no', why: null, manual: true })).toBeUndefined()
 })
+
+test('mapa de arquivos, selos da lateral e totais da barra', () => {
+  const root = 'D:/estudos/termo'
+  const board = buildBoard({
+    tabs: [
+      tab({ key: 1, cwd: root }),
+      tab({ key: 2, cwd: `${root}/src` }),
+      tab({ key: 3, kind: 'shell', agent: null, sessionId: null }),
+    ],
+    // Duas abas no mesmo repositório (pastas diferentes): ele aparece uma vez só.
+    repos: { [root]: repo(root, 'src/App.tsx', 'README.md', 'src/b.ts'), [`${root}/src`]: repo(root) },
+    coord: null,
+    peeks: {
+      s1: peek({ files: [`${root}/src/App.tsx`, `${root}/src/b.ts`], lastReply: 'Pronto, mas não vi na tela.' }),
+      s2: peek({ files: [`${root}/src/App.tsx`] }),
+    },
+  })
+  expect(board.repos).toHaveLength(1)
+  expect(board.repos[0].files.map((f) => [f.path, f.tabs])).toEqual([
+    ['src/App.tsx', [1, 2]],
+    ['README.md', []],
+    ['src/b.ts', [1]],
+  ])
+  expect(board.totals).toEqual({ conflicts: 1, pending: 3 })
+  expect(board.marks.get(1)).toEqual({ pending: 2, shared: 1, unseen: true })
+  expect(board.marks.get(2)).toEqual({ pending: 1, shared: 1, unseen: false })
+  expect(board.marks.has(3)).toBe(false)
+})
+
+test('git sem resposta: selo desconhecido, nunca zero', () => {
+  const board = buildBoard({ tabs: [tab({ key: 1 })], repos: {}, coord: null, peeks: { s1: peek() } })
+  expect(board.marks.get(1)?.pending).toBeNull()
+  expect(board.totals).toEqual({ conflicts: 0, pending: 0 })
+})

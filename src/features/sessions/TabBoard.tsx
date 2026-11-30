@@ -10,25 +10,10 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { Component, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { ipc } from '../../lib/ipc'
-import type { ReviewStatus } from '../code-review/diff'
-import {
-  type Badge,
-  buildBoard,
-  type Card,
-  type CardStatus,
-  type Check as CheckValue,
-  nextOverride,
-  type Overrides,
-  type SessionPeek,
-  type TabSummary,
-} from './board'
-import { ago, type StateResponse } from './sessions'
-
-const PEEK_MS = 4000
-const GIT_MS = 8000
-const OVERRIDES_KEY = 'termo.sessions.overrides'
+import { Component, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type Badge, type Card, type CardStatus, type Check as CheckValue, nextOverride } from './board'
+import { ago } from './sessions'
+import type { BoardData } from './useBoard'
 
 const STATUS: Record<CardStatus, { label: string; color: string; pulse?: boolean }> = {
   working: { label: 'trabalhando', color: 'var(--accent)', pulse: true },
@@ -47,20 +32,6 @@ const smallButton =
   'inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-[12px] text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted'
 const chipBase = 'inline-flex h-6 items-center gap-1 rounded-md border border-border px-1.5 text-[11.5px] text-text'
 const sectionTitle = 'm-0 flex items-center gap-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase'
-
-function readOverrides(): Overrides {
-  try {
-    return JSON.parse(localStorage.getItem(OVERRIDES_KEY) ?? '{}') as Overrides
-  } catch {
-    return {}
-  }
-}
-
-function saveOverrides(o: Overrides) {
-  try {
-    localStorage.setItem(OVERRIDES_KEY, JSON.stringify(o))
-  } catch {}
-}
 
 function CheckIcon({ value }: { value: CheckValue }) {
   if (value === 'ok') return <Check aria-hidden size={12} style={{ color: CHECK_COLOR.ok }} />
@@ -368,9 +339,7 @@ function TabCard({ card, now, onGoTo, onRecado, onCycle }: CardViewProps) {
 }
 
 interface Props {
-  tabs: readonly TabSummary[]
-  state: StateResponse | null
-  active: boolean
+  data: BoardData
   now: number
   onGoTo: (key: number) => void
   onRecado: (name: string, text: string) => void
@@ -380,94 +349,12 @@ interface Props {
  * Parte de cima da página de Sessões: um cartão por aba do Termo com Claude, "Pede atenção" primeiro, os
  * outros por projeto, e as abas sem Claude numa linha no fim.
  */
-export function TabBoard({ tabs, state, active, now, onGoTo, onRecado }: Props) {
-  const [peeks, setPeeks] = useState<Record<string, SessionPeek>>({})
-  const [repos, setRepos] = useState<Record<string, ReviewStatus | null>>({})
-  const [overrides, setOverrides] = useState<Overrides>(readOverrides)
-
-  const sessions = useMemo(
-    () =>
-      tabs
-        .filter((t) => t.sessionId)
-        .map((t) => [t.sessionId as string, t.cwd] as const)
-        .sort(),
-    [tabs],
-  )
-  const sessionsKey = JSON.stringify(sessions)
-  const cwds = useMemo(() => [...new Set(tabs.map((t) => t.cwd).filter((c): c is string => !!c))].sort(), [tabs])
-  const cwdsKey = cwds.join('\n')
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a chave em texto evita reler a cada render
-  useEffect(() => {
-    if (!active || sessions.length === 0) return
-    let alive = true
-    const load = () =>
-      void Promise.all(
-        sessions.map(([id, cwd]) =>
-          ipc.sessionPeek(id, cwd).then(
-            (p) => [id, p] as const,
-            () => [id, null] as const,
-          ),
-        ),
-      ).then((list) => {
-        if (!alive) return
-        const next: Record<string, SessionPeek> = {}
-        for (const [id, p] of list) if (p) next[id] = p
-        setPeeks((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
-      })
-    load()
-    const t = window.setInterval(load, PEEK_MS)
-    return () => {
-      alive = false
-      window.clearInterval(t)
-    }
-  }, [active, sessionsKey])
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a chave em texto evita reler a cada render
-  useEffect(() => {
-    if (!active || cwds.length === 0) return
-    let alive = true
-    const load = () =>
-      void Promise.all(
-        cwds.map((cwd) =>
-          ipc.reviewStatus(cwd).then(
-            (r) => [cwd, r ?? null, true] as const,
-            () => [cwd, null, false] as const,
-          ),
-        ),
-      ).then((list) => {
-        if (!alive) return
-        // O git que falhou fica de fora (desconhecido); fora de repositório entra como `null`.
-        const next: Record<string, ReviewStatus | null> = {}
-        for (const [cwd, r, ok] of list) if (ok) next[cwd] = r
-        setRepos((cur) => (JSON.stringify(cur) === JSON.stringify(next) ? cur : next))
-      })
-    load()
-    const t = window.setInterval(load, GIT_MS)
-    return () => {
-      alive = false
-      window.clearInterval(t)
-    }
-  }, [active, cwdsKey])
-
-  const board = useMemo(
-    () => buildBoard({ tabs, repos, coord: state?.sessions ?? null, peeks, overrides }),
-    [tabs, repos, state, peeks, overrides],
-  )
+export function TabBoard({ data, now, onGoTo, onRecado }: Props) {
+  const { board } = data
 
   const cycle = (card: Card, which: 'tests' | 'screen') => {
     const id = card.tab.sessionId
-    if (!id) return
-    const value = nextOverride(card[which])
-    setOverrides((cur) => {
-      const entry = { ...cur[id] }
-      if (value === undefined) delete entry[which]
-      else entry[which] = value
-      const next = { ...cur, [id]: entry }
-      if (Object.keys(entry).length === 0) delete next[id]
-      saveOverrides(next)
-      return next
-    })
+    if (id) data.setOverride(id, which, nextOverride(card[which]))
   }
 
   const renderCards = (cards: Card[]) => (

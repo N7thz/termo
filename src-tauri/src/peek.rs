@@ -5,7 +5,7 @@
 //! A conversa só cresce: cada leitura continua de onde a anterior parou, então reler a cada poucos segundos
 //! custa só o trecho novo.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -16,6 +16,20 @@ use serde_json::Value;
 
 /// Tamanho máximo do texto devolvido (pedido e resposta): o cartão mostra poucas linhas.
 const MAX_TEXT: usize = 4000;
+/// Texto de cada marca da linha do tempo (só a dica ao parar o mouse).
+const MAX_EVENT_TEXT: usize = 160;
+/// Marcas guardadas por sessão: a linha do tempo mostra só as últimas horas.
+const MAX_EVENTS: usize = 400;
+
+/// Marca da linha do tempo: um pedido da pessoa, uma entrega (a última resposta do turno) ou um commit.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PeekEvent {
+    /// `prompt`, `reply` ou `commit`.
+    pub kind: &'static str,
+    pub at: String,
+    /// O começo do pedido ou da resposta; no commit, `hash mensagem`.
+    pub text: String,
+}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +44,8 @@ pub struct SessionPeek {
     pub name: Option<String>,
     /// `idle`, `busy` ou `waiting`, como o Claude Code grava.
     pub status: Option<String>,
+    /// Pedidos, entregas e commits, do mais velho para o mais novo.
+    pub events: Vec<PeekEvent>,
 }
 
 #[derive(Default)]
@@ -40,6 +56,9 @@ struct Parsed {
     last_prompt: Option<(String, Option<String>)>,
     last_reply: Option<(String, Option<String>)>,
     files: BTreeSet<String>,
+    events: VecDeque<PeekEvent>,
+    /// `git commit` pedidos ao shell que ainda esperam o resultado: id da ferramenta → comando.
+    commits: HashMap<String, String>,
 }
 
 fn cache() -> &'static Mutex<HashMap<PathBuf, Parsed>> {
@@ -89,6 +108,81 @@ fn clip(text: &str) -> String {
     format!("{}…", &t[..end])
 }
 
+fn short(text: &str) -> String {
+    let t = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if t.chars().count() <= MAX_EVENT_TEXT {
+        return t;
+    }
+    format!("{}…", t.chars().take(MAX_EVENT_TEXT).collect::<String>())
+}
+
+/// `git commit` de verdade num comando do shell: um dos comandos da linha (separados por `&&`, `;`, `|`...) é
+/// `git [-C pasta] [-c chave=valor] commit`, sem `--dry-run`. Um `grep "git commit"` não conta.
+fn is_commit(command: &str) -> bool {
+    command.split(['&', ';', '|', '\n', '(', ')']).any(|part| {
+        let mut words = part.split_whitespace();
+        if words.next() != Some("git") {
+            return false;
+        }
+        while let Some(w) = words.next() {
+            match w {
+                "-C" | "-c" => {
+                    words.next();
+                }
+                w if w.starts_with('-') => {}
+                "commit" => return !part.contains("--dry-run"),
+                _ => return false,
+            }
+        }
+        false
+    })
+}
+
+/// Commit criado, pela saída do git: `[master 1a2b3c4] mensagem` vira `1a2b3c4 mensagem`.
+fn commit_line(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let inner = line.trim().strip_prefix('[')?;
+        let (head, msg) = inner.split_once("] ")?;
+        let hash = head.split_whitespace().last()?;
+        (hash.len() >= 7 && hash.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("{hash} {}", msg.trim()))
+    })
+}
+
+/// Primeira linha no formato do `git log --oneline` (`1a2b3c4 mensagem`), para commits com `-q`.
+fn oneline(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (hash, msg) = line.trim().split_once(' ')?;
+        (hash.len() >= 7 && hash.len() <= 40 && hash.chars().all(|c| c.is_ascii_hexdigit()))
+            .then(|| format!("{hash} {}", msg.trim()))
+    })
+}
+
+/// Mensagem do `-m "..."` do comando, quando a saída não diz o hash.
+fn commit_message(command: &str) -> Option<String> {
+    let rest = &command[command.find("git commit")?..];
+    let at = rest.find(" -m ").map(|i| i + 4).or_else(|| rest.find(" -am ").map(|i| i + 5))?;
+    let rest = rest[at..].trim_start();
+    let quote = rest.chars().next().filter(|c| *c == '"' || *c == '\'')?;
+    let body = &rest[1..];
+    let end = body.find(quote).unwrap_or(body.len());
+    let msg = body[..end].lines().next()?.trim();
+    // `-m "$(cat <<EOF ...)"` ou `$(git log ...)`: o texto é um comando, não a mensagem.
+    (!msg.is_empty() && !msg.starts_with('$')).then(|| msg.to_string())
+}
+
+/// Texto de um resultado de ferramenta (string ou lista de partes de texto).
+fn result_text(part: &Value) -> String {
+    match part.get("content") {
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(|i| i.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => String::new(),
+    }
+}
+
 /// Texto de um pedido da pessoa; `None` para resultados de ferramenta, lembretes e comandos (começam com `<`).
 fn prompt_text(entry: &Value) -> Option<String> {
     if entry.get("isMeta").and_then(Value::as_bool) == Some(true) || entry.get("toolUseResult").is_some() {
@@ -123,7 +217,30 @@ impl Parsed {
         match entry.get("type").and_then(Value::as_str) {
             Some("user") => {
                 if let Some(text) = prompt_text(&entry) {
+                    if let Some(at) = &at {
+                        self.push("prompt", at, short(&text));
+                    }
                     self.last_prompt = Some((text, at));
+                    return;
+                }
+                if self.commits.is_empty() {
+                    return;
+                }
+                let parts = entry.get("message").and_then(|m| m.get("content")).and_then(Value::as_array);
+                for part in parts.into_iter().flatten() {
+                    let Some(id) = part.get("tool_use_id").and_then(Value::as_str) else { continue };
+                    let Some(command) = self.commits.remove(id) else { continue };
+                    if part.get("is_error").and_then(Value::as_bool) == Some(true) {
+                        continue;
+                    }
+                    let output = result_text(part);
+                    let text = commit_line(&output)
+                        .or_else(|| oneline(&output))
+                        .or_else(|| commit_message(&command))
+                        .unwrap_or_else(|| "commit".to_string());
+                    if let Some(at) = &at {
+                        self.push("commit", at, short(&text));
+                    }
                 }
             }
             Some("assistant") => {
@@ -145,17 +262,39 @@ impl Parsed {
                                     self.files.insert(path.to_string());
                                 }
                             }
+                            if matches!(name, "Bash" | "PowerShell") {
+                                let command = p.get("input").and_then(|i| i.get("command")).and_then(Value::as_str);
+                                if let (Some(command), Some(id)) = (command, p.get("id").and_then(Value::as_str)) {
+                                    if is_commit(command) {
+                                        self.commits.insert(id.to_string(), command.to_string());
+                                    }
+                                }
+                            }
                         }
                         _ => {}
                     }
                 }
                 let text = text.join("\n");
                 if !text.trim().is_empty() {
+                    if let Some(at) = &at {
+                        // Várias respostas no mesmo turno: a entrega é a última.
+                        if self.events.back().is_some_and(|e| e.kind == "reply") {
+                            self.events.pop_back();
+                        }
+                        self.push("reply", at, short(&text));
+                    }
                     self.last_reply = Some((text, at));
                 }
             }
             _ => {}
         }
+    }
+
+    fn push(&mut self, kind: &'static str, at: &str, text: String) {
+        if self.events.len() == MAX_EVENTS {
+            self.events.pop_front();
+        }
+        self.events.push_back(PeekEvent { kind, at: at.to_string(), text });
     }
 
     /// Junta um pedaço novo da conversa; a última linha sem `\n` espera a próxima leitura.
@@ -178,6 +317,7 @@ impl Parsed {
             files: self.files.iter().cloned().collect(),
             name: None,
             status: None,
+            events: self.events.iter().cloned().collect(),
         }
     }
 }
@@ -302,6 +442,62 @@ mod tests {
         assert_eq!(out.last_prompt_at.as_deref(), Some("2026-11-30T10:00:00Z"));
         assert_eq!(out.last_reply.as_deref(), Some("Pronto. Não testei na tela."));
         assert_eq!(out.files, vec![r"D:\p\a.ts".to_string()]);
+    }
+
+    #[test]
+    fn timeline_has_prompts_last_reply_of_the_turn_and_commits() {
+        let mut p = Parsed::default();
+        p.feed(concat!(
+            r#"{"type":"user","message":{"content":"commita"},"timestamp":"2026-11-30T10:00:00Z"}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Vou commitar."},{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"git add a && git commit -m x"}}]},"timestamp":"2026-11-30T10:01:00Z"}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"[master 1a2b3c4] feat: barra\n 1 file changed"}]},"toolUseResult":{},"timestamp":"2026-11-30T10:02:00Z"}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"git commit -m y"}}]},"timestamp":"2026-11-30T10:03:00Z"}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","is_error":true,"content":"recusado"}]},"toolUseResult":{},"timestamp":"2026-11-30T10:03:30Z"}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Commitado."}]},"timestamp":"2026-11-30T10:04:00Z"}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Pronto."}]},"timestamp":"2026-11-30T10:05:00Z"}"#,
+            "\n",
+        ));
+        let events: Vec<_> = p.peek().events.into_iter().map(|e| (e.kind, e.text)).collect();
+        assert_eq!(
+            events,
+            vec![
+                ("prompt", "commita".to_string()),
+                ("reply", "Vou commitar.".to_string()),
+                ("commit", "1a2b3c4 feat: barra".to_string()),
+                ("reply", "Pronto.".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_commit_line_from_git_output() {
+        assert_eq!(commit_line("[master (root-commit) abc1234] init").as_deref(), Some("abc1234 init"));
+        assert_eq!(commit_line("nothing to commit"), None);
+        assert_eq!(commit_line("[aviso] nada"), None);
+        assert_eq!(oneline("199aef6 feat: painel
+5896a8a chore").as_deref(), Some("199aef6 feat: painel"));
+        assert_eq!(oneline("ok tudo certo"), None);
+        assert_eq!(
+            commit_message(r#"git add a && git commit -q -m "feat: barra" && git log"#).as_deref(),
+            Some("feat: barra")
+        );
+        assert_eq!(commit_message("git commit -F msg.txt"), None);
+        assert_eq!(commit_message(r#"git commit --amend -m "$(git log -1 --format=%B)""#), None);
+    }
+
+    #[test]
+    fn only_real_git_commits_count() {
+        assert!(is_commit("cd /d/p && git add a b && git commit -q -m x"));
+        assert!(is_commit("git -C D:/p commit -m x"));
+        assert!(!is_commit(r#"grep -c "git commit" log.jsonl"#));
+        assert!(!is_commit("git commit --dry-run"));
+        assert!(!is_commit("git log --grep commit"));
     }
 
     #[test]

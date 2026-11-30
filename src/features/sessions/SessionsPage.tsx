@@ -19,6 +19,7 @@ import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { openLink } from '../browser/links'
 import type { TabSummary } from './board'
+import { FileMap } from './FileMap'
 import {
   type AgentSession,
   type AgentsResponse,
@@ -43,6 +44,16 @@ import {
   timeline,
 } from './sessions'
 import { TabBoard, TabBoardBoundary } from './TabBoard'
+import { Timeline } from './Timeline'
+import type { BoardData } from './useBoard'
+
+/** Vistas da página: os cartões por aba, o mapa de arquivos e a linha do tempo. */
+export type SessionsView = 'abas' | 'arquivos' | 'tempo'
+const VIEWS: { id: SessionsView; label: string }[] = [
+  { id: 'abas', label: 'Abas' },
+  { id: 'arquivos', label: 'Arquivos' },
+  { id: 'tempo', label: 'Linha do tempo' },
+]
 
 /** Atualiza enquanto a página está aberta; o painel guarda `/agents` em cache por 2,5 s. */
 const POLL_MS = 4000
@@ -381,6 +392,10 @@ interface Props {
   onGoTo: (key: number) => void
   /** Recado para outra sessão, mandado pelo Gerente. */
   onRecado: (name: string, text: string) => void
+  /** Conversas, git e coord das abas (lidos pelo App, que também usa na lateral e na barra). */
+  data: BoardData
+  view: SessionsView
+  onView: (view: SessionsView) => void
 }
 
 /**
@@ -388,7 +403,19 @@ interface Props {
  * trabalhando ou esperando, modelo e esforço, o plano com as etapas, os arquivos que cada uma está editando
  * e reservou (com liberar/esquecer), abrir a sessão numa aba e as que já terminaram.
  */
-export function SessionsPage({ cwd, active, onClose, onOpen, onManager, tabs, onGoTo, onRecado }: Props) {
+export function SessionsPage({
+  cwd,
+  active,
+  onClose,
+  onOpen,
+  onManager,
+  tabs,
+  onGoTo,
+  onRecado,
+  data,
+  view,
+  onView,
+}: Props) {
   const [agents, setAgents] = useState<AgentsResponse | null>(null)
   const [state, setState] = useState<StateResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -498,7 +525,49 @@ export function SessionsPage({ cwd, active, onClose, onOpen, onManager, tabs, on
 
           {agents?.erro && <p className="m-0 text-[12px] text-muted">Aviso do painel: {agents.erro}</p>}
 
-          {!agents && !error && (
+          <div
+            className="flex items-center gap-0.5 self-start rounded-[10px] border border-border p-0.5"
+            role="tablist"
+          >
+            {VIEWS.map((v) => {
+              const conflicts = v.id === 'arquivos' ? data.board.totals.conflicts : 0
+              return (
+                <button
+                  key={v.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === v.id}
+                  className="inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-[12.5px] text-muted [transition:background-color_140ms_ease-out,color_140ms_ease-out] hover:text-text focus-visible:outline-2 focus-visible:outline-accent aria-selected:bg-surface-hover aria-selected:text-text"
+                  onClick={() => onView(v.id)}
+                >
+                  {v.label}
+                  {conflicts > 0 && (
+                    <span
+                      className="text-[11px] tabular-nums"
+                      style={{ color: 'var(--tone-yellow, var(--accent))' }}
+                      title={`${conflicts} ${conflicts === 1 ? 'arquivo mexido' : 'arquivos mexidos'} por mais de uma aba`}
+                    >
+                      {conflicts}
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+
+          {view === 'arquivos' && (
+            <TabBoardBoundary>
+              <FileMap repos={data.board.repos} tabs={tabs} onGoTo={onGoTo} />
+            </TabBoardBoundary>
+          )}
+
+          {view === 'tempo' && (
+            <TabBoardBoundary>
+              <Timeline tabs={tabs} peeks={data.peeks} now={now} onGoTo={onGoTo} />
+            </TabBoardBoundary>
+          )}
+
+          {view === 'abas' && !agents && !error && (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3" aria-hidden>
               {[0, 1].map((i) => (
                 <div key={i} className="h-36 animate-pulse rounded-[12px] bg-surface motion-reduce:animate-none" />
@@ -506,40 +575,43 @@ export function SessionsPage({ cwd, active, onClose, onOpen, onManager, tabs, on
             </div>
           )}
 
-          <TabBoardBoundary>
-            <TabBoard tabs={tabs} state={state} active={active} now={now} onGoTo={onGoTo} onRecado={onRecado} />
-          </TabBoardBoundary>
+          {view === 'abas' && (
+            <TabBoardBoundary>
+              <TabBoard data={data} now={now} onGoTo={onGoTo} onRecado={onRecado} />
+            </TabBoardBoundary>
+          )}
 
-          {groups.length > 0 && (
+          {view === 'abas' && groups.length > 0 && (
             <h2 className="m-0 mt-2 border-t border-border pt-5 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">
               Sem aba no Termo
             </h2>
           )}
 
-          {groups.map((g) => (
-            <section key={g.key} className="flex flex-col gap-3" aria-label={`Projeto ${g.name}`}>
-              <h2 className="m-0 flex items-center gap-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">
-                <FolderOpen aria-hidden size={13} />
-                {g.name}
-                {g.current && <span className="font-normal tracking-normal normal-case">· esta pasta</span>}
-              </h2>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
-                {g.sessions.map((s) => (
-                  <SessionCard
-                    key={s.sessionId || s.id}
-                    s={s}
-                    now={now}
-                    state={state}
-                    onOpen={onOpen}
-                    onAct={(action, file) => void act(action, file)}
-                    acting={acting}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
+          {view === 'abas' &&
+            groups.map((g) => (
+              <section key={g.key} className="flex flex-col gap-3" aria-label={`Projeto ${g.name}`}>
+                <h2 className="m-0 flex items-center gap-2 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">
+                  <FolderOpen aria-hidden size={13} />
+                  {g.name}
+                  {g.current && <span className="font-normal tracking-normal normal-case">· esta pasta</span>}
+                </h2>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
+                  {g.sessions.map((s) => (
+                    <SessionCard
+                      key={s.sessionId || s.id}
+                      s={s}
+                      now={now}
+                      state={state}
+                      onOpen={onOpen}
+                      onAct={(action, file) => void act(action, file)}
+                      acting={acting}
+                    />
+                  ))}
+                </div>
+              </section>
+            ))}
 
-          {history.length > 0 && (
+          {view === 'abas' && history.length > 0 && (
             <section className="flex flex-col gap-2" aria-label="Sessões concluídas">
               <h2 className="m-0 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">Concluídas</h2>
               <ul className="m-0 flex list-none flex-col p-0">

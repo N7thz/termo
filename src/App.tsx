@@ -43,8 +43,9 @@ import { type AgentDef, RolesContext } from './features/roles/RolesContext'
 import { portLabel, type ServerInfo, serverNotice, statusLabel } from './features/server/server'
 import type { TabSummary } from './features/sessions/board'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
-import { SessionsPage } from './features/sessions/SessionsPage'
+import { SessionsPage, type SessionsView } from './features/sessions/SessionsPage'
 import { FOCUS_TAB_EVENT, type SessionEntry, setSessionDirectory } from './features/sessions/sessionLinks'
+import { useBoard } from './features/sessions/useBoard'
 import { useInterfaceZoom } from './features/settings/interfaceSize'
 import { SettingsButton, SettingsPage } from './features/settings/SettingsPage'
 import { ModeChoices } from './features/shell-profiles/ModeChoices'
@@ -155,6 +156,7 @@ export function App() {
   )
   const [showThemes, setShowThemes] = useState(false)
   const [showSessions, setShowSessions] = useState(false)
+  const [sessionsView, setSessionsView] = useState<SessionsView>('abas')
   // Erros/avisos novos em abas em segundo plano; some ao abrir a aba.
   const [alerts, setAlerts] = useState<ReadonlyMap<number, TabAlertState>>(new Map())
   /** Progresso mandado pelo programa de cada aba (OSC 9;4). */
@@ -576,6 +578,8 @@ export function App() {
         : null,
     }
   })
+  // Conversas, git e coord das abas: o painel de Sessões, os selos da lateral e o contador da barra inferior.
+  const sessionBoard = useBoard(sessionTabs, showSessions)
   /**
    * "Mandar recado" do painel de Sessões: o Gerente manda pelo canal entre sessões do Claude Code (o Termo não
    * fala esse protocolo). Com o Gerente fechado, ele abre já com o recado como primeiro pedido.
@@ -1069,6 +1073,7 @@ export function App() {
                   agents={agents}
                   tasks={tasks}
                   servers={servers}
+                  marks={sessionBoard.board.marks}
                   onReorder={(key, before, group) => dispatch({ type: 'reorder', key, before, group })}
                   collapsed={layout.sidebarCollapsed}
                   onToggleCollapsed={() =>
@@ -1467,6 +1472,9 @@ export function App() {
                         dispatch({ type: 'activate', key })
                       }}
                       onRecado={sendRecado}
+                      data={sessionBoard}
+                      view={sessionsView}
+                      onView={setSessionsView}
                     />
                   )}
                   {showThemes && (
@@ -1500,6 +1508,11 @@ export function App() {
                   colors={diffColors}
                   onSearch={() => setShowPalette(true)}
                   searchKeys="Ctrl+Shift+P"
+                  sessions={sessionBoard.board.totals}
+                  onOpenSessions={() => {
+                    setSessionsView('arquivos')
+                    setShowSessions(true)
+                  }}
                 />
               )}
             </div>

@@ -8,9 +8,12 @@ import {
   FolderTree,
   PanelLeftClose,
   PanelLeftOpen,
+  Play,
   Plus,
   Radio,
+  Shuffle,
   StickyNote,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { type ReactNode, useRef, useState } from 'react'
@@ -25,6 +28,7 @@ import { ProfileEditor } from '../profiles/ProfileEditor'
 import { isPinned, profileColorCss } from '../profiles/profiles'
 import { ServerCardLine } from '../server/ServerCardLine'
 import type { ServerInfo } from '../server/server'
+import type { TabMarks } from '../sessions/board'
 import { type PlanProgress, progressLabel } from '../sessions/sessions'
 import { NewShellMenu } from '../shell-profiles/NewShellMenu'
 import { TabKindIcon } from '../tabs/TabKindIcon'
@@ -75,6 +79,8 @@ interface Props {
   tasks?: ReadonlyMap<number, PlanProgress>
   /** Servidor rodando em cada aba (dev server): uma linha de estado no cartão. */
   servers?: ReadonlyMap<number, ServerInfo>
+  /** Selos do painel de Sessões nas abas com Claude: arquivos sem commit, conflito com outra aba, pronta sem ver. */
+  marks?: ReadonlyMap<number, TabMarks>
   /** Arrastar: põe a aba antes de `before` (ou no fim do grupo `group`; `null` = soltas). */
   onReorder: (key: number, before: number | null, group: string | null) => void
   /** Abas que estão digitando junto (digitar em vários painéis): ganham um ícone de transmissão. */
@@ -325,6 +331,11 @@ export function TabSidebar(props: Props) {
     const live = agent && agent !== 'off' ? agent : null
     const task = live ? props.tasks?.get(tab.key) : undefined
     const server = live ? undefined : props.servers?.get(tab.key)
+    const said = live ? marksText(props.marks?.get(tab.key)) : []
+    const liveServer = live ? props.servers?.get(tab.key) : undefined
+    if (liveServer && (liveServer.status === 'up' || liveServer.status === 'starting')) {
+      said.push(`servidor ${liveServer.status === 'up' ? 'no ar' : 'subindo'}`)
+    }
     const isActive = tab.key === active
     const partner = props.partnerOf(tab.key)
     return (
@@ -358,8 +369,9 @@ export function TabSidebar(props: Props) {
           type="button"
           className="absolute inset-0 rounded-lg outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           aria-current={isActive ? 'page' : undefined}
-          aria-label={`${label}${folder ? `, ${folder}` : ''}`}
-          title="Duplo clique para renomear"
+          aria-label={[label, folder, ...said].filter(Boolean).join(', ')}
+          // A linha dos selos não recebe o mouse (o botão cobre o cartão): o que eles dizem vai na dica.
+          title={[...said, 'Duplo clique para renomear'].join('\n')}
           onClick={() => onActivate(tab.key)}
           onDoubleClick={() => setRenaming(tab.key)}
         />
@@ -387,6 +399,10 @@ export function TabSidebar(props: Props) {
           {partner != null && (
             <Columns2 size={13} className="flex-none opacity-70" aria-label="Em tela dividida" role="img" />
           )}
+          <SessionMarks
+            marks={live ? props.marks?.get(tab.key) : undefined}
+            server={live ? props.servers?.get(tab.key) : undefined}
+          />
           {renderAlert?.(tab.key)}
         </span>
         <span className="pointer-events-none flex min-w-0 items-center gap-1.5 pl-6.5 text-[11.5px]">
@@ -807,4 +823,41 @@ function groupAgents(inside: readonly Tab[], agents: ReadonlyMap<number, AgentSt
     else if (a === 'waiting' || a === 'blocked' || a === 'done') waiting++
   }
   return { busy, waiting }
+}
+
+const YELLOW = 'var(--tone-yellow, var(--accent))'
+
+/** O que os selos dizem, para o leitor de tela e a dica da aba. */
+function marksText(marks: TabMarks | undefined): string[] {
+  if (!marks) return []
+  const parts: string[] = []
+  if (marks.pending) parts.push(`${marks.pending} ${marks.pending === 1 ? 'arquivo' : 'arquivos'} sem commit`)
+  if (marks.shared) parts.push(`${marks.shared} em comum com outra aba`)
+  if (marks.unseen) parts.push('pronta, mas ninguém viu na tela')
+  return parts
+}
+
+/**
+ * Selos da aba com Claude, ao lado do nome: arquivos sem commit da sessão (• 3), outra aba mexeu nos mesmos
+ * arquivos (embaralhar, amarelo), pronta sem ninguém ver na tela (alerta, amarelo) e servidor no ar (play).
+ * Só desenho: o texto vai no rótulo e na dica do botão da aba. O servidor das abas sem Claude já tem a linha
+ * própria no cartão.
+ */
+function SessionMarks({ marks, server }: { marks: TabMarks | undefined; server: ServerInfo | undefined }) {
+  const up = server && (server.status === 'up' || server.status === 'starting')
+  const pending = marks?.pending ?? 0
+  if (!pending && !marks?.shared && !marks?.unseen && !up) return null
+  return (
+    <span aria-hidden className="flex flex-none items-center gap-1.5 text-[11px] tabular-nums">
+      {pending > 0 && (
+        <span className="inline-flex items-center gap-1 text-muted">
+          <span className="size-1.5 rounded-full bg-current" />
+          {pending}
+        </span>
+      )}
+      {marks && marks.shared > 0 && <Shuffle size={12} style={{ color: YELLOW }} />}
+      {marks?.unseen && <TriangleAlert size={12} style={{ color: YELLOW }} />}
+      {up && <Play size={11} style={{ color: 'var(--tone-green, var(--accent))' }} />}
+    </span>
+  )
 }
