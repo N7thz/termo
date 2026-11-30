@@ -2,7 +2,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { tooltip } from '../../lib/ui'
-import { type ClaudeUsage, describe, litSegments, type Mood, moodOf, tightest } from './usage'
+import { type ClaudeUsage, describe, litSegments, type Mood, moodOf, readAgo, tightest } from './usage'
 
 const POLL_MS = 15_000
 const SEGMENTS = 5
@@ -86,6 +86,7 @@ export function UsageBattery() {
   const top = tightest(usage, now)
   const mood = moodOf(top?.level ?? null)
   const color = MOOD_COLOR[mood]
+  const ago = readAgo(usage?.updatedAt ?? 0, now)
   const label = top ? `${top.level}%` : '—'
   const summary = top ? `Uso do Claude: ${top.level}% livre (${top.which})` : 'Uso do Claude: sem dados ainda'
 
@@ -94,7 +95,10 @@ export function UsageBattery() {
       <TooltipTrigger
         render={
           <span
-            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-muted tabular-nums"
+            // Focável: sem isso o tooltip com os dois limites não abre pelo teclado.
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: o tooltip é o conteúdo dela
+            tabIndex={0}
+            className="inline-flex h-7 items-center gap-1.5 rounded-lg px-2 text-[11.5px] text-muted tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             role="img"
             aria-label={summary}
           />
@@ -104,7 +108,12 @@ export function UsageBattery() {
           <Mascot mood={mood} />
         </span>
         <Battery level={top?.level ?? null} color={color} />
-        <span>{label}</span>
+        {/* Largura de "100% sem": a barra de título não anda quando a carga ou o limite mudam. */}
+        <span className="inline-block min-w-[7.2ch]">
+          {label}
+          {/* De qual limite é a carga: a bateria mostra o mais apertado dos dois. */}
+          {top && <span className="ml-1 text-[10px]">{top.which === '5h' ? '5h' : 'sem'}</span>}
+        </span>
       </TooltipTrigger>
       <TooltipContent className={tooltip} sideOffset={6}>
         <div className="flex flex-col gap-0.5">
@@ -112,6 +121,7 @@ export function UsageBattery() {
             <>
               <span>{describe('5 h', usage.fiveHour, now)}</span>
               <span>{describe('Semana', usage.sevenDay, now)}</span>
+              {ago && <span className="text-muted">Lido do Claude Code {ago}</span>}
             </>
           ) : usage && !usage.tracking ? (
             <span>Você tem um statusLine próprio no Claude Code; o Termo não lê os limites.</span>

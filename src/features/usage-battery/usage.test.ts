@@ -1,5 +1,5 @@
 import { expect, describe as group, test } from 'bun:test'
-import { charge, describe, litSegments, moodOf, resetsIn, tightest } from './usage'
+import { charge, describe, litSegments, moodOf, readAgo, resetsIn, tightest } from './usage'
 
 const now = 1_000_000_000_000
 const H = 3_600_000
@@ -47,4 +47,14 @@ test('textos', () => {
   expect(resetsIn(now + 26 * H, now)).toBe('em 1 dia')
   expect(describe('5 h', { usedPct: 23, resetsAt: now + 2 * H }, now)).toBe('5 h: 77% livre · recomeça em 2 h')
   expect(describe('Semana', null, now)).toBe('Semana: sem dados')
+})
+
+test('readAgo', () => {
+  const now = 10 * 86_400_000
+  expect(readAgo(0, now)).toBeNull()
+  expect(readAgo(now - 20_000, now)).toBe('agora')
+  expect(readAgo(now - 12 * 60000, now)).toBe('há 12 min')
+  expect(readAgo(now - 3 * 3_600_000, now)).toBe('há 3 h')
+  expect(readAgo(now - 30 * 3_600_000, now)).toBe('há 1 dia')
+  expect(readAgo(now - 72 * 3_600_000, now)).toBe('há 3 dias')
 })

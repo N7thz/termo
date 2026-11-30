@@ -71,3 +71,13 @@ export function describe(label: string, w: UsageWindow | null, now: number): str
   const reset = resetsIn(w.resetsAt, now)
   return `${label}: ${level}% livre${reset ? ` · recomeça ${reset}` : ''}`
 }
+
+/** Idade da leitura no tooltip: "agora", "há 12 min", "há 3 h". `null` quando nunca leu. */
+export function readAgo(at: number, now: number): string | null {
+  if (!at) return null
+  const min = Math.max(0, Math.floor((now - at) / 60000))
+  if (min < 1) return 'agora'
+  if (min < 60) return `há ${min} min`
+  const h = Math.floor(min / 60)
+  return h < 24 ? `há ${h} h` : `há ${Math.floor(h / 24)} ${h < 48 ? 'dia' : 'dias'}`
+}
