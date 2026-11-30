@@ -40,6 +40,7 @@ import {
   profileColorCss,
 } from './features/profiles/profiles'
 import { type AgentDef, RolesContext } from './features/roles/RolesContext'
+import { type ServerInfo, serverNotice } from './features/server/server'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
 import { SessionsPage } from './features/sessions/SessionsPage'
 import { useInterfaceZoom } from './features/settings/interfaceSize'
@@ -180,6 +181,9 @@ export function App() {
   const [agents, setAgents] = useState<ReadonlyMap<number, AgentState>>(new Map())
   /** Conversa do Claude Code de cada aba (id do coord), para o card mostrar o plano da tarefa. */
   const [claudeSessions, setClaudeSessions] = useState<ReadonlyMap<number, string>>(new Map())
+  /** Servidor rodando em cada aba (dev server), para a linha do cartão e os avisos de queda. */
+  const [servers, setServers] = useState<ReadonlyMap<number, ServerInfo>>(new Map())
+  const serversRef = useRef<ReadonlyMap<number, ServerInfo>>(servers)
   const notifier = useNotifier(settings.notifications)
   useBackgroundMemory()
   const inbox = useInbox({ persist: IS_MAIN_WINDOW, commandSecs: settings.notifications.commandSecs })
@@ -933,6 +937,7 @@ export function App() {
                   broadcasting={broadcasting}
                   agents={agents}
                   tasks={tasks}
+                  servers={servers}
                   onReorder={(key, before, group) => dispatch({ type: 'reorder', key, before, group })}
                   collapsed={layout.sidebarCollapsed}
                   onToggleCollapsed={() =>
@@ -1173,6 +1178,19 @@ export function App() {
                             onClaudeState(tab, s)
                             notifier.agent(tab.key, tab.title, s)
                             inbox.agent(tab.key, tab.label ?? tab.title, workspace.info(tab.key).cwd ?? null, s)
+                          }}
+                          onServer={(info) => {
+                            const prev = serversRef.current.get(tab.key) ?? null
+                            const next = new Map(serversRef.current)
+                            if (info) next.set(tab.key, info)
+                            else next.delete(tab.key)
+                            serversRef.current = next
+                            setServers(next)
+                            // Sino só quando a aba não está à vista: na frente, a barra do servidor já mostra.
+                            const seen =
+                              tab.key === activeRef.current || (paneStyle(tab.key) != null && !hiddenByZoom(tab.key))
+                            const notice = seen ? null : serverNotice(prev, info)
+                            if (notice) inbox.program(tab.key, tab.label ?? tab.title, notice.title, notice.body)
                           }}
                           onClaudeSession={(sid) =>
                             setClaudeSessions((m) => {

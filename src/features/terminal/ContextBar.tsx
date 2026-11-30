@@ -21,7 +21,7 @@ interface Props {
   onRun: (command: string) => void
 }
 
-const chip =
+export const chip =
   'inline-flex h-[1.7em] min-w-0 items-center gap-1 rounded-[6px] border border-border bg-surface/60 px-1.5 [transition:background-color_140ms_ease-out,scale_300ms_var(--spring)] hover:bg-surface-hover active:scale-[0.96] active:duration-50 data-open:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent motion-reduce:active:scale-100'
 
 const themeColor = (theme: ITheme, key: keyof ITheme) =>

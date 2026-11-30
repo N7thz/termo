@@ -128,6 +128,8 @@ export const ipc = {
   claudeLine: (id: number) => invoke<ClaudeLine | null>('claude_line', { id }),
   /** Id da conversa do Claude Code da aba (o mesmo do coord); `null` antes de ela começar. */
   claudeSession: (id: number) => invoke<string | null>('claude_session', { id }),
+  /** Encerra à força o que o shell da aba abriu ("Forçar parada" da barra do servidor). */
+  killChildren: (id: number) => invoke<number>('pty_kill_children', { id }),
   /** Abre outra janela do Termo; a primeira aba dela abre em `cwd`. */
   newWindow: (cwd?: string | null) => invoke<void>('new_window', { cwd: cwd ?? null }),
   /** IA pelo Claude Code: `explain` explica um erro; `command` converte um pedido em comando (sem executar). */

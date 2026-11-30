@@ -89,6 +89,8 @@ struct Session {
     writer: Mutex<Box<dyn Write + Send>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     flow: Arc<Flow>,
+    /// Pid do shell, para encerrar o que ele abriu ("Forçar parada" da barra do servidor).
+    pid: Option<u32>,
 }
 
 #[derive(Default)]
@@ -150,6 +152,7 @@ impl PtyManager {
                 writer: Mutex::new(writer),
                 killer: Mutex::new(child.clone_killer()),
                 flow: flow.clone(),
+                pid: child.process_id(),
             }),
         );
 
@@ -286,6 +289,24 @@ impl PtyManager {
             s.flow.close();
             let _ = s.killer.lock().unwrap().kill();
         }
+    }
+
+    /// Encerra à força o que o shell da sessão abriu (e os filhos deles), sem fechar o shell: é o
+    /// "Forçar parada" de um servidor que ignorou o Ctrl+C. Devolve quantos processos foram encerrados.
+    pub fn kill_children(&self, id: u32) -> usize {
+        let Some(pid) = self.get(id).and_then(|s| s.pid) else { return 0 };
+        let kids = crate::memory::children(pid);
+        for kid in &kids {
+            let mut cmd = std::process::Command::new("taskkill");
+            cmd.args(["/F", "/T", "/PID", &kid.to_string()]);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+            }
+            let _ = cmd.output();
+        }
+        kids.len()
     }
 
     /// Mata as sessões de uma janela (recarregou, travou ou fechou).

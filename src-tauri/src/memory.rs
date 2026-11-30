@@ -61,6 +61,11 @@ mod win {
         out
     }
 
+    /// Processos abertos diretamente por `pid`.
+    pub fn children(pid: u32) -> Vec<u32> {
+        snapshot().into_iter().filter(|&(p, parent)| parent == pid && p != 0 && p != pid).map(|(p, _)| p).collect()
+    }
+
     /// O Termo e tudo que ele abriu (WebView2, shells, Claude...).
     pub fn tree() -> Vec<u32> {
         super::descendants(std::process::id(), &snapshot())
@@ -93,6 +98,19 @@ mod win {
 }
 
 /// Uso de memória do Termo e de tudo que ele abriu.
+/// Processos abertos diretamente por `pid` (no Windows; fora dele, nenhum).
+pub fn children(pid: u32) -> Vec<u32> {
+    #[cfg(windows)]
+    {
+        win::children(pid)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+        Vec::new()
+    }
+}
+
 pub fn usage() -> MemoryUsage {
     #[cfg(windows)]
     {

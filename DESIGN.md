@@ -85,3 +85,13 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
 - Referências: o que levar e o que evitar do Warp e do Dia.
 - O que o Termo nunca deve parecer.
 - Público além do autor (o app vai ser distribuído?).
+- 2026-11-29: servidor na aba (escolhido pelo usuário: foco em monitorar o servidor, com a barra embaixo). Só
+  comandos com cara de servidor (dev/start/serve/preview/watch, vite, next dev, tauri dev, uvicorn...) ganham a
+  barra; um `curl localhost` não. A detecção lê a saída do terminal (URL localhost, "Listening on port", erros,
+  EADDRINUSE) e as marcas do shell, sem varrer processos. A barra entra no lugar da linha de contexto, como a do
+  Claude: ponto de estado, endereço (abre no painel; Ctrl+clique no navegador), +N endereços, tempo no ar,
+  contagem de erros e avisos (leva à linha), Reiniciar e Parar com largura fixa; parando há 3 s vira "Forçar
+  parada" (encerra o que o shell abriu, a aba fica). Vermelho só para falha (com erro, porta ocupada, caiu);
+  "Parado" por você é cinza e some em 3 s; "Caiu" fica até o próximo comando. Estreita (< 430 px), somem o tempo
+  e os rótulos dos botões, o estado fica. O cartão da aba ganha a linha "● No ar · :3000 · há 4 min". Sino só
+  para caiu, primeiro erro e porta ocupada, com a aba fora de vista.

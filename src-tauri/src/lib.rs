@@ -690,6 +690,12 @@ async fn claude_line(id: u32) -> Option<usage::ClaudeLine> {
     usage::session_line(id)
 }
 
+/// "Forçar parada" da barra do servidor: encerra o que o shell da aba abriu, sem fechar a aba.
+#[tauri::command]
+async fn pty_kill_children(ptys: State<'_, Ptys>, id: u32) -> Result<usize, String> {
+    Ok(ptys.kill_children(id))
+}
+
 /// Id da conversa do Claude Code da aba `id` (o mesmo do coord); `None` antes de ela começar.
 #[tauri::command]
 async fn claude_session(id: u32) -> Option<String> {
@@ -876,6 +882,7 @@ pub fn run() {
             claude_usage,
             claude_line,
             claude_session,
+            pty_kill_children,
             ai_ask,
             review_status,
             review_diff,

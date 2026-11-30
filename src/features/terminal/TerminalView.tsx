@@ -36,6 +36,9 @@ import { InputEditor, type InputEditorApi } from '../input/InputEditor'
 import type { NodeInfo } from '../node-version/types'
 import { type FinishedCommand, watchCommands } from '../notifications/notifications'
 import { attachScrollback } from '../scrollback/scrollback'
+import { ServerBar } from '../server/ServerBar'
+import type { ServerInfo } from '../server/server'
+import { ServerWatch } from '../server/serverWatch'
 import { terminalFontSize } from '../settings/interfaceSize'
 import { MODE_TONE, modeOf } from '../shell-profiles/modes'
 import { isAppShortcut } from '../tabs/shortcuts'
@@ -101,6 +104,8 @@ interface Props {
   onProgramNotice?: (title: string, body: string) => void
   /** Uma regra própria com avisar/marcar casou com uma linha nova da saída (gatilho). */
   onTrigger?: (hit: TriggerHit) => void
+  /** Servidor rodando na aba (dev server): estado para o cartão da aba; `null` sem servidor. */
+  onServer?: (info: ServerInfo | null) => void
 }
 
 const highlightColors = (t: ITheme) => ({
@@ -158,6 +163,7 @@ export function TerminalView({
   onProgress,
   onProgramNotice,
   onTrigger,
+  onServer,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -200,6 +206,9 @@ export function TerminalView({
   /** Id do pty e estado do Claude da aba, para a barra do Claude. */
   const [ptyId, setPtyId] = useState<number | null>(null)
   const [agentState, setAgentState] = useState<AgentState | null>(null)
+  /** Servidor rodando na aba: troca a linha de contexto pela barra do servidor. */
+  const [server, setServer] = useState<ServerInfo | null>(null)
+  const serverRef = useRef<ServerWatch | null>(null)
   /** Claude rodando na aba: a aba do Claude Code ou um `claude` digitado no shell (os hooks avisam o estado). */
   const claudeRunning = kind === 'claude' || (agentState != null && agentState !== 'off')
   const onClaudeSessionRef = useRef(onClaudeSession)
@@ -288,6 +297,7 @@ export function TerminalView({
     onProgress,
     onProgramNotice,
     onTrigger,
+    onServer,
   })
   // Opções lidas pelos handlers do xterm, que vivem enquanto o terminal vive.
   const settingsRef = useRef(settings)
@@ -296,6 +306,7 @@ export function TerminalView({
     onProgress,
     onProgramNotice,
     onTrigger,
+    onServer,
     onTitle,
     onKind,
     onShell,
@@ -361,6 +372,7 @@ export function TerminalView({
     term.loadAddon(searchAddon)
 
     term.open(host)
+    let serverWatch: ServerWatch | null = null
     const shell = new ShellIntegration(
       term,
       (dir) => {
@@ -379,6 +391,7 @@ export function TerminalView({
       },
       (idle) => {
         setIdle(idle)
+        if (idle) serverWatch?.promptReady()
         // Primeiro prompt: roda o comando pedido na abertura da aba (uma vez só).
         if (idle && pendingCommand) {
           const command = pendingCommand
@@ -388,6 +401,15 @@ export function TerminalView({
       },
     )
     // Comandos desta aba com a pasta em que rodaram: alimentam a busca no histórico (Ctrl+R).
+    // Servidor na aba: comando de servidor rodando, endereço, erros e reinício.
+    serverWatch = new ServerWatch(term, {
+      onChange: (info) => {
+        setServer(info)
+        cbRef.current.onServer?.(info)
+      },
+      onRestart: (command) => window.setTimeout(() => runRef.current(command), 50),
+    })
+    serverRef.current = serverWatch
     const log = new CommandLog(term, () => shell.cwd)
     commandLog.current = log.commands
     // Duração de cada comando, para o aviso do Windows de comando longo.
@@ -863,6 +885,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         hide()
         clearAttachments()
       }
+      if (data.includes('')) serverWatch?.noteInterrupt()
       send(data)
       cbRef.current.onInput?.(data)
     })
@@ -954,6 +977,9 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       cbRef.current.onActions?.(null)
       blocks.dispose()
       log.dispose()
+      serverWatch?.dispose()
+      serverRef.current = null
+      cbRef.current.onServer?.(null)
       timer.dispose()
       scroll?.dispose()
       shell.dispose()
@@ -1189,7 +1215,35 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           }}
         />
       )}
-      {!claudeRunning && kind === 'shell' && !altBuffer && !dead && (
+      {!claudeRunning && kind === 'shell' && !altBuffer && !dead && server && (
+        <ServerBar
+          info={server}
+          fontFamily={settings.fontFamily}
+          fontSize={terminalFontSize(settings.fontSize, settings.interfaceSize)}
+          onOpen={(url, invert) => openLink(url, invert)}
+          onRestart={() => {
+            const watch = serverRef.current
+            if (!watch) return
+            const running = watch.current?.status !== 'crashed' && watch.current?.status !== 'stopped'
+            watch.restart()
+            if (running) sendRef.current('')
+            termRef.current?.focus()
+          }}
+          onStop={() => {
+            serverRef.current?.noteInterrupt()
+            sendRef.current('')
+            termRef.current?.focus()
+          }}
+          onForceStop={() => {
+            // Encerra o que o shell abriu (o servidor e os filhos dele); o shell e a aba continuam.
+            if (ptyId != null) void ipc.killChildren(ptyId).catch(() => sendRef.current(''))
+            else sendRef.current('')
+            termRef.current?.focus()
+          }}
+          onJump={(kind) => serverRef.current?.jumpTo(kind)}
+        />
+      )}
+      {!claudeRunning && kind === 'shell' && !altBuffer && !dead && !server && (
         <ContextBar
           cwd={shellCwd}
           git={git}

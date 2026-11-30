@@ -23,6 +23,8 @@ import { TabMenu } from '../context-menu/TabMenu'
 import type { TabMenuAction } from '../context-menu/types'
 import { ProfileEditor } from '../profiles/ProfileEditor'
 import { isPinned, profileColorCss } from '../profiles/profiles'
+import { ServerCardLine } from '../server/ServerCardLine'
+import type { ServerInfo } from '../server/server'
 import { type PlanProgress, progressLabel } from '../sessions/sessions'
 import { NewShellMenu } from '../shell-profiles/NewShellMenu'
 import { TabKindIcon } from '../tabs/TabKindIcon'
@@ -71,6 +73,8 @@ interface Props {
   agents?: ReadonlyMap<number, AgentState>
   /** Plano da tarefa no coord de cada aba do Claude (etapas feitas e a atual). */
   tasks?: ReadonlyMap<number, PlanProgress>
+  /** Servidor rodando em cada aba (dev server): uma linha de estado no cartão. */
+  servers?: ReadonlyMap<number, ServerInfo>
   /** Arrastar: põe a aba antes de `before` (ou no fim do grupo `group`; `null` = soltas). */
   onReorder: (key: number, before: number | null, group: string | null) => void
   /** Abas que estão digitando junto (digitar em vários painéis): ganham um ícone de transmissão. */
@@ -320,6 +324,7 @@ export function TabSidebar(props: Props) {
     // Linha de status das abas com o Claude rodando: o que ele faz agora e, com plano no coord, as etapas.
     const live = agent && agent !== 'off' ? agent : null
     const task = live ? props.tasks?.get(tab.key) : undefined
+    const server = live ? undefined : props.servers?.get(tab.key)
     const isActive = tab.key === active
     const partner = props.partnerOf(tab.key)
     return (
@@ -452,6 +457,7 @@ Agora: ${task.atual}`
             )}
           </span>
         )}
+        {server && <ServerCardLine info={server} />}
         {tab.note && (
           // A nota numa linha: a última linha é o progresso mais recente (o Claude junta com `termo nota --add`).
           <span className="pointer-events-none flex min-w-0 items-center gap-1.5 pl-6.5 text-[11.5px]" title={tab.note}>
