@@ -40,7 +40,14 @@ import {
   profileColorCss,
 } from './features/profiles/profiles'
 import { type AgentDef, RolesContext } from './features/roles/RolesContext'
-import { portLabel, type ServerInfo, serverNotice, statusLabel } from './features/server/server'
+import {
+  portLabel,
+  type ServerAction,
+  type ServerInfo,
+  serverNotice,
+  statusLabel,
+  type TabServer,
+} from './features/server/server'
 import type { TabSummary } from './features/sessions/board'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
 import { SessionsPage, type SessionsView } from './features/sessions/SessionsPage'
@@ -578,6 +585,22 @@ export function App() {
         : null,
     }
   })
+  // Servidores de todas as abas, na ordem das abas, para o painel da barra inferior.
+  const tabServers: TabServer[] = sessionTabs.flatMap((t) => {
+    const info = servers.get(t.key)
+    return info ? [{ key: t.key, tab: `aba ${t.num} · ${t.title}`, info }] : []
+  })
+  const focusTab = (key: number) => {
+    setShowSessions(false)
+    dispatch({ type: 'activate', key })
+  }
+  /** Reiniciar/parar pelo terminal da aba; "ver o erro" também leva à aba (a rolagem espera ela aparecer). */
+  const serverAction = (key: number, action: ServerAction) => {
+    if (action === 'error' || action === 'warning') {
+      focusTab(key)
+      window.setTimeout(() => terminalActions.current.get(key)?.server?.(action), 60)
+    } else terminalActions.current.get(key)?.server?.(action)
+  }
   // Conversas, git e coord das abas: o painel de Sessões, os selos da lateral e o contador da barra inferior.
   const sessionBoard = useBoard(sessionTabs, showSessions)
   /**
@@ -1073,6 +1096,7 @@ export function App() {
                   agents={agents}
                   tasks={tasks}
                   servers={servers}
+                  onServerError={(key) => serverAction(key, 'error')}
                   marks={sessionBoard.board.marks}
                   onReorder={(key, before, group) => dispatch({ type: 'reorder', key, before, group })}
                   collapsed={layout.sidebarCollapsed}
@@ -1513,6 +1537,9 @@ export function App() {
                     setSessionsView('arquivos')
                     setShowSessions(true)
                   }}
+                  servers={tabServers}
+                  onServerTab={focusTab}
+                  onServerAction={serverAction}
                 />
               )}
             </div>

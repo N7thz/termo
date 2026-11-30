@@ -98,6 +98,17 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   clique, como os outros links do terminal; a dica ao parar o mouse diz para onde vai. Sessão viva sem aba neste
   Termo: sem sublinhado nem cursor de mão, e a dica explica ("não tem aba aberta neste Termo"). O id de sessão ganha
   do link de hash do git no mesmo lugar. `termo focus`/`--tab` aceitam o id (6+ caracteres) ou o nome de recado.
+- 2026-11-30: visão dos servidores rodando (escolhido pelo usuário: visão geral, nome do projeto e cartão clicável).
+  Botão na barra inferior com o resumo ("loja :5173" com um; "1 com erro · 2 no ar · 1 subindo" com vários; some
+  sem servidor) que abre um painel suspenso no padrão do sino: uma linha por servidor, falhas primeiro e o resto na
+  ordem das abas (parados por você ficam de fora). Cada linha: ponto, projeto, porta (+N), estado, tempo ou
+  erros, "aba N · nome", e três botões de ícone com largura fixa (Abrir, ou Ver o erro quando falhou; Reiniciar;
+  Parar, ou Forçar parada). Clicar na linha leva à aba. Projeto = pasta onde o comando rodou (seguindo `cd x &&`),
+  com o pai quando o nome é genérico (src, web, app, api...): "loja/web" (escolha do usuário: pasta, não o
+  package.json). Na barra do servidor o projeto vem depois do estado; quem encolhe primeiro é o comando, depois o
+  projeto, e o estado nunca é cortado. No cartão da lateral a porta abre o endereço (Ctrl+clique no navegador) e
+  "N erros" leva à linha; o projeto não entra no cartão porque a pasta já está na segunda linha. A linha do
+  servidor também aparece nas abas com o Claude.
 
 ## Open questions
 

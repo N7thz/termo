@@ -40,7 +40,12 @@ export interface ServerInfo {
   stuck: boolean
   /** Muda a cada recompilação (HMR): a barra pisca o ponto. */
   pulse: number
+  /** Projeto (pasta onde o comando rodou, ver `projectName`); `null` quando a pasta não é conhecida. */
+  project: string | null
 }
+
+/** O que a barra, o cartão da aba e o painel de servidores pedem ao terminal da aba. */
+export type ServerAction = 'restart' | 'stop' | 'force-stop' | 'error' | 'warning'
 
 export type LineKind = 'error' | 'warning' | 'ok' | 'rebuild' | 'busy'
 
@@ -127,8 +132,9 @@ export function classifyLine(line: string): LineInfo {
   return { kind, urls, busyPort: null }
 }
 
-export function startServer(command: string, now: number): ServerInfo {
+export function startServer(command: string, now: number, cwd: string | null = null): ServerInfo {
   return {
+    project: projectName(cwd, command),
     command: command.trim(),
     status: 'starting',
     urls: [],
@@ -284,4 +290,95 @@ export function serverNotice(prev: ServerInfo | null, next: ServerInfo | null): 
     return { title: next.busyPort ? `Porta ${next.busyPort} ocupada` : 'Porta ocupada', body: next.command }
   }
   return null
+}
+
+/** Pastas que sozinhas não dizem qual é o projeto: o nome leva o pai junto ("termo/web"). */
+const GENERIC_DIRS = new Set([
+  'src',
+  'web',
+  'app',
+  'apps',
+  'site',
+  'www',
+  'ui',
+  'client',
+  'server',
+  'api',
+  'frontend',
+  'backend',
+  'packages',
+  'dashboard',
+  'docs',
+])
+
+/**
+ * Nome do projeto para mostrar ao lado da porta: a pasta onde o comando rodou (seguindo um `cd pasta &&` no
+ * começo do comando), com o pai quando ela tem nome genérico. Sem pasta conhecida, `null` (mostra-se o comando).
+ */
+export function projectName(cwd: string | null | undefined, command = ''): string | null {
+  if (!cwd) return null
+  const parts = cwd.split(/[\\/]+/).filter(Boolean)
+  const cd = /^\s*(?:cd|pushd|set-location)\s+(?:-\w+\s+)?(["']?)([^"'&|;]+?)\1\s*(?:&&|;|\|\|)/i.exec(command)?.[2]
+  if (cd) {
+    const target = cd.trim()
+    if (/^(?:[a-z]:)?[\\/]|^~/i.test(target)) parts.splice(0, parts.length, ...target.split(/[\\/]+/).filter(Boolean))
+    else
+      for (const seg of target.split(/[\\/]+/)) {
+        if (seg === '..') parts.pop()
+        else if (seg && seg !== '.') parts.push(seg)
+      }
+  }
+  // Raiz de unidade ("D:") não é nome de projeto.
+  const named = parts.filter((p) => !/^[a-z]:$/i.test(p))
+  const last = named.at(-1)
+  if (!last) return null
+  const parent = named.at(-2)
+  return GENERIC_DIRS.has(last.toLowerCase()) && parent ? `${parent}/${last}` : last
+}
+
+/** Servidor de uma aba, para o painel de servidores. */
+export interface TabServer {
+  key: number
+  /** Nome da aba, como na lateral. */
+  tab: string
+  info: ServerInfo
+}
+
+/**
+ * Servidores para o painel: os com falha primeiro, o resto na ordem das abas. Os parados por você ficam de fora
+ * (a barra da aba já some em 3 s).
+ */
+export function orderServers(list: readonly TabServer[]): TabServer[] {
+  return list
+    .filter((s) => s.info.status !== 'stopped')
+    .map((s, i) => ({ s, i, err: statusTone(s.info.status) === 'err' ? 0 : 1 }))
+    .sort((a, b) => a.err - b.err || a.i - b.i)
+    .map(({ s }) => s)
+}
+
+/**
+ * Resumo do botão da barra inferior: "termo :1420" com um servidor; "1 com erro · 2 no ar · 1 subindo" com vários.
+ * `null` quando não há servidor para mostrar.
+ */
+export function serversSummary(list: readonly TabServer[]): { text: string; tone: 'boot' | 'up' | 'err' } | null {
+  const shown = orderServers(list)
+  if (!shown.length) return null
+  const tones = shown.map((s) => statusTone(s.info.status))
+  const tone = tones.includes('err') ? 'err' : tones.includes('up') ? 'up' : 'boot'
+  if (shown.length === 1) {
+    const { info } = shown[0]
+    const name = info.project ?? info.command
+    const where = info.urls[0] ? portLabel(info.urls[0]) : null
+    return {
+      text: where && tone !== 'err' ? `${name} ${where}` : `${name} · ${statusLabel(info, 0).toLowerCase()}`,
+      tone,
+    }
+  }
+  const count = (t: string) => tones.filter((x) => x === t).length
+  const parts = [
+    count('err') && `${count('err')} com erro`,
+    count('up') && `${count('up')} no ar`,
+    count('boot') && `${count('boot')} subindo`,
+  ].filter(Boolean)
+  return { text: parts.join(' · '), tone }
 }

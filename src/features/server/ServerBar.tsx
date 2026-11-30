@@ -17,8 +17,18 @@ interface Props {
 }
 
 /** Ponto de estado: o mesmo da linha do cartão da aba. */
-export function ServerDot({ info, className = '' }: { info: ServerInfo; className?: string }) {
-  const tone = statusTone(info.status)
+export function ServerDot({
+  info,
+  tone: fixed,
+  className = '',
+}: {
+  info?: ServerInfo
+  /** Tom sem servidor por trás (o resumo do painel de servidores). */
+  tone?: ReturnType<typeof statusTone>
+  className?: string
+}) {
+  const tone = fixed ?? statusTone(info?.status ?? 'starting')
+  const pulse = info?.pulse ?? 0
   const color =
     tone === 'up'
       ? 'bg-(--tone-green)'
@@ -30,10 +40,10 @@ export function ServerDot({ info, className = '' }: { info: ServerInfo; classNam
   return (
     <span
       // A chave muda a cada recompilação: o ponto pisca duas vezes (sem animação com "reduzir movimento").
-      key={tone === 'up' ? info.pulse : tone}
+      key={tone === 'up' ? pulse : tone}
       aria-hidden
       className={`size-[7px] flex-none rounded-full ${color} ${
-        tone === 'up' && info.pulse > 0 ? 'animate-[pulse_0.7s_ease-in-out_2]' : ''
+        tone === 'up' && pulse > 0 ? 'animate-[pulse_0.7s_ease-in-out_2]' : ''
       } motion-reduce:animate-none ${className}`}
     />
   )
@@ -83,12 +93,21 @@ export function ServerBar({ info, fontFamily, fontSize, onOpen, onRestart, onSto
       style={{ fontFamily, fontSize: Math.round(fontSize * 0.86) }}
     >
       <span
-        className="inline-flex min-w-[6.2em] flex-[0_1_auto] items-center gap-1.5 overflow-hidden pr-1 font-sans text-[12px] whitespace-nowrap @max-[430px]:min-w-0"
+        className="inline-flex min-w-[6.2em] flex-none items-center gap-1.5 overflow-hidden pr-1 font-sans text-[12px] whitespace-nowrap @max-[430px]:min-w-0 @max-[430px]:flex-[0_1_auto]"
         title={`${text} · ${info.command}`}
       >
         <ServerDot info={info} />
         <span className={`truncate ${failed ? 'font-medium text-text' : 'text-muted'}`}>{text}</span>
       </span>
+      {info.project && (
+        // O projeto (pasta onde o comando rodou): com vários `bun dev` abertos, diz qual é este.
+        <span
+          className="max-w-[16em] min-w-[4ch] flex-[0_1_auto] truncate pr-0.5 font-sans text-[12px] font-medium text-text"
+          title={`Projeto: ${info.project}`}
+        >
+          {info.project}
+        </span>
+      )}
 
       {first && !settled ? (
         <>
@@ -114,7 +133,7 @@ export function ServerBar({ info, fontFamily, fontSize, onOpen, onRestart, onSto
           )}
         </>
       ) : (
-        <span className={`min-w-0 flex-[0_1_auto] truncate text-muted ${label}`} title={info.command}>
+        <span className={`min-w-0 flex-[0_100_auto] truncate text-muted ${label}`} title={info.command}>
           {info.command}
         </span>
       )}

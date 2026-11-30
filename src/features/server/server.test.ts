@@ -5,9 +5,12 @@ import {
   finishServer,
   isServerCommand,
   normalizeUrl,
+  orderServers,
   portLabel,
+  projectName,
   type ServerInfo,
   serverNotice,
+  serversSummary,
   startServer,
   statusLabel,
   uptimeLabel,
@@ -174,4 +177,40 @@ test('avisos no sino só ao cair, no primeiro erro e com a porta ocupada', () =>
   expect(serverNotice(up, finishServer(up, 1, false))?.title).toBe('Servidor caiu')
   expect(serverNotice(up, finishServer(up, 0, true))).toBeNull()
   expect(serverNotice(null, startServer('bun dev', 0))).toBeNull()
+})
+
+test('nome do projeto pela pasta', () => {
+  expect(projectName('D:\\estudos\\termo')).toBe('termo')
+  expect(projectName('D:\\estudos\\loja\\web')).toBe('loja/web')
+  expect(projectName('/home/ana/api')).toBe('ana/api')
+  expect(projectName('D:\\estudos\\loja', 'cd web && bun dev')).toBe('loja/web')
+  expect(projectName('D:\\estudos\\loja\\web', 'cd ../admin; npm run dev')).toBe('admin')
+  expect(projectName('D:\\', 'bun dev')).toBeNull()
+  expect(projectName(null, 'bun dev')).toBeNull()
+  expect(projectName('C:\\x', 'cd "D:\\proj\\site" && bun dev')).toBe('proj/site')
+})
+
+describe('painel de servidores', () => {
+  const at = (key: number, lines: string[], cwd = `D:/p/app${key}`) => ({
+    key,
+    tab: `aba ${key}`,
+    info: feed(startServer('bun dev', 0, cwd), lines),
+  })
+
+  test('falhas primeiro, parados fora', () => {
+    const a = at(1, ['- Local: http://localhost:3000'])
+    const b = at(2, ['Error: listen EADDRINUSE: address already in use :::3001'])
+    const c = { ...at(3, []), info: finishServer(at(3, []).info, 0, true) }
+    expect(orderServers([a, b, c]).map((s) => s.key)).toEqual([2, 1])
+  })
+
+  test('resumo com um e com vários', () => {
+    const up = at(1, ['- Local: http://localhost:1420'], 'D:/estudos/termo')
+    expect(serversSummary([up])).toEqual({ text: 'termo :1420', tone: 'up' })
+    const busy = at(2, ['Error: listen EADDRINUSE: address already in use :::3001'], 'D:/loja/web')
+    expect(serversSummary([busy])).toEqual({ text: 'loja/web · porta 3001 ocupada', tone: 'err' })
+    const boot = at(3, [])
+    expect(serversSummary([up, busy, boot])).toEqual({ text: '1 com erro · 1 no ar · 1 subindo', tone: 'err' })
+    expect(serversSummary([])).toBeNull()
+  })
 })

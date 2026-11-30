@@ -38,7 +38,7 @@ import type { NodeInfo } from '../node-version/types'
 import { type FinishedCommand, watchCommands } from '../notifications/notifications'
 import { attachScrollback } from '../scrollback/scrollback'
 import { ServerBar } from '../server/ServerBar'
-import type { ServerInfo } from '../server/server'
+import type { ServerAction, ServerInfo } from '../server/server'
 import { ServerWatch } from '../server/serverWatch'
 import { registerSessionLinks } from '../sessions/sessionLinks'
 import { terminalFontSize } from '../settings/interfaceSize'
@@ -218,6 +218,7 @@ export function TerminalView({
   /** Servidor rodando na aba: troca a linha de contexto pela barra do servidor. */
   const [server, setServer] = useState<ServerInfo | null>(null)
   const serverRef = useRef<ServerWatch | null>(null)
+  const serverActionRef = useRef<(action: ServerAction) => void>(() => undefined)
   /**
    * O shell já mostrou um prompt. A aba do Claude roda `pwsh -NoExit -Command claude`: o primeiro prompt só
    * aparece quando o claude sai, e daí em diante ela é um shell comum (até a pessoa rodar `claude` de novo).
@@ -437,6 +438,7 @@ export function TerminalView({
         cbRef.current.onServer?.(info)
       },
       onRestart: (command) => window.setTimeout(() => runRef.current(command), 50),
+      cwd: () => shell.cwd ?? cwdRef.current ?? null,
     })
     serverRef.current = serverWatch
     const log = new CommandLog(term, () => shell.cwd)
@@ -712,6 +714,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         if (failed) cbRef.current.onFixWithClaude?.(errorForClaude(failed))
       },
       ptyId: () => sessionId,
+      server: (action) => serverActionRef.current(action),
       write: (data) => {
         if (exited) return
         if (data.includes('\r')) {
@@ -1139,6 +1142,30 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     return () => window.clearTimeout(t)
   }, [starting])
 
+  /** Ações do servidor: da barra no terminal e, pelo `onActions`, do cartão da lateral e do painel de servidores. */
+  const serverAction = (action: ServerAction) => {
+    const watch = serverRef.current
+    if (!watch) return
+    if (action === 'error' || action === 'warning') {
+      watch.jumpTo(action)
+      return
+    }
+    if (action === 'restart') {
+      // Só manda Ctrl+C se o servidor ainda roda; já saído (inclusive "porta ocupada"), o shell está no prompt.
+      const running = watch.isRunning
+      watch.restart()
+      if (running) sendRef.current('')
+    } else if (action === 'stop') {
+      watch.noteInterrupt()
+      sendRef.current('')
+    } else if (ptyId != null) {
+      // Encerra o que o shell abriu (o servidor e os filhos dele); o shell e a aba continuam.
+      void ipc.killChildren(ptyId).catch(() => sendRef.current(''))
+    } else sendRef.current('')
+    termRef.current?.focus()
+  }
+  serverActionRef.current = serverAction
+
   return (
     <div
       // `pointer-events-auto`: a área do menu de contexto (TerminalMenu) em volta não pega cliques; só a aba visível pega.
@@ -1279,27 +1306,10 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           fontFamily={settings.fontFamily}
           fontSize={terminalFontSize(settings.fontSize, settings.interfaceSize)}
           onOpen={(url, invert) => openLink(url, invert)}
-          onRestart={() => {
-            const watch = serverRef.current
-            if (!watch) return
-            // Só manda Ctrl+C se o servidor ainda roda; já saído (inclusive "porta ocupada"), o shell está no prompt.
-            const running = watch.isRunning
-            watch.restart()
-            if (running) sendRef.current('')
-            termRef.current?.focus()
-          }}
-          onStop={() => {
-            serverRef.current?.noteInterrupt()
-            sendRef.current('')
-            termRef.current?.focus()
-          }}
-          onForceStop={() => {
-            // Encerra o que o shell abriu (o servidor e os filhos dele); o shell e a aba continuam.
-            if (ptyId != null) void ipc.killChildren(ptyId).catch(() => sendRef.current(''))
-            else sendRef.current('')
-            termRef.current?.focus()
-          }}
-          onJump={(kind) => serverRef.current?.jumpTo(kind)}
+          onRestart={() => serverAction('restart')}
+          onStop={() => serverAction('stop')}
+          onForceStop={() => serverAction('force-stop')}
+          onJump={(kind) => serverAction(kind)}
         />
       )}
       {!claudeRunning && kind === 'shell' && !altBuffer && !dead && !server && (

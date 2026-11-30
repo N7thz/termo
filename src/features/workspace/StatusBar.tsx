@@ -3,6 +3,8 @@ import { FilePen, Folder, Search, TriangleAlert } from 'lucide-react'
 import { ipc } from '../../lib/ipc'
 import type { SessionKind } from '../../shared/types'
 import { BranchPicker } from '../git-branch/BranchPicker'
+import { ServersPanel } from '../server/ServersPanel'
+import type { ServerAction, TabServer } from '../server/server'
 import { TabKindIcon } from '../tabs/TabKindIcon'
 import { modeName } from './format'
 import { type DiffColors, GitDiff } from './GitDiff'
@@ -22,6 +24,10 @@ interface Props {
   sessions?: { conflicts: number; pending: number }
   /** Abre a página Sessões no mapa de arquivos. */
   onOpenSessions?: () => void
+  /** Servidores rodando nas abas: botão com o resumo e o painel com todos. */
+  servers?: readonly TabServer[]
+  onServerTab?: (key: number) => void
+  onServerAction?: (key: number, action: ServerAction) => void
 }
 
 /** Cada item é um botão de verdade: borda fina, fundo da superfície e pressão no clique. */
@@ -43,6 +49,9 @@ export function StatusBar({
   searchKeys,
   sessions,
   onOpenSessions,
+  servers,
+  onServerTab,
+  onServerAction,
 }: Props) {
   const { git } = info
   const cwd = kind === 'claude' ? info.cwd : null
@@ -65,7 +74,15 @@ export function StatusBar({
       )}
       {git && cwd && <BranchPicker cwd={cwd} git={git} className={`${item} max-w-full flex-none`} />}
       {git && <GitDiff git={git} colors={colors} className="flex-none px-1" />}
-      <div className="ml-auto flex flex-none items-center gap-1.5">
+      <div className="ml-auto flex min-w-0 flex-none items-center gap-1.5">
+        {servers && onServerTab && onServerAction && (
+          <ServersPanel
+            servers={servers}
+            className={`${item} flex-none`}
+            onOpenTab={onServerTab}
+            onAction={onServerAction}
+          />
+        )}
         {sessions && (sessions.conflicts > 0 || sessions.pending > 0) && (
           <Button
             className={`${item} flex-none tabular-nums`}

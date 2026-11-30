@@ -22,6 +22,7 @@ import { tooltip } from '../../lib/ui'
 import { MAX_PROFILES } from '../../shared/settings'
 import type { Profile, SessionKind } from '../../shared/types'
 import { AGENT_LABEL, type AgentState, needsAttention } from '../agent-status/agentState'
+import { openLink } from '../browser/links'
 import { TabMenu } from '../context-menu/TabMenu'
 import type { TabMenuAction } from '../context-menu/types'
 import { ProfileEditor } from '../profiles/ProfileEditor'
@@ -79,6 +80,8 @@ interface Props {
   tasks?: ReadonlyMap<number, PlanProgress>
   /** Servidor rodando em cada aba (dev server): uma linha de estado no cartão. */
   servers?: ReadonlyMap<number, ServerInfo>
+  /** Leva à aba e à linha do primeiro erro do servidor dela. */
+  onServerError?: (key: number) => void
   /** Selos do painel de Sessões nas abas com Claude: arquivos sem commit, conflito com outra aba, pronta sem ver. */
   marks?: ReadonlyMap<number, TabMarks>
   /** Arrastar: põe a aba antes de `before` (ou no fim do grupo `group`; `null` = soltas). */
@@ -330,7 +333,7 @@ export function TabSidebar(props: Props) {
     // Linha de status das abas com o Claude rodando: o que ele faz agora e, com plano no coord, as etapas.
     const live = agent && agent !== 'off' ? agent : null
     const task = live ? props.tasks?.get(tab.key) : undefined
-    const server = live ? undefined : props.servers?.get(tab.key)
+    const server = props.servers?.get(tab.key)
     const said = live ? marksText(props.marks?.get(tab.key)) : []
     const liveServer = live ? props.servers?.get(tab.key) : undefined
     if (liveServer && (liveServer.status === 'up' || liveServer.status === 'starting')) {
@@ -473,7 +476,13 @@ Agora: ${task.atual}`
             )}
           </span>
         )}
-        {server && <ServerCardLine info={server} />}
+        {server && (
+          <ServerCardLine
+            info={server}
+            onOpen={openLink}
+            onJumpError={props.onServerError && (() => props.onServerError?.(tab.key))}
+          />
+        )}
         {tab.note && (
           // A nota numa linha: a última linha é o progresso mais recente (o Claude junta com `termo nota --add`).
           <span className="pointer-events-none flex min-w-0 items-center gap-1.5 pl-6.5 text-[11.5px]" title={tab.note}>

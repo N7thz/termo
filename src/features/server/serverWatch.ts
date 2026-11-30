@@ -12,6 +12,8 @@ export interface ServerWatchOptions {
   /** Reiniciar: o processo saiu e o shell voltou ao prompt; rode o comando de novo. */
   onRestart: (command: string) => void
   now?: () => number
+  /** Pasta do shell quando o comando começa: dá o nome do projeto. */
+  cwd?: () => string | null
 }
 
 /**
@@ -84,7 +86,7 @@ export class ServerWatch implements IDisposable {
     this.restartCommand = info.command
     if (!this.running) {
       // Já saiu: o shell está no prompt.
-      this.set({ ...startServer(info.command, this.now()), status: 'restarting' })
+      this.set({ ...startServer(info.command, this.now()), project: info.project, status: 'restarting' })
       this.promptReady()
       return
     }
@@ -127,7 +129,7 @@ export class ServerWatch implements IDisposable {
     this.stopRequested = false
     if (isServerCommand(command)) {
       this.running = true
-      this.set(startServer(command, this.now()))
+      this.set(startServer(command, this.now(), this.opts.cwd?.() ?? null))
     } else {
       this.running = false
       // Outro comando: a barra de "Caiu" ou "Parado" sai, e um reinício pendente perde o sentido.
@@ -143,7 +145,7 @@ export class ServerWatch implements IDisposable {
     const done = finishServer(this.info, code, this.stopRequested)
     this.stopRequested = false
     if (restarting && this.restartCommand) {
-      this.set({ ...startServer(this.info.command, this.now()), status: 'restarting' })
+      this.set({ ...startServer(this.info.command, this.now()), project: this.info.project, status: 'restarting' })
       // O prompt (133;A/B) chega logo depois do 133;D; promptReady roda o comando.
       return
     }

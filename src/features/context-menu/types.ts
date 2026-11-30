@@ -1,3 +1,5 @@
+import type { ServerAction } from '../server/server'
+
 /** O que o menu do terminal precisa do xterm; o TerminalView entrega pelo `onActions`. */
 export interface TerminalActions {
   hasSelection: () => boolean
@@ -28,6 +30,8 @@ export interface TerminalActions {
   fixLastError?: () => void
   /** Número do terminal (o `TERMO_PTY` do processo): liga o `termo title` à aba de onde veio. */
   ptyId?: () => number | null
+  /** Reinicia, para ou leva ao erro/aviso do servidor da aba (o cartão da lateral e o painel de servidores). */
+  server?: (action: ServerAction) => void
 }
 
 export type TabMenuAction =
