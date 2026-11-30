@@ -25,7 +25,7 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   `--claude`, materiais e sombras) e `src/lib/ui.ts` (botões, tooltips, menus).
 - Todas as cores vêm do tema escolhido (`src/features/theme`), incluindo os tons `--tone-*` derivados
   das cores ANSI do terminal. Nunca hex fixo em componente.
-- Tipografia: Segoe UI Variable na interface, JetBrains Mono no terminal.
+- Tipografia: a fonte escolhida pela pessoa (Configurações > Fonte) vale para o app todo, interface e terminal; JetBrains Mono é só o padrão.
 - Ícones: lucide-react, mais o ícone próprio do Claude.
 
 ## References

@@ -330,6 +330,14 @@ export function App() {
     }
   }, [theme])
 
+  // A fonte escolhida pela pessoa vale para o app todo, não só para o terminal:
+  // font-sans (interface) e font-mono (código) passam a ser a mesma pilha do terminal.
+  useEffect(() => {
+    const root = document.documentElement.style
+    root.setProperty('--font-sans', settings.fontFamily)
+    root.setProperty('--font-mono', settings.fontFamily)
+  }, [settings.fontFamily])
+
   const saveProfiles = useCallback(
     (next: Profile[]) =>
       ipc
