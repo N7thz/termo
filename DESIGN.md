@@ -79,6 +79,20 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   cartão do terminal voltou a ser liso e opaco. Halos: destaque no alto ao longo da barra, tom ANSI embaixo à
   esquerda (o canto de baixo à direita fica escondido pelo cartão). Pico claro subiu para 24%. Convive com a
   imagem de fundo.
+- 2026-11-30: página Sessões vira painel por aba (pedido pelo gerente de sessões, confirmado pelo usuário; feito por
+  partes, esta é a primeira). Um cartão por aba do Termo com Claude: número da aba, nome (o mesmo da lateral), estado
+  (trabalhando no acento, esperando você em amarelo, terminou em verde, parada em cinza), projeto, "ativa há X",
+  tarefa (coord, senão o último pedido; "Sem pedido ainda" em cinza), barra do plano e selos pronto · testes · na
+  tela · commit. Escolhas do usuário: "testes" e "na tela" lidos da última resposta da sessão (frases como "não vi na
+  tela", "testes passaram"), com a frase no tooltip e clique para corrigir à mão (borda tracejada = marcado por você;
+  fica no navegador); "Ver conversa" abre no cartão o último pedido e a última resposta; "Mandar recado" vai pelo
+  Gerente (o agente sessoes manda com SendMessage), porque o Termo não fala o protocolo entre sessões do Claude Code;
+  sessões sem aba (segundo plano, outras janelas) continuam embaixo em "Sem aba no Termo", e as Concluídas no fim.
+  "Pede atenção" no topo: esperando você, arquivo sem commit em comum com outra aba (ícone de embaralhar + chip
+  "aba N" que leva à aba), pronta sem ver na tela ou sem testes, pronta com arquivos sem commit. Os selos só aparecem
+  depois da primeira resposta. Abas sem Claude numa linha de chips no fim do painel. Commit vem do git da pasta
+  cruzado com os arquivos que a sessão editou (Edit/Write da conversa); git sem resposta = "?" e nunca zero. Um erro
+  no painel não derruba a página (error boundary com "Tentar de novo").
 
 ## Open questions
 

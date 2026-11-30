@@ -1,0 +1,292 @@
+//! Resumo de uma sessão do Claude Code para o painel de Sessões: o último pedido, a última resposta e os
+//! arquivos que ela editou (lidos da conversa em `~/.claude/projects/<pasta>/<id>.jsonl`), mais o nome de
+//! recado e a situação que o Claude Code grava em `~/.claude/sessions/<pid>.json`.
+//!
+//! A conversa só cresce: cada leitura continua de onde a anterior parou, então reler a cada poucos segundos
+//! custa só o trecho novo.
+
+use std::collections::{BTreeSet, HashMap};
+use std::fs;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+use serde::Serialize;
+use serde_json::Value;
+
+/// Tamanho máximo do texto devolvido (pedido e resposta): o cartão mostra poucas linhas.
+const MAX_TEXT: usize = 4000;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionPeek {
+    pub last_prompt: Option<String>,
+    pub last_prompt_at: Option<String>,
+    pub last_reply: Option<String>,
+    pub last_reply_at: Option<String>,
+    /// Caminhos absolutos dos arquivos que a sessão criou ou editou (Edit, Write, NotebookEdit).
+    pub files: Vec<String>,
+    /// Nome para mandar recado (ex.: `termo-48`), quando a sessão está viva.
+    pub name: Option<String>,
+    /// `idle`, `busy` ou `waiting`, como o Claude Code grava.
+    pub status: Option<String>,
+}
+
+#[derive(Default)]
+struct Parsed {
+    offset: u64,
+    /// Linha incompleta no fim da última leitura (o Claude ainda estava escrevendo).
+    rest: String,
+    last_prompt: Option<(String, Option<String>)>,
+    last_reply: Option<(String, Option<String>)>,
+    files: BTreeSet<String>,
+}
+
+fn cache() -> &'static Mutex<HashMap<PathBuf, Parsed>> {
+    static CACHE: OnceLock<Mutex<HashMap<PathBuf, Parsed>>> = OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+fn claude_dir() -> Option<PathBuf> {
+    dirs::home_dir().map(|h| h.join(".claude"))
+}
+
+/// Pasta da conversa: o Claude Code troca tudo o que não é letra ou número por `-` (`D:\a\b` → `D--a-b`).
+pub fn project_slug(cwd: &str) -> String {
+    cwd.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect()
+}
+
+/// Id de sessão aceito: só letras, números e hífens (o valor vira nome de arquivo).
+fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+fn transcript(root: &Path, id: &str, cwd: Option<&str>) -> Option<PathBuf> {
+    let projects = root.join("projects");
+    if let Some(cwd) = cwd {
+        let f = projects.join(project_slug(cwd)).join(format!("{id}.jsonl"));
+        if f.is_file() {
+            return Some(f);
+        }
+    }
+    // A pasta da aba pode não ser a pasta em que o claude começou: procura em todos os projetos.
+    fs::read_dir(&projects)
+        .ok()?
+        .flatten()
+        .map(|d| d.path().join(format!("{id}.jsonl")))
+        .find(|f| f.is_file())
+}
+
+fn clip(text: &str) -> String {
+    let t = text.trim();
+    if t.len() <= MAX_TEXT {
+        return t.to_string();
+    }
+    let mut end = MAX_TEXT;
+    while !t.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &t[..end])
+}
+
+/// Texto de um pedido da pessoa; `None` para resultados de ferramenta, lembretes e comandos (começam com `<`).
+fn prompt_text(entry: &Value) -> Option<String> {
+    if entry.get("isMeta").and_then(Value::as_bool) == Some(true) || entry.get("toolUseResult").is_some() {
+        return None;
+    }
+    let content = entry.get("message")?.get("content")?;
+    let text = match content {
+        Value::String(s) => s.clone(),
+        Value::Array(parts) => parts
+            .iter()
+            .filter(|p| p.get("type").and_then(Value::as_str) == Some("text"))
+            .filter_map(|p| p.get("text").and_then(Value::as_str))
+            .collect::<Vec<_>>()
+            .join("\n"),
+        _ => return None,
+    };
+    let t = text.trim();
+    (!t.is_empty() && !t.starts_with('<')).then(|| t.to_string())
+}
+
+impl Parsed {
+    fn line(&mut self, line: &str) {
+        // Só as linhas que interessam viram JSON: a conversa tem muitos resultados de ferramenta grandes.
+        if !line.contains("\"type\":\"user\"") && !line.contains("\"type\":\"assistant\"") {
+            return;
+        }
+        let Ok(entry) = serde_json::from_str::<Value>(line) else { return };
+        if entry.get("isSidechain").and_then(Value::as_bool) == Some(true) {
+            return;
+        }
+        let at = entry.get("timestamp").and_then(Value::as_str).map(str::to_string);
+        match entry.get("type").and_then(Value::as_str) {
+            Some("user") => {
+                if let Some(text) = prompt_text(&entry) {
+                    self.last_prompt = Some((text, at));
+                }
+            }
+            Some("assistant") => {
+                let Some(parts) = entry.get("message").and_then(|m| m.get("content")).and_then(Value::as_array) else {
+                    return;
+                };
+                let mut text = Vec::new();
+                for p in parts {
+                    match p.get("type").and_then(Value::as_str) {
+                        Some("text") => text.extend(p.get("text").and_then(Value::as_str)),
+                        Some("tool_use") => {
+                            let name = p.get("name").and_then(Value::as_str).unwrap_or("");
+                            if matches!(name, "Edit" | "Write" | "MultiEdit" | "NotebookEdit") {
+                                let input = p.get("input");
+                                let path = input
+                                    .and_then(|i| i.get("file_path").or_else(|| i.get("notebook_path")))
+                                    .and_then(Value::as_str);
+                                if let Some(path) = path {
+                                    self.files.insert(path.to_string());
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let text = text.join("\n");
+                if !text.trim().is_empty() {
+                    self.last_reply = Some((text, at));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Junta um pedaço novo da conversa; a última linha sem `\n` espera a próxima leitura.
+    fn feed(&mut self, chunk: &str) {
+        let mut buf = std::mem::take(&mut self.rest);
+        buf.push_str(chunk);
+        let complete = buf.rfind('\n').map_or(0, |i| i + 1);
+        for line in buf[..complete].lines() {
+            self.line(line);
+        }
+        self.rest = buf[complete..].to_string();
+    }
+
+    fn peek(&self) -> SessionPeek {
+        SessionPeek {
+            last_prompt: self.last_prompt.as_ref().map(|(t, _)| clip(t)),
+            last_prompt_at: self.last_prompt.as_ref().and_then(|(_, at)| at.clone()),
+            last_reply: self.last_reply.as_ref().map(|(t, _)| clip(t)),
+            last_reply_at: self.last_reply.as_ref().and_then(|(_, at)| at.clone()),
+            files: self.files.iter().cloned().collect(),
+            name: None,
+            status: None,
+        }
+    }
+}
+
+/// Lê o que a conversa ganhou desde a última vez (ou do começo, se o arquivo encolheu).
+fn read_transcript(path: &Path) -> Option<SessionPeek> {
+    let mut file = fs::File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let mut map = cache().lock().ok()?;
+    let parsed = map.entry(path.to_path_buf()).or_default();
+    if len < parsed.offset {
+        *parsed = Parsed::default();
+    }
+    if len > parsed.offset {
+        file.seek(SeekFrom::Start(parsed.offset)).ok()?;
+        let mut bytes = Vec::with_capacity((len - parsed.offset) as usize);
+        file.by_ref().take(len - parsed.offset).read_to_end(&mut bytes).ok()?;
+        parsed.offset += bytes.len() as u64;
+        parsed.feed(&String::from_utf8_lossy(&bytes));
+    }
+    Some(parsed.peek())
+}
+
+/// Nome de recado e situação da sessão viva com esse id (arquivos `~/.claude/sessions/<pid>.json`).
+fn live_info(root: &Path, id: &str) -> Option<(Option<String>, Option<String>)> {
+    for entry in fs::read_dir(root.join("sessions")).ok()?.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(&path) else { continue };
+        let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
+        if v.get("sessionId").and_then(Value::as_str) == Some(id) {
+            let get = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_string);
+            return Some((get("name"), get("status")));
+        }
+    }
+    None
+}
+
+pub fn peek(id: &str, cwd: Option<&str>) -> Option<SessionPeek> {
+    if !valid_id(id) {
+        return None;
+    }
+    let root = claude_dir()?;
+    let mut out = transcript(&root, id, cwd).and_then(|p| read_transcript(&p)).unwrap_or_default();
+    if let Some((name, status)) = live_info(&root, id) {
+        out.name = name;
+        out.status = status;
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slug_matches_claude_code() {
+        assert_eq!(project_slug(r"D:\estudos\termo"), "D--estudos-termo");
+        assert_eq!(project_slug(r"C:\a b\c.d"), "C--a-b-c-d");
+    }
+
+    #[test]
+    fn rejects_ids_that_are_paths() {
+        assert!(valid_id("2dc64448-de6c-4f06-a650-dd2605b2602c"));
+        assert!(!valid_id("../x"));
+        assert!(!valid_id(""));
+    }
+
+    #[test]
+    fn keeps_last_prompt_reply_and_edited_files() {
+        let mut p = Parsed::default();
+        p.feed(concat!(
+            r#"{"type":"user","message":{"content":"arruma a barra"},"timestamp":"2026-11-30T10:00:00Z"}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Edit","input":{"file_path":"D:\\p\\a.ts"}}]}}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]},"toolUseResult":{}}"#,
+            "\n",
+            r#"{"type":"user","isMeta":true,"message":{"content":"lembrete"}}"#,
+            "\n",
+            r#"{"type":"user","message":{"content":"<command-name>/commit</command-name>"}}"#,
+            "\n",
+            r#"{"type":"assistant","message":{"content":[{"type":"text","text":"Pronto. Não testei na tela."}]},"timestamp":"2026-11-30T10:05:00Z"}"#,
+            "\n",
+            r#"{"type":"assistant","isSidechain":true,"message":{"content":[{"type":"text","text":"subagente"}]}}"#,
+            "\n",
+        ));
+        let out = p.peek();
+        assert_eq!(out.last_prompt.as_deref(), Some("arruma a barra"));
+        assert_eq!(out.last_prompt_at.as_deref(), Some("2026-11-30T10:00:00Z"));
+        assert_eq!(out.last_reply.as_deref(), Some("Pronto. Não testei na tela."));
+        assert_eq!(out.files, vec![r"D:\p\a.ts".to_string()]);
+    }
+
+    #[test]
+    fn waits_for_the_rest_of_a_cut_line() {
+        let mut p = Parsed::default();
+        let line = r#"{"type":"user","message":{"content":"oi"}}"#;
+        p.feed(&line[..20]);
+        assert_eq!(p.peek().last_prompt, None);
+        p.feed(&format!("{}\n", &line[20..]));
+        assert_eq!(p.peek().last_prompt.as_deref(), Some("oi"));
+    }
+
+    #[test]
+    fn clip_respects_char_boundaries() {
+        let long = "é".repeat(MAX_TEXT);
+        assert!(clip(&long).ends_with('…'));
+    }
+}

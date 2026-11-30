@@ -123,6 +123,9 @@ export const ipc = {
   coordAgents: () => invoke<unknown>('coord_agents'),
   /** Histórico do coord (`/state`): sessões que já terminaram. */
   coordState: () => invoke<unknown>('coord_state'),
+  /** Painel de Sessões: último pedido, última resposta, arquivos editados e nome de recado da sessão. */
+  sessionPeek: (id: string, cwd: string | null) =>
+    invoke<import('../features/sessions/board').SessionPeek | null>('session_peek', { id, cwd }),
   /** Painel do coord: `release-claim` libera a reserva de um arquivo; `release` esquece o registro de edição. */
   coordAct: (action: 'release-claim' | 'release', file: string) => invoke<unknown>('coord_act', { action, file }),
   /** Uso do plano do Claude (5 h e semana), do último `statusLine` das abas do Claude Code. */

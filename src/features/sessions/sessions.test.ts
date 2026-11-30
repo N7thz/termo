@@ -29,6 +29,14 @@ describe('sessões', () => {
     expect(statusOf({ estado: 'done' })).toEqual({ label: 'concluída', tone: 'done' })
     expect(statusOf({ estado: 'failed' }).tone).toBe('failed')
     expect(statusOf({ estado: '' }).tone).toBe('unknown')
+    expect(statusOf({ estado: 'idle', status: 'idle', turno: 'done' })).toEqual({
+      label: 'terminado',
+      tone: 'finished',
+    })
+    expect(statusOf({ estado: 'idle', status: 'idle', turno: 'waiting' })).toEqual({
+      label: 'esperando você',
+      tone: 'idle',
+    })
   })
 
   test('progressLabel como no coord', () => {

@@ -35,6 +35,8 @@ export interface AgentSession {
   tokens?: number | null
   plano: PlanProgress | null
   reservas: string[]
+  /** Turno do Claude, pelo coord: respondendo, terminou (Stop) ou esperando você (permissão, pergunta). */
+  turno?: 'working' | 'done' | 'waiting' | null
 }
 
 export interface AgentsResponse {
@@ -84,12 +86,14 @@ export interface StateResponse {
   claims?: Record<string, FileMark>
 }
 
-export type Tone = 'busy' | 'idle' | 'done' | 'failed' | 'unknown'
+export type Tone = 'busy' | 'idle' | 'finished' | 'done' | 'failed' | 'unknown'
 
 /** Estado em português e o tom (cor) do ponto. */
-export function statusOf(s: Pick<AgentSession, 'estado' | 'status'>): { label: string; tone: Tone } {
+export function statusOf(s: Pick<AgentSession, 'estado' | 'status' | 'turno'>): { label: string; tone: Tone } {
   const v = (s.status ?? s.estado ?? '').toLowerCase()
   if (v === 'busy' || v === 'running' || v === 'working') return { label: 'trabalhando', tone: 'busy' }
+  // Parada porque terminou a resposta (Stop), não porque perguntou algo: não conta como "esperando você".
+  if ((v === 'idle' || v === 'waiting') && s.turno === 'done') return { label: 'terminado', tone: 'finished' }
   if (v === 'idle' || v === 'waiting') return { label: 'esperando você', tone: 'idle' }
   if (v === 'done' || v === 'completed' || v === 'finished') return { label: 'concluída', tone: 'done' }
   if (v === 'failed' || v === 'error' || v === 'killed') return { label: 'falhou', tone: 'failed' }
@@ -150,7 +154,7 @@ export function projectName(cwd: string): string {
  * mais recente. Dentro de cada grupo: trabalhando, esperando, e o resto, cada um da mais nova para a mais velha.
  */
 export function groupByProject(sessions: readonly AgentSession[], current?: string | null) {
-  const order: Record<Tone, number> = { busy: 0, idle: 1, failed: 2, unknown: 3, done: 4 }
+  const order: Record<Tone, number> = { busy: 0, idle: 1, finished: 2, failed: 3, unknown: 4, done: 5 }
   const groups = new Map<string, AgentSession[]>()
   for (const s of sessions) {
     const key = normPath(s.cwd || '')

@@ -19,6 +19,7 @@ mod memory;
 mod node;
 mod notify;
 mod paths;
+mod peek;
 mod pty;
 mod recent;
 mod review;
@@ -616,6 +617,12 @@ async fn new_window(app: AppHandle, cwd: Option<String>) -> Result<(), String> {
     window::open(&app, cwd.as_deref())
 }
 
+/// Painel de Sessões: último pedido, última resposta, arquivos editados e nome de recado de uma sessão.
+#[tauri::command]
+async fn session_peek(id: String, cwd: Option<String>) -> Option<peek::SessionPeek> {
+    peek::peek(&id, cwd.as_deref())
+}
+
 /// Code review: arquivos alterados do repositório da pasta (em relação ao HEAD); `None` fora de repositório.
 #[tauri::command]
 async fn review_status(cwd: String) -> Result<Option<review::ReviewStatus>, String> {
@@ -883,6 +890,7 @@ pub fn run() {
             claude_line,
             claude_session,
             pty_kill_children,
+            session_peek,
             ai_ask,
             review_status,
             review_diff,

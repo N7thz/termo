@@ -18,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { openLink } from '../browser/links'
+import type { TabSummary } from './board'
 import {
   type AgentSession,
   type AgentsResponse,
@@ -41,6 +42,7 @@ import {
   type Tone,
   timeline,
 } from './sessions'
+import { TabBoard, TabBoardBoundary } from './TabBoard'
 
 /** Atualiza enquanto a página está aberta; o painel guarda `/agents` em cache por 2,5 s. */
 const POLL_MS = 4000
@@ -50,6 +52,7 @@ const PANEL_URL = 'http://127.0.0.1:4747/#agentes'
 const TONE_COLOR: Record<Tone, string> = {
   busy: 'var(--accent)',
   idle: 'var(--tone-yellow, var(--accent))',
+  finished: 'var(--tone-green, var(--muted))',
   done: 'var(--tone-green, var(--muted))',
   failed: 'var(--tone-red, var(--claude))',
   unknown: 'var(--muted)',
@@ -372,6 +375,12 @@ interface Props {
   onOpen: (cwd: string, command: string | null, label?: string) => void
   /** Abre (ou traz para a frente) a aba do agente `sessoes`, que faz o recap e aponta conflitos. */
   onManager: () => void
+  /** Abas do Termo, para o painel de cima (um cartão por aba com Claude). */
+  tabs: readonly TabSummary[]
+  /** Vai para a aba (pela chave, que é o número do `termo tabs`). */
+  onGoTo: (key: number) => void
+  /** Recado para outra sessão, mandado pelo Gerente. */
+  onRecado: (name: string, text: string) => void
 }
 
 /**
@@ -379,7 +388,7 @@ interface Props {
  * trabalhando ou esperando, modelo e esforço, o plano com as etapas, os arquivos que cada uma está editando
  * e reservou (com liberar/esquecer), abrir a sessão numa aba e as que já terminaram.
  */
-export function SessionsPage({ cwd, active, onClose, onOpen, onManager }: Props) {
+export function SessionsPage({ cwd, active, onClose, onOpen, onManager, tabs, onGoTo, onRecado }: Props) {
   const [agents, setAgents] = useState<AgentsResponse | null>(null)
   const [state, setState] = useState<StateResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -421,7 +430,12 @@ export function SessionsPage({ cwd, active, onClose, onOpen, onManager }: Props)
 
   const now = agents?.now ?? Date.now()
   const live = (agents?.sessoes ?? []).filter((s) => statusOf(s).tone !== 'done')
-  const groups = groupByProject(live, cwd)
+  // Sessões com aba no Termo aparecem no painel de cima; aqui ficam as outras (segundo plano, outras janelas).
+  const inTabs = new Set(tabs.map((t) => t.sessionId).filter(Boolean))
+  const groups = groupByProject(
+    live.filter((s) => !inTabs.has(s.sessionId)),
+    cwd,
+  )
   const busy = live.filter((s) => statusOf(s).tone === 'busy').length
   const waiting = live.filter((s) => statusOf(s).tone === 'idle').length
   const history = [...(state?.history ?? [])].sort((a, b) => b.ended - a.ended).slice(0, 25)
@@ -492,8 +506,14 @@ export function SessionsPage({ cwd, active, onClose, onOpen, onManager }: Props)
             </div>
           )}
 
-          {groups.length === 0 && agents && !error && (
-            <p className="m-0 text-[13px] text-muted">Nenhuma sessão ativa agora.</p>
+          <TabBoardBoundary>
+            <TabBoard tabs={tabs} state={state} active={active} now={now} onGoTo={onGoTo} onRecado={onRecado} />
+          </TabBoardBoundary>
+
+          {groups.length > 0 && (
+            <h2 className="m-0 mt-2 border-t border-border pt-5 text-[12px] font-semibold tracking-[0.04em] text-muted uppercase">
+              Sem aba no Termo
+            </h2>
           )}
 
           {groups.map((g) => (

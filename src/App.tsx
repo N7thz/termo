@@ -40,7 +40,8 @@ import {
   profileColorCss,
 } from './features/profiles/profiles'
 import { type AgentDef, RolesContext } from './features/roles/RolesContext'
-import { type ServerInfo, serverNotice } from './features/server/server'
+import { portLabel, type ServerInfo, serverNotice, statusLabel } from './features/server/server'
+import type { TabSummary } from './features/sessions/board'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
 import { SessionsPage } from './features/sessions/SessionsPage'
 import { useInterfaceZoom } from './features/settings/interfaceSize'
@@ -501,6 +502,46 @@ export function App() {
     }
     openLaunch({
       args: ['--agent', SESSIONS_AGENT, 'Faça o recap das sessões abertas e aponte os conflitos entre elas.'],
+      cwd: state.active != null ? (workspace.info(state.active).cwd ?? null) : null,
+      title: 'Sessões',
+      promptFile: null,
+      closeOnExit: false,
+    })
+  }
+  /** Abas para o painel de Sessões: número, nome, pasta, estado do Claude, sessão e servidor. */
+  // Sem useMemo: a pasta vem do workspace (muda no `cd` sem mudar a lista de abas) e a conta é barata.
+  const sessionTabs: TabSummary[] = state.tabs.map((t) => {
+    const server = servers.get(t.key)
+    return {
+      key: t.key,
+      num: t.key,
+      // O mesmo nome da lateral (sem o caminho do .exe nem o ícone animado do Claude).
+      title: tabLabel(t, shellName, (agents.get(t.key) ?? 'off') !== 'off'),
+      kind: t.kind === 'claude' ? 'claude' : 'shell',
+      cwd: workspace.info(t.key).cwd ?? t.cwd ?? null,
+      agent: agents.get(t.key) ?? null,
+      sessionId: claudeSessions.get(t.key) ?? null,
+      server: server
+        ? `${statusLabel(server, Date.now())}${server.urls[0] ? ` · ${portLabel(server.urls[0])}` : ''}`
+        : null,
+    }
+  })
+  /**
+   * "Mandar recado" do painel de Sessões: o Gerente manda pelo canal entre sessões do Claude Code (o Termo não
+   * fala esse protocolo). Com o Gerente fechado, ele abre já com o recado como primeiro pedido.
+   */
+  const sendRecado = (name: string, text: string) => {
+    const ask = `Mande este recado para a sessão ${name}, com SendMessage, e me mostre a resposta quando ela vier. Recado: ${text.replace(/\s*\n\s*/g, ' ')}`
+    const open = new Set(state.tabs.map((t) => t.key))
+    const existing = [...launches.current].find(
+      ([key, l]) => open.has(key) && l.args[0] === '--agent' && l.args[1] === SESSIONS_AGENT,
+    )
+    if (existing) {
+      deliverToClaude(existing[0], ask)
+      return
+    }
+    openLaunch({
+      args: ['--agent', SESSIONS_AGENT, ask],
       cwd: state.active != null ? (workspace.info(state.active).cwd ?? null) : null,
       title: 'Sessões',
       promptFile: null,
@@ -1365,6 +1406,13 @@ export function App() {
                       onClose={() => setShowSessions(false)}
                       onOpen={openTabWithCommand}
                       onManager={openSessionsManager}
+                      tabs={sessionTabs}
+                      onGoTo={(key) => {
+                        if (!state.tabs.some((t) => t.key === key)) return
+                        setShowSessions(false)
+                        dispatch({ type: 'activate', key })
+                      }}
+                      onRecado={sendRecado}
                     />
                   )}
                   {showThemes && (
