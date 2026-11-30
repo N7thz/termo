@@ -9,6 +9,8 @@ import {
   Folder,
   FolderPlus,
   Gauge,
+  Mic,
+  MonitorSmartphone,
   Paperclip,
   ShieldCheck,
   Slash,
@@ -37,7 +39,9 @@ import {
   modelLabel,
   PERMISSION_LABEL,
   QUICK_COMMANDS,
+  REMOTE_CONTROL,
   SHIFT_TAB,
+  VOICE_MODES,
 } from './claude'
 import { useBarCollapsed } from './useBarCollapsed'
 
@@ -277,6 +281,46 @@ export function ClaudeBar({
               ))}
             </MenuContent>
           </Menu>
+
+          <Menu>
+            <MenuTrigger
+              className={`${chip} text-text`}
+              disabled={busy}
+              title={waitTitle ?? 'Ditado por voz (/voice): fale em vez de digitar'}
+            >
+              <Mic aria-hidden size={12} className="flex-none text-muted" />
+              <span>Voz</span>
+              <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
+            </MenuTrigger>
+            <MenuContent className={menuContent} {...menuProps} aria-label="Ditado por voz">
+              <MenuGroup>
+                <MenuGroupLabel className={groupLabel}>Voz</MenuGroupLabel>
+                {VOICE_MODES.map((v) => (
+                  <MenuItem key={v.arg} className={menuItem} onSelect={() => onCommand(`/voice ${v.arg}`)}>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span>{v.label}</span>
+                      <span className="text-[11px] text-muted">{v.hint}</span>
+                    </span>
+                    <span className="font-mono text-[11px] text-muted">{v.arg}</span>
+                  </MenuItem>
+                ))}
+              </MenuGroup>
+            </MenuContent>
+          </Menu>
+
+          <button
+            type="button"
+            className={`${chip} text-text`}
+            disabled={busy}
+            title={
+              waitTitle ??
+              'Remote Control (/remote-control): continue esta sessão no celular ou no claude.ai/code. Clique de novo para desconectar.'
+            }
+            onClick={() => onCommand(REMOTE_CONTROL)}
+          >
+            <MonitorSmartphone aria-hidden size={12} className="flex-none text-muted" />
+            <span>Remoto</span>
+          </button>
 
           <Menu>
             <MenuTrigger

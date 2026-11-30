@@ -10,7 +10,9 @@ import {
   mentionPath,
   modelAlias,
   modelLabel,
+  REMOTE_CONTROL,
   SHIFT_TAB,
+  VOICE_MODES,
 } from './claude'
 
 test('modelo atual pelo id ou pelo nome', () => {
@@ -70,4 +72,9 @@ test('menções dos anexos', () => {
     '@a.ts @"minha foto.png" @C:/x/doc.pdf ',
   )
   expect(attachmentText([], 'D:\\proj')).toBe('')
+})
+
+test('voz e Remote Control viram os comandos do Claude Code', () => {
+  expect(VOICE_MODES.map((v) => `/voice ${v.arg}`)).toEqual(['/voice hold', '/voice tap', '/voice off'])
+  expect(REMOTE_CONTROL).toBe('/remote-control')
 })

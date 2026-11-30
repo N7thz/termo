@@ -50,6 +50,22 @@ export const QUICK_COMMANDS = [
   { command: '/resume', label: 'Retomar outra conversa', hint: 'lista as conversas anteriores' },
 ] as const
 
+/**
+ * Modos do ditado por voz (`/voice [hold|tap|off]`; só em contas do claude.ai). O Claude Code grava pelo
+ * microfone do Windows e transcreve na caixa de mensagem.
+ */
+export const VOICE_MODES = [
+  { arg: 'hold', label: 'Segurar para falar', hint: 'fala enquanto segura a barra de espaço' },
+  { arg: 'tap', label: 'Tocar para falar', hint: 'um toque começa, outro termina' },
+  { arg: 'off', label: 'Desligar a voz', hint: 'volta a digitar' },
+] as const
+
+/**
+ * Remote Control (`/remote-control`, alias `/rc`): deixa a sessão aberta no celular e no claude.ai/code.
+ * O mesmo comando desconecta quando ela já está conectada.
+ */
+export const REMOTE_CONTROL = '/remote-control'
+
 /** Modo de permissão com nome em português (o Shift+Tab do Claude Code alterna entre eles). */
 export const PERMISSION_LABEL: Record<string, string> = {
   default: 'pede permissão',
