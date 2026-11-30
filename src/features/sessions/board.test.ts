@@ -46,6 +46,23 @@ test('lê testes e tela das frases da resposta', () => {
   expect(readChecks(null).screen.value).toBeNull()
 })
 
+// Frases de respostas reais em que a leitura errava (comparada com Laya e haiku, 2026-11-30).
+test('lê as formas indiretas de "não vi na tela" e não confunde "a aba 1 passou"', () => {
+  const screenNo = [
+    'Ninguém abriu o app para testar na tela: valem os testes e a leitura do código.',
+    'Nada foi testado com o app aberto e não fiz commit.',
+    'Conferi o visual com uma renderização isolada no Chrome headless, não dentro do app rodando.',
+    'O código continua sem commit e não foi testado com o Clink rodando.',
+    'A Metas continua pronta e sem commit, esperando o teste no navegador.',
+    '**Teste e commit:** falta testar com `bun run dev` e fazer o commit.',
+  ]
+  for (const s of screenNo) expect(readChecks(s).screen.value, s).toBe('no')
+  expect(readChecks('Rodei, mas o teste não chegou a funcionar: o Clink não foi carregado.').tests.value).toBe('no')
+  expect(readChecks('A aba 1 passou agora para "visualização de erros no terminal".').tests.value).toBeNull()
+  expect(readChecks('12 passed, 0 failed.').tests.value).toBe('ok')
+  expect(readChecks('Os 37 testes do Rust passaram.').tests.value).toBe('ok')
+})
+
 test('arquivo sem commit editado por duas abas vira conflito nas duas e sobe para Pede atenção', () => {
   const root = 'D:\\estudos\\open-finance-bank'
   const file = `${root}\\src\\app\\dropzone.tsx`

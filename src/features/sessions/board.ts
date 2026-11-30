@@ -159,19 +159,23 @@ function find(text: string, no: RegExp[], ok: RegExp[]): { value: Check; why: st
 const TESTS_NO = [
   /n[ãa]o (?:rodei|executei|consegui rodar|corri)[^.\n]{0,30}\btestes?\b/i,
   // "0 falharam" não é falha.
-  /\btestes?\b[^.\n]{0,30}?(?<!\b0 )\b(?:falh\w+|quebr\w+|n[ãa]o passa\w*)/i,
+  /\btestes?\b[^.\n]{0,30}?(?<!\b0 )\b(?:falh\w+|quebr\w+|n[ãa]o passa\w*|n[ãa]o (?:chegou a )?funcion\w*)/i,
   /\b(?!0\b)\d+ (?:testes? )?(?:falh\w+|fail(?:ed)?)\b/i,
   /sem testes\b/i,
 ]
 const TESTS_OK = [
   /\b(?:testes?|check|typecheck|tsc|lint|cargo test|bun test)\b[^.\n]{0,50}\b(?:pass\w*|ok|verdes?|sem erros?)\b/i,
-  /\b\d+ (?:testes? )?pass(?:aram|ed|ou)?\b/i,
+  // Com o número sozinho, só em inglês: "a aba 1 passou para..." não fala de testes.
+  /\b\d+ (?:testes? pass(?:aram|ou|am|ed)?|pass(?:ed|ing))\b/i,
   /\b0 (?:falhas|fail)\b/i,
 ]
 const SCREEN_NO = [
-  /n[ãa]o (?:vi|abri|conferi|olhei|testei|rodei|verifiquei)[^.\n]{0,40}\b(?:tela|app|aplicativo|navegador|interface|visual)\b/i,
+  /(?:n[ãa]o|ningu[ée]m) (?:vi|abri|conferi|olhei|testei|rodei|verifiquei|viu|abriu|conferiu|olhou|testou|rodou)[^.\n]{0,40}\b(?:tela|app|aplicativo|navegador|interface|visual)\b/i,
   /(?:sem|antes de) (?:ver|abrir|conferir)[^.\n]{0,20}\b(?:tela|app|navegador)\b/i,
   /n[ãa]o (?:foi|foram) (?:vist[oa]s?|conferid[oa]s?)[^.\n]{0,20}\b(?:tela|app|rodando)\b/i,
+  /(?:nada|n[ãa]o) (?:foi|foram) testad[oa]s? com\b[^.\n]{0,30}\b(?:app|aplicativo|rodando|abert[oa])\b/i,
+  /\bn[ãa]o dentro d[oa] (?:app|aplicativo)\b/i,
+  /\b(?:falta|esperando|precisa(?:m)? de) (?:o )?test(?:e|ar)\b[^.\n]{0,25}(?:\bno navegador\b|\bno app\b|\bna m[ãa]o\b|bun run dev)/i,
   /confer[êe]ncia visual precisa/i,
 ]
 const SCREEN_OK = [
