@@ -264,30 +264,80 @@ pub fn bash_integration(git_bash: bool) -> String {
     format!("{head}{BASH_MARKS}")
 }
 
-/// Prompt do cmd com as marcas do Termo. O cmd não tem como expor o código de saída nem o texto do comando
-/// no prompt, então só há pasta (`633;P;Cwd=`) e início/fim do prompt (`133;A`/`133;B`); sem blocos por comando.
+/// Prompt do cmd com as marcas do Termo. O cmd sozinho não tem como expor o código de saída nem o texto do
+/// comando no prompt, então só há pasta (`633;P;Cwd=`) e início/fim do prompt (`133;A`/`133;B`). Com o Clink
+/// instalado, o [`CLINK_SCRIPT`] completa o `133;D` com o código e marca cada comando: a aba ganha os blocos.
 pub const CMD_PROMPT: &str = r"$e]133;D$e\$e]633;P;Cwd=$P$e\$e]133;A$e\$P$G$e]133;B$e\";
 
-/// Script de início do cmd (`cmd /k <script>`): o prompt com as marcas e, como no PowerShell, o `claude`
-/// digitado com os hooks do Termo, por uma macro do doskey (só vale no que se digita, que é o caso). Não troca
-/// uma macro `claude` que já exista (AutoRun do usuário). Sem `echo off`, que ficaria valendo na aba: cada linha
-/// leva `@`. A macro não sabe olhar os argumentos: com um `--settings` próprio, o Claude recebe os dois.
-pub fn cmd_init() -> String {
-    let env = shell::CLAUDE_SETTINGS_ENV;
-    [
-        format!("@prompt {CMD_PROMPT}"),
-        format!("@if not defined {env} goto :eof"),
-        format!(r#"@doskey /macros | findstr /b /i "claude=" >nul || doskey claude=claude --settings "%{env}%" $*"#),
-    ]
-    .map(|l| l + "\r\n")
-    .concat()
+/// Script Lua do Clink para os blocos no cmd:
+/// - o filtro de prompt troca o `133;D` sem código do [`CMD_PROMPT`] por `133;D;<código>` (`os.geterrorlevel`, que o
+///   Clink lê com `cmd.get_errorlevel` ligado, o padrão). Roda por último, depois dos filtros do usuário;
+/// - ao aceitar a linha, emite `633;E;<comando>` e `133;C`, com o comando escapado como no PowerShell e no bash.
+///
+/// Num Clink antigo, sem essas funções, o script não faz nada e o cmd fica como sem o Clink.
+pub const CLINK_SCRIPT: &str = r##"-- Integração do Termo (gerada pelo app; não edite).
+if not clink or not clink.promptfilter or not clink.onendedit or not os.geterrorlevel then return end
+
+local function termo_esc(c)
+  c = c:gsub("\\", "\\\\"):gsub(";", "\\x3b"):gsub("\n", "\\x0a"):gsub("\r", "\\x0d")
+  c = c:gsub("\a", "\\x07"):gsub("\27", "\\x1b")
+  return c
+end
+
+local termo_prompt = clink.promptfilter(1000000)
+function termo_prompt:filter(prompt)
+  local p = prompt:gsub("\27%]133;D\27\\", function() return "\27]133;D;" .. os.geterrorlevel() .. "\27\\" end, 1)
+  return p
+end
+
+clink.onendedit(function(line)
+  local text = "\27]633;E;" .. termo_esc(line or "") .. "\a\27]133;C\a"
+  if clink.print and NONL then clink.print(text, NONL) else io.write(text); io.flush() end
+end)
+"##;
+
+/// `clink.bat` do Clink: no PATH ou na pasta de instalação padrão (o instalador e o winget usam
+/// `Program Files (x86)\clink`).
+pub fn find_clink() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    which::which("clink").ok().or_else(|| {
+        ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432"]
+            .iter()
+            .filter_map(|v| std::env::var_os(v).map(|p| PathBuf::from(p).join("clink").join("clink.bat")))
+            .find(|p| p.is_file())
+    })
 }
 
-/// Grava um arquivo de integração numa pasta temporária (só reescreve quando o conteúdo mudou).
+/// Script de início do cmd (`cmd /k <script>`): o prompt com as marcas, o Clink com o [`CLINK_SCRIPT`] quando ele
+/// existe (`clink`: o `clink.bat` e a pasta do script) e, como no PowerShell, o `claude` digitado com os hooks do
+/// Termo, por uma macro do doskey (só vale no que se digita, que é o caso). Não troca uma macro `claude` que já
+/// exista (AutoRun do usuário). Sem `echo off`, que ficaria valendo na aba: cada linha leva `@`. A macro não sabe
+/// olhar os argumentos: com um `--settings` próprio, o Claude recebe os dois.
+///
+/// A pasta do script entra na frente do `CLINK_PATH`, e não num `inject --scripts`: o instalador do Clink liga o
+/// AutoRun do cmd, então o Clink já está carregado quando este script roda e um segundo `inject` não faz nada. O
+/// Clink relê os scripts quando o `CLINK_PATH` muda, e o `inject` (com `call`, ou o script pararia ali) cobre quem
+/// não tem o AutoRun. Os scripts do perfil do usuário continuam valendo. Limite: o Clink ignora o `CLINK_PATH`
+/// quando a configuração `clink.path` está preenchida.
+pub fn cmd_init(clink: Option<(&Path, &Path)>) -> String {
+    let env = shell::CLAUDE_SETTINGS_ENV;
+    let mut lines = vec![format!("@prompt {CMD_PROMPT}")];
+    if let Some((exe, scripts)) = clink {
+        lines.push(format!(r#"@set "CLINK_PATH={};%CLINK_PATH%""#, scripts.display()));
+        lines.push(format!(r#"@call "{}" inject --quiet"#, exe.display()));
+    }
+    lines.push(format!("@if not defined {env} goto :eof"));
+    lines.push(format!(r#"@doskey /macros | findstr /b /i "claude=" >nul || doskey claude=claude --settings "%{env}%" $*"#));
+    lines.into_iter().map(|l| l + "\r\n").collect()
+}
+
+/// Grava um arquivo de integração numa pasta temporária (só reescreve quando o conteúdo mudou). O nome pode
+/// ter uma subpasta (`clink/termo.lua`).
 fn write_integration(name: &str, content: &str) -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join("termo");
-    std::fs::create_dir_all(&dir).ok()?;
-    let path = dir.join(name);
+    let path = std::env::temp_dir().join("termo").join(name);
+    std::fs::create_dir_all(path.parent()?).ok()?;
     if std::fs::read_to_string(&path).ok().as_deref() != Some(content) {
         std::fs::write(&path, content).ok()?;
     }
@@ -395,7 +445,13 @@ pub fn plan(requested: &str, cwd: PathBuf, claude: Option<&Path>, hooks: Option<
     match family {
         "cmd" => {
             // Sem o script (pasta temporária sem escrita), fica só o prompt, como antes.
-            let args = match write_integration("cmd-integration.cmd", &cmd_init()) {
+            // Com o Clink, o script Lua vai numa pasta só dele: o `CLINK_PATH` carrega a pasta inteira.
+            let clink = find_clink().and_then(|exe| {
+                let lua = write_integration("clink/termo.lua", CLINK_SCRIPT)?;
+                Some((exe, lua.parent()?.to_path_buf()))
+            });
+            let init = cmd_init(clink.as_ref().map(|(exe, dir)| (exe.as_path(), dir.as_path())));
+            let args = match write_integration("cmd-integration.cmd", &init) {
                 Some(init) => vec!["/k".into(), init.to_string_lossy().into_owned()],
                 None => vec!["/k".into(), "prompt".into(), CMD_PROMPT.into()],
             };
@@ -511,8 +567,25 @@ mod tests {
     }
 
     #[test]
+    fn cmd_loads_clink_script_when_installed() {
+        let exe = Path::new(r"C:\Program Files (x86)\clink\clink.bat");
+        let cmd = cmd_init(Some((exe, Path::new(r"C:\t\termo\clink"))));
+        let lines: Vec<&str> = cmd.lines().collect();
+        // Pelo `CLINK_PATH`: com o AutoRun do Clink, ele já está carregado e um segundo `inject` não faria nada.
+        assert_eq!(lines[1], r#"@set "CLINK_PATH=C:\t\termo\clink;%CLINK_PATH%""#);
+        assert_eq!(lines[2], r#"@call "C:\Program Files (x86)\clink\clink.bat" inject --quiet"#);
+        // Antes do `goto :eof` (que pula o resto quando não há hooks do Claude).
+        assert!(lines[3].contains("goto :eof"));
+        assert!(!cmd_init(None).contains("clink"));
+        // O filtro procura exatamente o `133;D` do prompt do cmd, e o comando sai com as marcas dos blocos.
+        assert!(CMD_PROMPT.starts_with(r"$e]133;D$e\"));
+        assert!(CLINK_SCRIPT.contains(r#""\27%]133;D\27\\""#));
+        assert!(CLINK_SCRIPT.contains(r#""\27]633;E;""#) && CLINK_SCRIPT.contains(r#""\a\27]133;C\a""#));
+    }
+
+    #[test]
     fn typed_claude_gets_hooks_in_cmd_and_git_bash() {
-        let cmd = cmd_init();
+        let cmd = cmd_init(None);
         assert!(cmd.starts_with(&format!("@prompt {CMD_PROMPT}\r\n")));
         assert!(cmd.contains(r#"doskey claude=claude --settings "%TERMO_CLAUDE_SETTINGS%" $*"#), "{cmd}");
         // Sem `echo off`: ele ficaria valendo na aba.
