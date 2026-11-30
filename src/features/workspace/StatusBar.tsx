@@ -33,28 +33,34 @@ export function StatusBar({ info, kind, shell, shellName, colors, onSearch, sear
   const { git } = info
   const cwd = kind === 'claude' ? info.cwd : null
   return (
-    <footer className="flex h-10 flex-none items-center gap-1.5 px-2.5 py-1.5 text-[12.5px] tracking-[0.005em] select-none">
+    // Janela estreita: em vez de espremer os itens, a barra quebra em mais linhas. Só a pasta pode ser
+    // cortada, e só quando sozinha passa da largura da barra: aí o corte é no começo, para o nome da
+    // pasta continuar visível
+    <footer className="flex min-h-10 flex-none flex-wrap items-center gap-1.5 px-2.5 py-1.5 text-[12.5px] tracking-[0.005em] select-none">
       {cwd && (
         <Button
-          className={`${item} max-w-[45%]`}
+          className={`${item} max-w-full`}
           title={`${cwd}\nClique para abrir no Explorador`}
           onClick={() => void ipc.openFolder(cwd)}
         >
           <Folder aria-hidden size={13} className="flex-none" />
-          <span className="truncate">{cwd}</span>
+          <span dir="rtl" className="truncate text-left">
+            <span dir="ltr">{cwd}</span>
+          </span>
         </Button>
       )}
-      {git && cwd && <BranchPicker cwd={cwd} git={git} className={item} />}
-      {git && <GitDiff git={git} colors={colors} className="px-1" />}
-      <span className="flex-1" />
-      <Button className={item} onClick={onSearch} title="Buscar abas, pastas e arquivos">
-        <Search aria-hidden size={13} className="flex-none" /> Buscar
-        {searchKeys && <kbd className="font-mono text-[10.5px] opacity-70">{searchKeys}</kbd>}
-      </Button>
-      <span className={chip}>
-        <TabKindIcon kind={kind ?? 'shell'} shell={shell} size={14} />
-        {modeName(kind ?? 'shell', shell, shellName)}
-      </span>
+      {git && cwd && <BranchPicker cwd={cwd} git={git} className={`${item} max-w-full flex-none`} />}
+      {git && <GitDiff git={git} colors={colors} className="flex-none px-1" />}
+      <div className="ml-auto flex flex-none items-center gap-1.5">
+        <Button className={`${item} flex-none`} onClick={onSearch} title="Buscar abas, pastas e arquivos">
+          <Search aria-hidden size={13} className="flex-none" /> Buscar
+          {searchKeys && <kbd className="font-mono text-[10.5px] opacity-70">{searchKeys}</kbd>}
+        </Button>
+        <span className={`${chip} flex-none whitespace-nowrap`}>
+          <TabKindIcon kind={kind ?? 'shell'} shell={shell} size={14} />
+          {modeName(kind ?? 'shell', shell, shellName)}
+        </span>
+      </div>
     </footer>
   )
 }
