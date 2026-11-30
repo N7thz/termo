@@ -36,6 +36,9 @@ test('tabLabel tira o ícone animado do Claude Code', () => {
   expect(tabLabel({ kind: 'claude', title: '✳ Claude Code' }, 'x')).toBe('Claude Code')
   expect(tabLabel({ kind: 'claude', title: '✶ Corrigir testes' }, 'x')).toBe('Corrigir testes')
   expect(tabLabel({ kind: 'claude', title: '✳' }, 'x')).toBe('Claude Code')
+  // `claude` digitado num shell: mesmo tratamento enquanto ele roda; sem ele, o título fica como veio.
+  expect(tabLabel({ kind: 'shell', title: '✶ Corrigir testes', shell: 'pwsh' }, 'x', true)).toBe('Corrigir testes')
+  expect(tabLabel({ kind: 'shell', title: '~/src', shell: 'pwsh' }, 'x')).toBe('~/src')
 })
 
 test('modeName', () => {

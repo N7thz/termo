@@ -319,8 +319,8 @@ export function TabSidebar(props: Props) {
     const index = tabs.indexOf(tab)
     const { cwd, git } = info(tab.key)
     const folder = cwd ?? tab.cwd
-    const label = tabLabel(tab, props.shellName)
     const agent = props.agents?.get(tab.key)
+    const label = tabLabel(tab, props.shellName, agent != null && agent !== 'off')
     // Linha de status das abas com o Claude rodando: o que ele faz agora e, com plano no coord, as etapas.
     const live = agent && agent !== 'off' ? agent : null
     const task = live ? props.tasks?.get(tab.key) : undefined
@@ -481,7 +481,8 @@ Agora: ${task.atual}`
   const renderRailTab = (tab: Tab) => {
     const index = tabs.indexOf(tab)
     const { cwd } = info(tab.key)
-    const label = tabLabel(tab, props.shellName)
+    const railAgent = props.agents?.get(tab.key)
+    const label = tabLabel(tab, props.shellName, railAgent != null && railAgent !== 'off')
     const isActive = tab.key === active
     const partner = props.partnerOf(tab.key)
     return (
@@ -520,7 +521,7 @@ Agora: ${task.atual}`
           onClick={() => onActivate(tab.key)}
         />
         <span className="pointer-events-none">
-          <TabKindIcon kind={tab.kind} shell={tab.shell} size={18} agent={props.agents?.get(tab.key)} />
+          <TabKindIcon kind={tab.kind} shell={tab.shell} size={18} agent={railAgent} />
         </span>
         {partner != null && (
           <span

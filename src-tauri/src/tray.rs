@@ -1,8 +1,9 @@
 //! Modo bandeja: ícone na área de notificação do Windows, com menu, e a janela principal que some
 //! na bandeja em vez de fechar ou minimizar (as abas continuam rodando).
 //!
-//! As ações de aba ("Nova aba", "Claude Code") vão para a janela principal pelo evento `tray-action`;
-//! o frontend abre a aba como faria o atalho.
+//! As ações de aba ("Nova aba", "Claude Code") e "Verificar atualizações" vão para a janela principal
+//! pelo evento `tray-action`; o frontend abre a aba como faria o atalho, ou verifica pelo botão da barra
+//! de título (que mostra o resultado).
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -20,12 +21,13 @@ pub fn autostart_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![BACKGROUND_ARG]))
 }
 
-/// Ações do menu que viram aba na janela principal.
+/// Ações do menu executadas pela janela principal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TabAction {
     NewTab,
     NewClaude,
+    CheckUpdate,
 }
 
 /// Id do item do menu → ação.
@@ -33,6 +35,7 @@ pub fn tab_action(id: &str) -> Option<TabAction> {
     match id {
         "new-tab" => Some(TabAction::NewTab),
         "new-claude" => Some(TabAction::NewClaude),
+        "check-update" => Some(TabAction::CheckUpdate),
         _ => None,
     }
 }
@@ -66,9 +69,10 @@ pub fn build(app: &AppHandle, settings: &TraySettings) -> tauri::Result<()> {
     let new_tab = MenuItem::with_id(app, "new-tab", "Nova aba", true, None::<&str>)?;
     let new_claude = MenuItem::with_id(app, "new-claude", "Nova aba com Claude Code", true, None::<&str>)?;
     let new_window = MenuItem::with_id(app, "new-window", "Nova janela", true, None::<&str>)?;
+    let check_update = MenuItem::with_id(app, "check-update", "Verificar atualizações", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Sair do Termo", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(app);
-    let menu = Menu::with_items(app, &[&show, &sep()?, &new_tab, &new_claude, &new_window, &sep()?, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &sep()?, &new_tab, &new_claude, &new_window, &sep()?, &check_update, &quit])?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Termo")
@@ -161,6 +165,7 @@ mod tests {
     fn menu_ids_map_to_tab_actions() {
         assert_eq!(tab_action("new-tab"), Some(TabAction::NewTab));
         assert_eq!(tab_action("new-claude"), Some(TabAction::NewClaude));
+        assert_eq!(tab_action("check-update"), Some(TabAction::CheckUpdate));
         assert_eq!(tab_action("quit"), None);
         assert_eq!(serde_json::to_string(&TabAction::NewClaude).unwrap(), "\"new-claude\"");
     }

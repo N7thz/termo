@@ -38,16 +38,18 @@ const LEADING_GLYPHS = /^[^\p{L}\p{N}]+/u
 
 /**
  * Título da aba para mostrar. O título que o shell manda costuma ser o caminho do executável, igual em
- * todas as abas: aí vale o nome do modo. No Claude Code sai o ícone animado da frente (o avatar já mostra o estado).
+ * todas as abas: aí vale o nome do modo. No Claude Code sai o ícone animado da frente (o avatar já mostra o estado),
+ * também quando ele roda num shell (`claudeRunning`: o `claude` digitado no PowerShell, por exemplo).
  */
 export function tabLabel(
   tab: { kind: SessionKind; title: string; shell?: string; label?: string },
   shellName: string,
+  claudeRunning = false,
 ): string {
   // Nome dado à aba (pela pessoa ou pelo Claude) vale sobre o título automático.
   if (tab.label?.trim()) return tab.label.trim()
   const title = tab.title.trim()
-  if (tab.kind === 'claude') return title.replace(LEADING_GLYPHS, '').trim() || 'Claude Code'
+  if (tab.kind === 'claude' || claudeRunning) return title.replace(LEADING_GLYPHS, '').trim() || 'Claude Code'
   if (!title || EXE_TITLE.test(title)) return modeName(tab.kind, tab.shell, shellName)
   return title
 }

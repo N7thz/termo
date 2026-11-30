@@ -30,6 +30,9 @@ import type {
   ShellInfo,
 } from '../shared/types'
 
+/** Ações do menu da bandeja que a janela principal executa (ver src-tauri/src/tray.rs). */
+export type TrayAction = 'new-tab' | 'new-claude' | 'check-update'
+
 export const ipc = {
   launchInfo: () => invoke<LaunchInfo>('launch_info'),
   /** Fundo da janela nativa (#rrggbb), guardado para a próxima abertura já começar com ele. */
@@ -166,9 +169,8 @@ export const ipc = {
   /** Versão nova achada na verificação ao abrir. */
   onUpdateAvailable: (handler: (info: UpdateInfo) => void) =>
     listen<UpdateInfo>('update-available', (e) => handler(e.payload)),
-  /** Item de aba do menu da bandeja ("Nova aba", "Nova aba com Claude Code"); só a janela principal recebe. */
-  onTrayAction: (handler: (action: 'new-tab' | 'new-claude') => void) =>
-    listen<'new-tab' | 'new-claude'>('tray-action', (e) => handler(e.payload)),
+  /** Item do menu da bandeja ("Nova aba", "Nova aba com Claude Code", "Verificar atualizações"); só a janela principal recebe. */
+  onTrayAction: (handler: (action: TrayAction) => void) => listen<TrayAction>('tray-action', (e) => handler(e.payload)),
 
   readClipboard: () => invoke<ClipboardContent>('clipboard_read'),
   writeClipboard: (text: string) => invoke<void>('clipboard_write', { text }),

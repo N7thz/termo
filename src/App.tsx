@@ -76,7 +76,7 @@ import { ThemesPage } from './features/theme/ThemesPage'
 import { setCustomThemes } from './features/theme/themes'
 import { useTheme } from './features/theme/useTheme'
 import { useTrayActions } from './features/tray/useTrayActions'
-import { UpdateButton } from './features/updater/UpdateButton'
+import { requestUpdateCheck, UpdateButton } from './features/updater/UpdateButton'
 import { UsageBattery } from './features/usage-battery/UsageBattery'
 import { WindowControls } from './features/window/WindowControls'
 import { WorkflowDialog } from './features/workflows/WorkflowDialog'
@@ -640,7 +640,7 @@ export function App() {
       actions: (key) => terminalActions.current.get(key),
       tabName: (key) => {
         const tab = stateRef.current.tabs.find((t) => t.key === key)
-        return tab ? tabLabel(tab, shellName) : ''
+        return tab ? tabLabel(tab, shellName, isClaudeTab(tab)) : ''
       },
       rename: (key, label) => dispatch({ type: 'rename', key, label }),
       setNote: (key, note, append) => dispatch({ type: 'note', key, note, append }),
@@ -1000,7 +1000,7 @@ export function App() {
                           data-closing={closing.has(tab.key) || undefined}
                           className={TAB}
                           onAuxClick={(e) => e.button === 1 && closeTab(tab.key)}
-                          title={tabLabel(tab, shellName)}
+                          title={tabLabel(tab, shellName, isClaudeTab(tab))}
                         />
                       }
                     >
@@ -1011,7 +1011,7 @@ export function App() {
                         <TabsTabIcon className="flex">
                           <TabKindIcon kind={tab.kind} shell={tab.shell} agent={agents.get(tab.key)} />
                         </TabsTabIcon>
-                        <span className="flex-1 truncate">{tabLabel(tab, shellName)}</span>
+                        <span className="flex-1 truncate">{tabLabel(tab, shellName, isClaudeTab(tab))}</span>
                         {broadcasting.has(tab.key) && (
                           <Radio
                             size={12}
@@ -1030,7 +1030,7 @@ export function App() {
                       <Button
                         className={TAB_CLOSE}
                         tabIndex={-1}
-                        aria-label={`Fechar ${tabLabel(tab, shellName)}`}
+                        aria-label={`Fechar ${tabLabel(tab, shellName, isClaudeTab(tab))}`}
                         onClick={() => closeTab(tab.key)}
                       >
                         <X size={12} />
@@ -1134,7 +1134,7 @@ export function App() {
                     <div
                       key={tab.key}
                       role="tabpanel"
-                      aria-label={tabLabel(tab, shellName)}
+                      aria-label={tabLabel(tab, shellName, isClaudeTab(tab))}
                       className={`absolute ${paneStyle(tab.key) ? '' : 'inset-0'} ${split && paneStyle(tab.key) && tab.key !== state.active ? 'opacity-80' : ''} ${hiddenByZoom(tab.key) ? 'pointer-events-none' : ''} [transition:opacity_160ms_ease-out]`}
                       style={paneStyle(tab.key)}
                     >
@@ -1449,6 +1449,7 @@ export function App() {
                 })),
                 { id: 'themes', label: 'Temas', keys: keysFor('themes'), run: openThemes },
                 { id: 'settings', label: 'Configurações', keys: keysFor('settings'), run: () => setShowSettings(true) },
+                { id: 'check-update', label: 'Verificar atualizações', run: requestUpdateCheck },
                 {
                   id: 'copy-mode',
                   label: 'Modo de cópia: selecionar a saída pelo teclado',

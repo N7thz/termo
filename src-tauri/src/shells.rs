@@ -205,6 +205,19 @@ elif [ -f ~/.bash_login ]; then . ~/.bash_login
 elif [ -f ~/.profile ]; then . ~/.profile
 elif [ -f ~/.bashrc ]; then . ~/.bashrc
 fi
+# `claude` digitado ganha os hooks do Termo (`--settings`), como no PowerShell: a aba mostra o estado e a barra
+# do Claude. Não mexe num `claude` que a configuração do usuário já definiu (função ou alias) nem quando a pessoa
+# passa o próprio `--settings`.
+if [ -n "$TERMO_CLAUDE_SETTINGS" ] && ! declare -F claude >/dev/null && ! alias claude >/dev/null 2>&1; then
+  claude() {
+    local c a
+    c="$(type -P claude)" || { echo 'claude não encontrado no PATH' >&2; return 127; }
+    for a in "$@"; do
+      case "$a" in --settings|--settings=*) "$c" "$@"; return ;; esac
+    done
+    "$c" --settings "$TERMO_CLAUDE_SETTINGS" "$@"
+  }
+fi
 __termo_cwd() {
   local p
   p="$(pwd -W 2>/dev/null)" || p="$PWD"
@@ -255,16 +268,36 @@ pub fn bash_integration(git_bash: bool) -> String {
 /// no prompt, então só há pasta (`633;P;Cwd=`) e início/fim do prompt (`133;A`/`133;B`); sem blocos por comando.
 pub const CMD_PROMPT: &str = r"$e]133;D$e\$e]633;P;Cwd=$P$e\$e]133;A$e\$P$G$e]133;B$e\";
 
-/// Grava o `--rcfile` do bash numa pasta temporária (só reescreve quando o conteúdo mudou).
-fn write_rcfile(git_bash: bool) -> Option<PathBuf> {
+/// Script de início do cmd (`cmd /k <script>`): o prompt com as marcas e, como no PowerShell, o `claude`
+/// digitado com os hooks do Termo, por uma macro do doskey (só vale no que se digita, que é o caso). Não troca
+/// uma macro `claude` que já exista (AutoRun do usuário). Sem `echo off`, que ficaria valendo na aba: cada linha
+/// leva `@`. A macro não sabe olhar os argumentos: com um `--settings` próprio, o Claude recebe os dois.
+pub fn cmd_init() -> String {
+    let env = shell::CLAUDE_SETTINGS_ENV;
+    [
+        format!("@prompt {CMD_PROMPT}"),
+        format!("@if not defined {env} goto :eof"),
+        format!(r#"@doskey /macros | findstr /b /i "claude=" >nul || doskey claude=claude --settings "%{env}%" $*"#),
+    ]
+    .map(|l| l + "\r\n")
+    .concat()
+}
+
+/// Grava um arquivo de integração numa pasta temporária (só reescreve quando o conteúdo mudou).
+fn write_integration(name: &str, content: &str) -> Option<PathBuf> {
     let dir = std::env::temp_dir().join("termo");
     std::fs::create_dir_all(&dir).ok()?;
-    let path = dir.join(if git_bash { "git-bash-integration.bashrc" } else { "wsl-integration.bashrc" });
-    let content = bash_integration(git_bash);
-    if std::fs::read_to_string(&path).ok().as_deref() != Some(content.as_str()) {
+    let path = dir.join(name);
+    if std::fs::read_to_string(&path).ok().as_deref() != Some(content) {
         std::fs::write(&path, content).ok()?;
     }
     Some(path)
+}
+
+/// Grava o `--rcfile` do bash numa pasta temporária.
+fn write_rcfile(git_bash: bool) -> Option<PathBuf> {
+    let name = if git_bash { "git-bash-integration.bashrc" } else { "wsl-integration.bashrc" };
+    write_integration(name, &bash_integration(git_bash))
 }
 
 /// Argumentos do `wsl.exe` para abrir o bash numa distro (ou na padrão) na pasta do Windows `cwd`. Cada pedaço
@@ -360,13 +393,14 @@ pub fn plan(requested: &str, cwd: PathBuf, claude: Option<&Path>, hooks: Option<
 
     let family = family_of(&id).unwrap_or("powershell");
     match family {
-        "cmd" => Plan {
-            program,
-            args: vec!["/k".into(), "prompt".into(), CMD_PROMPT.into()],
-            cwd,
-            shell_id: id,
-            warnings,
-        },
+        "cmd" => {
+            // Sem o script (pasta temporária sem escrita), fica só o prompt, como antes.
+            let args = match write_integration("cmd-integration.cmd", &cmd_init()) {
+                Some(init) => vec!["/k".into(), init.to_string_lossy().into_owned()],
+                None => vec!["/k".into(), "prompt".into(), CMD_PROMPT.into()],
+            };
+            Plan { program, args, cwd, shell_id: id, warnings }
+        }
         "bash" => {
             // O bash do MSYS aceita o caminho do Windows com `/`.
             let rc = write_rcfile(true).map(|p| p.to_string_lossy().replace('\\', "/"));
@@ -474,6 +508,23 @@ mod tests {
         assert!(CMD_PROMPT.contains("633;P;Cwd=$P"));
         assert!(CMD_PROMPT.contains("133;A") && CMD_PROMPT.contains("133;B"));
         assert!(!CMD_PROMPT.contains(' '));
+    }
+
+    #[test]
+    fn typed_claude_gets_hooks_in_cmd_and_git_bash() {
+        let cmd = cmd_init();
+        assert!(cmd.starts_with(&format!("@prompt {CMD_PROMPT}\r\n")));
+        assert!(cmd.contains(r#"doskey claude=claude --settings "%TERMO_CLAUDE_SETTINGS%" $*"#), "{cmd}");
+        // Sem `echo off`: ele ficaria valendo na aba.
+        assert!(!cmd.to_ascii_lowercase().contains("echo off"));
+        assert!(cmd.lines().all(|l| l.starts_with('@')));
+
+        let git = bash_integration(true);
+        assert!(git.contains(r#""$c" --settings "$TERMO_CLAUDE_SETTINGS" "$@""#));
+        // Depois da configuração do usuário, para respeitar um `claude` que ela já defina.
+        assert!(git.find("~/.bashrc").unwrap() < git.find("claude()").unwrap());
+        // O WSL não recebe a variável nem enxerga o arquivo de hooks do Windows.
+        assert!(!bash_integration(false).contains("claude()"));
     }
 
     #[test]
