@@ -32,7 +32,13 @@ import { TabAlert, type TabAlertState } from './features/notifications/TabAlert'
 import { useInbox } from './features/notifications/useInbox'
 import { useNotifier } from './features/notifications/useNotifier'
 import { CommandPalette } from './features/palette/CommandPalette'
-import { createProfile, PROFILE_COLORS, pinFolder, profileColorCss } from './features/profiles/profiles'
+import {
+  createProfile,
+  PROFILE_COLORS,
+  pinFolder,
+  profileAgentLaunch,
+  profileColorCss,
+} from './features/profiles/profiles'
 import { type AgentDef, RolesContext } from './features/roles/RolesContext'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
 import { SessionsPage } from './features/sessions/SessionsPage'
@@ -226,6 +232,8 @@ export function App() {
         profile?: string
         after?: number
         group?: string
+        /** Grupo pelo nome (criado se não existir): o `termo open --grupo`. */
+        groupName?: string
         splitWith?: number
         /** Com `splitWith`: `col` abre embaixo; o padrão é ao lado. */
         splitDir?: SplitDir
@@ -241,6 +249,7 @@ export function App() {
         profile: opts.profile,
         after: opts.after,
         group: opts.group,
+        groupName: opts.groupName,
         splitWith: opts.splitWith,
         splitDir: opts.splitDir,
       }),
@@ -511,6 +520,22 @@ export function App() {
   const [showInbox, setShowInbox] = useState(false)
   const openWorktrees = useCallback(() => setShowWorktrees(true), [])
 
+  /** Agrupa as abas soltas do perfil atual pelo projeto (raiz do git, senão a pasta) de cada uma. */
+  const groupByProject = () => {
+    const keys = tabs.map((t) => t.key)
+    const dirs = tabs.map((t) => workspace.info(t.key).cwd ?? t.cwd ?? profile.cwd ?? cwd ?? '')
+    ipc
+      .projectNames(dirs)
+      .then((names) => {
+        const topics: Record<number, string> = {}
+        names.forEach((n, i) => {
+          if (n) topics[keys[i]] = n
+        })
+        dispatch({ type: 'group-by', topics })
+      })
+      .catch((err) => console.error('[termo] agrupar por projeto', err))
+  }
+
   // ---- Papéis: agentes de .claude/agents (do projeto da aba ativa e do usuário) no menu "nova aba" ----
   const [roleAgents, setRoleAgents] = useState<AgentDef[]>([])
   const roleCwd = state.active == null ? null : (workspace.info(state.active).cwd ?? null)
@@ -595,16 +620,16 @@ export function App() {
     {
       state: () => stateRef.current,
       tabCwd: (key) => workspace.info(key).cwd,
-      openShell: ({ cwd: dir, shellId, command, splitWith }) => {
+      openShell: ({ cwd: dir, shellId, command, splitWith, place }) => {
         if (command) initialCommands.current.set(stateRef.current.nextKey, command)
         setShowSessions(false)
-        openTab('shell', { cwd: dir, shellId, splitWith })
+        openTab('shell', { cwd: dir, shellId, splitWith, ...place })
       },
-      openClaude: (dir, prompt) => {
+      openClaude: (dir, prompt, place) => {
         if (prompt)
           pendingClaude.current = { text: prompt, key: stateRef.current.nextKey, at: Date.now(), submit: true }
         setShowSessions(false)
-        openTab('claude', { cwd: dir })
+        openTab('claude', { cwd: dir, ...place })
       },
       activate: (key) => dispatch({ type: 'activate', key }),
       close: closeTab,
@@ -918,6 +943,7 @@ export function App() {
                     key !== state.active &&
                     dispatch({ type: 'split', key: state.active, with: key })
                   }
+                  onGroupByProject={groupByProject}
                 />
               </div>
             </div>
@@ -1118,7 +1144,7 @@ export function App() {
                             tab.shell !== shell && dispatch({ type: 'update', key: tab.key, patch: { shell } })
                           }
                           initialCommand={initialCommands.current.get(tab.key)}
-                          launch={launches.current.get(tab.key)}
+                          launch={launches.current.get(tab.key) ?? profileAgentLaunch(profileOf(tab)?.agent)}
                           onInput={(data) => forwardInput(tab.key, data)}
                           active={tab.key === state.active}
                           visible={tab.key === state.active || (paneStyle(tab.key) != null && !hiddenByZoom(tab.key))}

@@ -73,6 +73,8 @@ export const ipc = {
   memoryBackground: (hidden: boolean) => invoke<MemoryUsage>('memory_background', { hidden }),
   /** Agentes (`.claude/agents`) do projeto da pasta e do usuário: os papéis para abrir o Claude. */
   claudeAgents: (cwd: string | null) => invoke<AgentDef[]>('claude_agents', { cwd }),
+  /** Projeto de cada pasta (raiz do repositório git, senão a pasta), para agrupar as abas; `null`: pasta sumiu. */
+  projectNames: (cwds: string[]) => invoke<(string | null)[]>('project_names', { cwds }),
   worktreeList: (cwd: string) => invoke<WorktreeList>('worktree_list', { cwd }),
   /** Cria a cópia `<nome>` na branch `termo/<nome>`, ao lado do repositório. */
   worktreeCreate: (cwd: string, name: string) => invoke<Worktree>('worktree_create', { cwd, name }),

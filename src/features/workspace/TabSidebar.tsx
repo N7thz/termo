@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Columns2,
   Folder,
+  FolderTree,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -79,6 +80,8 @@ interface Props {
   /** Lateral minimizada: faixa estreita só com os ícones. */
   collapsed: boolean
   onToggleCollapsed: () => void
+  /** Junta as abas soltas do perfil em grupos pelo projeto (repositório) de cada uma. */
+  onGroupByProject: () => void
 }
 
 /** Largura da lateral aberta e minimizada (o App usa a mesma para animar a coluna). */
@@ -677,6 +680,23 @@ Agora: ${task.atual}`
           />
         </span>
         <span data-tauri-drag-region className="flex-1 self-stretch" />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                className="grid size-7 flex-none place-items-center rounded-[7px] text-muted outline-none hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent"
+                aria-label="Agrupar abas por projeto"
+                onClick={props.onGroupByProject}
+              />
+            }
+          >
+            <FolderTree aria-hidden size={15} />
+          </TooltipTrigger>
+          <TooltipContent className={tooltip} side="bottom" sideOffset={6}>
+            Agrupar abas por projeto (as soltas)
+          </TooltipContent>
+        </Tooltip>
         <CollapseButton collapsed={false} onClick={props.onToggleCollapsed} />
       </div>
 

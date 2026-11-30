@@ -263,6 +263,32 @@ async fn claude_agents(cwd: Option<String>) -> Vec<agents::AgentDef> {
     agents::list(cwd.as_deref(), dirs::home_dir().as_deref())
 }
 
+/// Projeto de cada pasta, para agrupar as abas: o nome da raiz do repositório git que a contém, senão o da
+/// própria pasta. `None` para pasta que não existe. Pastas repetidas consultam o git uma vez só.
+#[tauri::command]
+async fn project_names(cwds: Vec<String>) -> Vec<Option<String>> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut seen: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
+        cwds.into_iter()
+            .take(256)
+            .map(|cwd| {
+                seen.entry(cwd.clone())
+                    .or_insert_with(|| {
+                        let dir = std::path::Path::new(&cwd);
+                        if !dir.is_dir() {
+                            return None;
+                        }
+                        let root = review::root_of(dir).unwrap_or_else(|| dir.to_path_buf());
+                        root.file_name().map(|n| n.to_string_lossy().into_owned())
+                    })
+                    .clone()
+            })
+            .collect()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 /// Cópias (`git worktree`) do repositório da pasta.
 #[tauri::command]
 async fn worktree_list(cwd: String) -> Result<worktree::WorktreeList, String> {
@@ -809,6 +835,7 @@ pub fn run() {
             memory_usage,
             memory_background,
             claude_agents,
+            project_names,
             worktree_create,
             worktree_merge,
             worktree_discard,
