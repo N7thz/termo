@@ -34,7 +34,7 @@ export interface CommandBlock {
 export interface BlockCallbacks {
   copy: (text: string) => void
   /** Pede à IA para explicar a falha de um bloco. */
-  explain?: (block: { command: string; output: string; exitCode: number }) => void
+  explain?: (block: ExportBlock) => void
   /** Cor real (não variável CSS) para a régua: o vermelho do tema do terminal. */
   failColor: () => string
   /** Pasta atual do shell (vem do prompt). */
@@ -49,6 +49,8 @@ export interface BlockCallbacks {
   reopen?: (command: string) => void
   /** Salvar o comando como workflow (a tela dos workflows escuta o evento; veja SAVE_WORKFLOW_EVENT). */
   saveWorkflow?: (command: string) => void
+  /** Manda um bloco que falhou ao Claude Code pedindo a correção (com Enter). */
+  fixWithClaude?: (block: ExportBlock) => void
   /** Manda os blocos ao Claude Code como contexto (sem Enter). */
   sendToClaude?: (blocks: ExportBlock[]) => void
   /** Abre o menu de exportar os blocos (junto do botão clicado, ou no canto com `null`). */
@@ -149,11 +151,10 @@ export class CommandBlocks implements IDisposable {
   }
 
   /** O último bloco que terminou com erro (para o "explicar erro" do menu e da paleta). */
-  lastFailed(): { command: string; output: string; exitCode: number } | null {
+  lastFailed(): ExportBlock | null {
     for (let i = this.blocks.length - 1; i >= 0; i--) {
       const b = this.blocks[i]
-      if (b.end && b.exitCode && !b.prompt.isDisposed)
-        return { command: b.command, output: this.outputOf(b), exitCode: b.exitCode }
+      if (b.end && b.exitCode && !b.prompt.isDisposed) return this.toExport(b)
     }
     return null
   }
@@ -372,6 +373,7 @@ export class CommandBlocks implements IDisposable {
     const width = Math.min(
       this.term.cols,
       (failed && this.cb.explain ? 30 : 20) +
+        (failed && this.cb.fixWithClaude ? 11 : 0) +
         images +
         (this.cb.filter ? 3 : 0) +
         (this.cb.saveWorkflow ? 3 : 0) +
@@ -433,6 +435,26 @@ export class CommandBlocks implements IDisposable {
     }
     box.append(status)
 
+    // Bloco que falhou: "Corrigir" sempre à vista, manda o erro ao Claude Code pedindo a correção.
+    const fix = this.cb.fixWithClaude
+    if (failed && fix) {
+      const el = document.createElement('button')
+      el.type = 'button'
+      el.className = 'termo-block-button termo-block-fix'
+      el.innerHTML = ICON.claude
+      const text = document.createElement('span')
+      text.textContent = 'Corrigir'
+      el.append(text)
+      const label = 'Mandar o erro ao Claude Code para corrigir'
+      el.title = label
+      el.setAttribute('aria-label', label)
+      el.addEventListener('click', (e) => {
+        e.stopPropagation()
+        fix(this.toExport(b))
+      })
+      box.append(el)
+    }
+
     const button = (icon: string, label: string, run: () => void) => {
       const el = document.createElement('button')
       el.type = 'button'
@@ -472,7 +494,7 @@ export class CommandBlocks implements IDisposable {
     if (failed && this.cb.explain) {
       const explain = this.cb.explain
       button(ICON.spark, 'Explicar o erro com o Claude', () =>
-        explain({ command: b.command, output: tail(this.outputOf(b), 6000), exitCode: b.exitCode ?? 1 }),
+        explain({ ...this.toExport(b), output: tail(this.outputOf(b), 6000) }),
       )
     }
     return box

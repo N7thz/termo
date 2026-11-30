@@ -3,7 +3,7 @@ import { Input } from '@ui-sdk/react/input'
 import { Listbox, ListboxItem, ListboxItemIndicator } from '@ui-sdk/react/listbox'
 import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from '@ui-sdk/react/segmented-control'
 import type { ITheme } from '@xterm/xterm'
-import { ArrowLeft, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, LoaderCircle, Trash2, Upload } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
@@ -54,31 +54,38 @@ export function ThemesPage({ value, onChange, onPreview, onClose, customThemes, 
   const credit = findTheme(current)?.credit
   const custom = isCustomTheme(current) ? findTheme(current) : undefined
 
+  // Lendo o arquivo (diálogo aberto ou leitura): segura um segundo clique e mostra o indicador.
+  const [importing, setImporting] = useState(false)
   const importFile = () => {
+    if (importing) return
     setNotice(null)
-    ipc.themeImportRead().then(
-      (file) => {
-        if (!file) return
-        try {
-          const parsed = parseSchemeFile(file.text, file.fileName)
-          const { list, ids } = addCustomThemes(customThemes, parsed)
-          // Registra já: a prévia do tema novo funciona antes de as configurações voltarem.
-          setCustomThemes(list)
-          onCustomThemesChange(list)
-          preview(ids[0] ?? null)
-          setNotice({
-            error: false,
-            text:
-              parsed.length === 1
-                ? `Importado: ${parsed[0].name}. Enter ou clique no cartão aplica.`
-                : `${parsed.length} temas importados de ${file.fileName}.`,
-          })
-        } catch (err) {
-          setNotice({ error: true, text: `Não deu para importar ${file.fileName}: ${(err as Error).message}` })
-        }
-      },
-      (err) => setNotice({ error: true, text: `Não deu para abrir o arquivo: ${String(err)}` }),
-    )
+    setImporting(true)
+    ipc
+      .themeImportRead()
+      .finally(() => setImporting(false))
+      .then(
+        (file) => {
+          if (!file) return
+          try {
+            const parsed = parseSchemeFile(file.text, file.fileName)
+            const { list, ids } = addCustomThemes(customThemes, parsed)
+            // Registra já: a prévia do tema novo funciona antes de as configurações voltarem.
+            setCustomThemes(list)
+            onCustomThemesChange(list)
+            preview(ids[0] ?? null)
+            setNotice({
+              error: false,
+              text:
+                parsed.length === 1
+                  ? `Importado: ${parsed[0].name}. Enter ou clique no cartão aplica.`
+                  : `${parsed.length} temas importados de ${file.fileName}.`,
+            })
+          } catch (err) {
+            setNotice({ error: true, text: `Não deu para importar ${file.fileName}: ${(err as Error).message}` })
+          }
+        },
+        (err) => setNotice({ error: true, text: `Não deu para abrir o arquivo: ${String(err)}` }),
+      )
   }
 
   const remove = (id: string) => {
@@ -123,9 +130,16 @@ export function ThemesPage({ value, onChange, onPreview, onClose, customThemes, 
         <Button
           className={`${actionButton} gap-1.5 px-2 text-[12.5px] text-text`}
           title="Esquema do Windows Terminal (JSON), iTerm2 (.itermcolors), Ghostty, Alacritty (TOML) ou kitty"
+          disabled={importing}
+          aria-busy={importing || undefined}
           onClick={importFile}
         >
-          <Upload aria-hidden size={13} /> Importar…
+          {importing ? (
+            <LoaderCircle aria-hidden size={13} className="animate-spin motion-reduce:animate-none" />
+          ) : (
+            <Upload aria-hidden size={13} />
+          )}{' '}
+          Importar…
         </Button>
         <SegmentedControl
           aria-label="Claros ou escuros"

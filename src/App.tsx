@@ -607,15 +607,24 @@ export function App() {
       else actions?.pasteText?.(text)
     }, 150)
   }
-  /** `submit: false` só cola (blocos mandados como contexto: a pessoa escreve a pergunta e manda). */
-  const sendToClaude = (text: string, submit = true) => {
+  /**
+   * `submit: false` só cola (blocos mandados como contexto: a pessoa escreve a pergunta e manda). Com `folder`
+   * (o erro de um comando), só serve uma aba do Claude nessa pasta: sem ela, abre uma nova ali.
+   */
+  const sendToClaude = (text: string, submit = true, folder?: string | null) => {
+    const norm = (dir: string) => dir.replace(/[\\/]+$/, '').toLowerCase()
+    const inFolder = (t: Tab) => {
+      const dir = workspace.info(t.key).cwd
+      return !folder || (dir != null && norm(dir) === norm(folder))
+    }
     const active = tabs.find((t) => t.key === state.active)
-    const target = active?.kind === 'claude' ? active : tabs.find((t) => t.kind === 'claude')
+    const target =
+      active?.kind === 'claude' && inFolder(active) ? active : tabs.find((t) => t.kind === 'claude' && inFolder(t))
     const ready = target && agents.get(target.key) && agents.get(target.key) !== 'off'
     if (target && ready) return deliverToClaude(target.key, text, submit)
     pendingClaude.current = { text, key: target?.key ?? null, at: Date.now(), submit }
     if (target) dispatch({ type: 'activate', key: target.key })
-    else openTab('claude', { cwd: reviewCwd ?? undefined })
+    else openTab('claude', { cwd: folder ?? reviewCwd ?? undefined })
   }
   // ---- Linha de comando (`termo open/run/claude/tabs/send...`): pedidos vindos do control.rs ----
   const stateRef = useRef(state)
@@ -730,6 +739,8 @@ export function App() {
         return void requestAnimationFrame(() => term?.quickSelect?.())
       case 'copy-mode':
         return void requestAnimationFrame(() => term?.copyMode?.())
+      case 'fix-last-error':
+        return term?.fixLastError?.()
       case 'new-shell':
         return openTab('shell')
       case 'new-claude':
@@ -1202,6 +1213,7 @@ export function App() {
                             })
                           }
                           onSendToClaude={(text) => sendToClaude(text, false)}
+                          onFixWithClaude={(text) => sendToClaude(text, true, workspace.info(tab.key).cwd ?? null)}
                           onProgress={(p) =>
                             setProgress((m) => {
                               if (!p && !m.has(tab.key)) return m

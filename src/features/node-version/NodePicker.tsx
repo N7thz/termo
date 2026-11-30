@@ -3,6 +3,7 @@ import { Check, ChevronDown, Download, Hexagon } from 'lucide-react'
 import { useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { SkeletonRows } from '../../lib/Skeleton'
 import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import { INSTALL_FNM, installCommand, MANAGER_NAME, satisfies, switchCommand } from './commands'
 import type { NodeInfo, NodeVersions } from './types'
@@ -67,7 +68,7 @@ export function NodePicker({ info, color, className = '', canRun, onRun }: Props
       >
         <Scroller viewportClassName="max-h-[min(420px,70vh)] min-h-0">
           {!canRun && <div className="px-2.5 py-[5px] text-muted">Espere o comando atual terminar</div>}
-          {list == null && <div className="px-2.5 py-[5px] text-muted">Procurando versões…</div>}
+          {list == null && <SkeletonRows rows={3} icon trailing label="Procurando versões do Node" />}
           {list && manager == null && (
             <>
               <div className="max-w-[300px] px-2.5 py-[5px] text-[12px] text-muted">

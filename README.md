@@ -73,6 +73,7 @@ O Termo grava o log em `%LOCALAPPDATA%\dev.termo.app\logs\termo.log` (até 2 MB,
 ```
 src/                 frontend (React + xterm.js)
   lib/ipc.ts         contrato tipado com o Rust: toda chamada ao backend passa por aqui
+  lib/Skeleton.tsx   esqueleto de carregamento (linhas e barras) das listas e da aba abrindo
   shared/            tipos e regras compartilhadas (configurações)
   features/tabs      abas (reducer testado) e atalhos
   features/terminal  TerminalView: xterm, addons, copiar/colar, vazão
@@ -135,8 +136,9 @@ src-tauri/           backend (Rust)
 - Links abrem no navegador (só http/https, validado no Rust)
 - Copiar e colar pela área de transferência do sistema. Ctrl+V com imagem copiada é repassado ao Claude Code
 - Controle de vazão: saídas enormes não travam a interface
+- Carregamento sem pulos: listas que esperam o backend (branches, versões do Node, worktrees, revisão, diff, pastas recentes) mostram um esqueleto na forma dos itens (`lib/Skeleton.tsx`, cor do texto do tema); botões em andamento trocam o ícone por um indicador sem mudar de largura e não aceitam segundo clique. A aba nova mostra o esqueleto do prompt se o shell demorar mais de 300 ms para abrir (WSL, SSH)
 - Sem shells órfãos: recarregar ou fechar a janela encerra os processos dela
-- Blocos por comando: barra verde ou vermelha na margem, duração, copiar o comando ou a saída e "explicar o erro" com o Claude, que sugere a correção pronta para rodar
+- Blocos por comando: barra verde ou vermelha na margem, duração, copiar o comando ou a saída e "explicar o erro" com o Claude, que sugere a correção pronta para rodar. O bloco que falhou tem também "Corrigir" (e o menu do terminal, "Corrigir o último erro com o Claude Code"): manda o comando, o código e o fim da saída ao Claude Code pedindo a causa e a correção, numa aba do Claude da mesma pasta (abre uma ali se não houver)
 - Prévia de imagem nos blocos: se o comando ou a saída citam imagens que existem (`ls` numa pasta com PNGs, `magick a.jpg b.png`), o bloco ganha o botão com as miniaturas; o clique abre no visualizador do Windows
 - Linha de contexto acima da entrada, como a do Warp: versão do Node (em projetos com `package.json`, avisando quando o `.nvmrc`/`.node-version` pede outra), pasta e branch. A versão troca pelo fnm (por aba), nvm-windows ou Volta; o Termo ativa o fnm sozinho se o $PROFILE não fizer isso
 - Botão da pasta: escolher outra pasta no seletor do Windows, subir uma pasta, ir para uma pasta recente ou abrir no Explorador (a troca é um `Set-Location` no próprio shell)

@@ -61,6 +61,17 @@ export function blocksForClaude(blocks: readonly ExportBlock[]): string {
   return `${intro}\n\n${body.join('\n\n')}\n\n`
 }
 
+/**
+ * Pedido de correção para o Claude Code: o comando que falhou, onde rodou, o código e o fim da saída, e
+ * o pedido de achar a causa e corrigir. Vai com Enter (o Claude começa a trabalhar na hora).
+ */
+export function errorForClaude(b: ExportBlock): string {
+  return [
+    'Este comando falhou no terminal. Descubra a causa e corrija; se a correção for só rodar outro comando, me diga qual.',
+    blocksToMarkdown([{ ...b, output: tail(b.output, CLAUDE_MAX_OUTPUT) }]),
+  ].join('\n\n')
+}
+
 /** Nome de arquivo sugerido: o começo do primeiro comando, sem caracteres proibidos no Windows. */
 export function exportFileName(blocks: readonly ExportBlock[], ext: 'txt' | 'png' | 'md'): string {
   const base =

@@ -22,6 +22,10 @@ export interface TerminalActions {
   command?: (text: string, run: boolean) => void
   /** Manda os bytes ao pty como se tivessem sido digitados (digitar em vários painéis). */
   write?: (data: string) => void
+  /** Há um comando que falhou com a saída ainda no buffer (para o "Corrigir o último erro" do menu). */
+  hasFailure?: () => boolean
+  /** Manda o último comando que falhou ao Claude Code pedindo a correção. */
+  fixLastError?: () => void
   /** Número do terminal (o `TERMO_PTY` do processo): liga o `termo title` à aba de onde veio. */
   ptyId?: () => number | null
 }
@@ -63,6 +67,7 @@ export type TerminalMenuAction =
   | 'find'
   | 'quick-select'
   | 'copy-mode'
+  | 'fix-last-error'
   | 'new-shell'
   | 'new-claude'
   | 'themes'

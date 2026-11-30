@@ -32,6 +32,7 @@ import {
 } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { SkeletonRows } from '../../lib/Skeleton'
 import { ResizeEdge, useStoredWidth } from '../layout/ResizeEdge'
 import {
   type ChangedFile,
@@ -167,14 +168,22 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
   const isExpanded = (path: string) => toggled[path] ?? byDefault
   const allExpanded = files.length > 0 && files.every((f) => isExpanded(f.path))
 
-  const act = async (run: () => Promise<unknown>) => {
+  // Arquivo com stage/descarte em andamento: mostra o indicador nele e segura um segundo clique até recarregar.
+  const [pending, setPending] = useState<string | null>(null)
+  const act = async (path: string, run: () => Promise<unknown>) => {
+    if (pending != null) return
+    setPending(path)
     try {
       await run()
       setError(null)
     } catch (err) {
       setError(String(err))
     }
-    await load()
+    try {
+      await load()
+    } finally {
+      setPending(null)
+    }
   }
 
   const send = () => {
@@ -308,13 +317,23 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
             </p>
           )}
           {!cwd && <Empty text="Abra uma aba para revisar as alterações da pasta dela." />}
+          {cwd && status === null && loading && !error && (
+            <SkeletonRows
+              rows={5}
+              icon
+              label="Lendo as alterações"
+              rowClassName="h-7 px-2"
+              className="border-b border-hairline py-1"
+            />
+          )}
           {cwd && status === null && !loading && !error && <Empty text="Esta pasta não é um repositório git." />}
           {status && files.length === 0 && <Empty text="Nenhuma alteração para revisar. Tudo commitado." />}
           {root && showIndex && files.length > 0 && (
             <FileIndex
               files={files}
               onGo={goToFile}
-              onStage={(f, staged) => act(() => ipc.reviewStage(root, f.path, staged))}
+              pending={pending}
+              onStage={(f, staged) => act(f.path, () => ipc.reviewStage(root, f.path, staged))}
             />
           )}
           {root &&
@@ -335,8 +354,10 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
                   setHintSeen(true)
                 }}
                 onRemoveComment={(id) => setComments((list) => list.filter((c) => c.id !== id))}
-                onStage={(staged) => act(() => ipc.reviewStage(root, f.path, staged))}
-                onDiscard={() => act(() => ipc.reviewDiscard(root, f.path))}
+                busy={pending === f.path}
+                locked={pending != null}
+                onStage={(staged) => act(f.path, () => ipc.reviewStage(root, f.path, staged))}
+                onDiscard={() => act(f.path, () => ipc.reviewDiscard(root, f.path))}
               />
             ))}
         </div>
@@ -368,7 +389,17 @@ function Empty({ text }: { text: string }) {
 }
 
 /** Caixa de stage: preparado, parte preparada ou fora. Ícone de caixa de seleção, sempre visível. */
-function StageBox({ staged, disabled, onToggle }: { staged: Staged; disabled?: boolean; onToggle: () => void }) {
+function StageBox({
+  staged,
+  disabled,
+  busy = false,
+  onToggle,
+}: {
+  staged: Staged
+  disabled?: boolean
+  busy?: boolean
+  onToggle: () => void
+}) {
   const label = staged === 'full' ? 'Tirar do stage' : 'Preparar para o commit (stage)'
   const Icon = staged === 'full' ? SquareCheck : staged === 'partial' ? SquareMinus : Square
   return (
@@ -377,10 +408,15 @@ function StageBox({ staged, disabled, onToggle }: { staged: Staged; disabled?: b
       aria-label={label}
       title={staged === 'partial' ? 'Parte no stage: clique para preparar tudo' : label}
       aria-pressed={staged === 'full'}
-      disabled={disabled}
+      aria-busy={busy || undefined}
+      disabled={disabled || busy}
       onClick={onToggle}
     >
-      <Icon aria-hidden size={14} />
+      {busy ? (
+        <LoaderCircle aria-hidden size={14} className="animate-spin text-muted motion-reduce:animate-none" />
+      ) : (
+        <Icon aria-hidden size={14} />
+      )}
     </Button>
   )
 }
@@ -421,10 +457,12 @@ function StatusLetter({ file }: { file: ChangedFile }) {
 /** Índice dos arquivos: stage de cada um e clique para pular até o diff dele. */
 function FileIndex({
   files,
+  pending,
   onGo,
   onStage,
 }: {
   files: ChangedFile[]
+  pending: string | null
   onGo: (path: string) => void
   onStage: (file: ChangedFile, staged: boolean) => void
 }) {
@@ -437,7 +475,8 @@ function FileIndex({
             <li key={f.path} className="flex h-7 items-center gap-1">
               <StageBox
                 staged={f.staged}
-                disabled={f.status === 'conflict'}
+                busy={pending === f.path}
+                disabled={f.status === 'conflict' || (pending != null && pending !== f.path)}
                 onToggle={() => onStage(f, f.staged !== 'full')}
               />
               <button
@@ -472,6 +511,10 @@ interface FileProps {
   comments: ReviewComment[]
   onComment: (c: ReviewComment) => void
   onRemoveComment: (id: string) => void
+  /** Stage ou descarte deste arquivo em andamento. */
+  busy: boolean
+  /** Algum arquivo está em andamento: os botões dos outros esperam. */
+  locked: boolean
   onStage: (staged: boolean) => Promise<void>
   onDiscard: () => Promise<void>
 }
@@ -488,6 +531,8 @@ function FileSection({
   comments,
   onComment,
   onRemoveComment,
+  busy,
+  locked,
   onStage,
   onDiscard,
 }: FileProps) {
@@ -526,7 +571,8 @@ function FileSection({
       <div className="relative sticky top-0 z-1 flex h-8 items-center gap-1 bg-bg/95 pr-1 pl-1 backdrop-blur-sm">
         <StageBox
           staged={file.staged}
-          disabled={file.status === 'conflict'}
+          busy={busy}
+          disabled={file.status === 'conflict' || (locked && !busy)}
           onToggle={() => void onStage(file.staged !== 'full')}
         />
         <button
@@ -565,6 +611,7 @@ function FileSection({
             className={iconButton}
             aria-label="Descartar as alterações"
             title="Descartar as alterações"
+            disabled={locked}
             onClick={() => setConfirmDiscard(true)}
           >
             <Undo2 aria-hidden size={13} />
@@ -609,7 +656,7 @@ function FileSection({
       {expanded && (
         <div className={`pb-1.5 text-[12px]/[1.55] ${wrap ? '' : 'overflow-x-auto'}`} style={{ fontFamily }}>
           {diffError && <p className="m-0 px-3 py-2 font-sans text-muted">{diffError}</p>}
-          {!diff && !diffError && <p className="m-0 px-3 py-2 font-sans text-muted">Carregando o diff…</p>}
+          {!diff && !diffError && <SkeletonRows rows={6} label="Carregando o diff" rowClassName="h-[1.55em] px-3" />}
           {diff?.binary && <p className="m-0 px-3 py-2 font-sans text-muted">Arquivo binário: sem diff de texto.</p>}
           {diff && !diff.binary && hunks.length === 0 && (
             <p className="m-0 px-3 py-2 font-sans text-muted">
@@ -906,7 +953,13 @@ function CommitBox({
           onClick={() => void toggleAll()}
           title={allStaged ? 'Tirar todos os arquivos do stage' : 'Preparar todos os arquivos (git add -A)'}
         >
-          {allStaged ? <SquareCheck aria-hidden size={13} /> : <Square aria-hidden size={13} />}
+          {busy === 'stage' ? (
+            <LoaderCircle aria-hidden size={13} className="animate-spin motion-reduce:animate-none" />
+          ) : allStaged ? (
+            <SquareCheck aria-hidden size={13} />
+          ) : (
+            <Square aria-hidden size={13} />
+          )}
           {allStaged ? 'Tirar tudo' : 'Stage de tudo'}
         </Button>
         <Button

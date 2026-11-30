@@ -14,6 +14,7 @@ interface Props {
 export function TerminalMenu({ children, actions, onAction }: Props) {
   const [hasSelection, setHasSelection] = useState(false)
   const [ready, setReady] = useState(false)
+  const [hasFailure, setHasFailure] = useState(false)
   const areaRef = useRef<HTMLDivElement>(null)
 
   return (
@@ -23,6 +24,7 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
         const a = actions()
         setReady(Boolean(a))
         setHasSelection(a?.hasSelection() ?? false)
+        setHasFailure(a?.hasFailure?.() ?? false)
       }}
       onAction={(value) => onAction(value as TerminalMenuAction)}
     >
@@ -62,6 +64,14 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
         <MenuItem className={menuItem} value="copy-mode" shortcut="mod+shift+x" disabled={!ready}>
           Modo de cópia…
         </MenuItem>
+        {hasFailure && (
+          <>
+            <MenuSeparator className={menuSeparator} />
+            <MenuItem className={menuItem} value="fix-last-error">
+              Corrigir o último erro com o Claude Code
+            </MenuItem>
+          </>
+        )}
         <MenuSeparator className={menuSeparator} />
         <MenuItem className={menuItem} value="new-shell" shortcut={keysFor('new-shell')}>
           Nova aba

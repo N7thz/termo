@@ -1,12 +1,15 @@
 import { Button } from '@ui-sdk/react/button'
-import { Copy, Play, Sparkles, X } from 'lucide-react'
+import { Copy, MessageSquare, Play, Sparkles, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Scroller } from '../../lib/Scroller'
+import type { ExportBlock } from '../blocks/blockExport'
 import { fixCommand, parseAnswer } from './answer'
 
 export interface AiPanelState {
   /** O comando que falhou. */
   command: string
+  /** O bloco inteiro, para mandar ao Claude Code. */
+  block?: ExportBlock
   status: 'loading' | 'done' | 'error'
   text: string
 }
@@ -18,13 +21,15 @@ interface Props {
   onCopy: (text: string) => void
   /** Executa o comando de correção no shell da aba. */
   onRun: (command: string) => void
+  /** Manda o erro ao Claude Code para corrigir no projeto. */
+  onFix?: () => void
 }
 
 const iconButton =
   'inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12px] text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent'
 
 /** Cartão no canto do terminal com a explicação do erro e o comando de correção, pronto para rodar. */
-export function AiPanel({ state, fontFamily, onClose, onCopy, onRun }: Props) {
+export function AiPanel({ state, fontFamily, onClose, onCopy, onRun, onFix }: Props) {
   const boxRef = useRef<HTMLDivElement>(null)
   const fix = state.status === 'done' ? fixCommand(state.text) : null
 
@@ -85,14 +90,27 @@ export function AiPanel({ state, fontFamily, onClose, onCopy, onRun }: Props) {
             )}
         </div>
       </Scroller>
-      {fix && (
+      {(fix || (onFix && state.status !== 'loading')) && (
         <footer className="flex items-center justify-end gap-1 border-t border-border px-2 py-1.5">
-          <Button className={iconButton} onClick={() => onCopy(fix)}>
-            <Copy aria-hidden size={13} /> Copiar a correção
-          </Button>
-          <Button className={`${iconButton} text-text`} onClick={() => onRun(fix)}>
-            <Play aria-hidden size={13} /> Rodar a correção
-          </Button>
+          {onFix && (
+            <Button
+              className={`${iconButton} mr-auto`}
+              onClick={onFix}
+              title="Abre o Claude Code na pasta do comando com o erro, pedindo a correção"
+            >
+              <MessageSquare aria-hidden size={13} className="text-claude" /> Corrigir com o Claude Code
+            </Button>
+          )}
+          {fix && (
+            <>
+              <Button className={iconButton} onClick={() => onCopy(fix)}>
+                <Copy aria-hidden size={13} /> Copiar a correção
+              </Button>
+              <Button className={`${iconButton} text-text`} onClick={() => onRun(fix)}>
+                <Play aria-hidden size={13} /> Rodar a correção
+              </Button>
+            </>
+          )}
         </footer>
       )}
     </div>

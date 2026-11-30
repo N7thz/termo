@@ -3,6 +3,7 @@ import { Check, ChevronDown, Cloud, CornerDownLeft, LoaderCircle, Plus, Triangle
 import { type KeyboardEvent, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { SkeletonRows } from '../../lib/Skeleton'
 import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import type { GitInfo } from '../../shared/types'
 import { GitBranch } from '../workspace/GitDiff'
@@ -172,7 +173,7 @@ export function BranchPicker({ cwd, git, className = '' }: { cwd: string; git: G
             </div>
           )}
           <MenuSeparator className={menuSeparator} />
-          {branches == null && !error && <div className="px-2.5 py-[5px] text-muted">Carregando branches…</div>}
+          {branches == null && !error && <SkeletonRows rows={4} icon trailing label="Carregando branches" />}
           {branches && branches.length === 0 && <div className="px-2.5 py-[5px] text-muted">Nenhuma branch</div>}
           {local.length > 0 && (
             <MenuGroup>

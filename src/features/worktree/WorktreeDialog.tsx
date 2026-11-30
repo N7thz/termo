@@ -3,6 +3,7 @@ import { Check, GitBranch, GitMerge, SquareTerminal, Trash2, TriangleAlert } fro
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { SkeletonRows } from '../../lib/Skeleton'
 import { ClaudeIcon } from '../tabs/ClaudeIcon'
 import { MAX_WORKTREE_NAME, type WorktreeList, worktreeName, worktreeSlug, worktreeSummary } from './worktree'
 
@@ -111,7 +112,7 @@ export function WorktreeDialog({ open, onOpenChange, cwd, onOpenTab, onCloseTabs
     if (!cwd || busy) return
     if (confirmDiscard !== path) return setConfirmDiscard(path)
     setConfirmDiscard(null)
-    setBusy(path)
+    setBusy(`discard:${path}`)
     setNotice(null)
     try {
       await onCloseTabsIn(path)
@@ -198,14 +199,22 @@ export function WorktreeDialog({ open, onOpenChange, cwd, onOpenTab, onCloseTabs
                   Cópias deste repositório
                 </h3>
                 {!list ? (
-                  <p className="m-0 py-2 text-[12px] text-muted">Carregando…</p>
+                  <SkeletonRows
+                    rows={2}
+                    icon
+                    sub
+                    label="Carregando as cópias"
+                    rowClassName="px-1.5 py-1"
+                    className="gap-1"
+                  />
                 ) : list.worktrees.length === 0 ? (
                   <p className="m-0 py-2 text-[12px] text-muted">Nenhuma cópia aberta.</p>
                 ) : (
                   <ul className="m-0 flex list-none flex-col gap-1 p-0">
                     {list.worktrees.map((w) => {
                       const label = worktreeName(w.path)
-                      const working = busy === w.path
+                      const merging = busy === w.path
+                      const discarding = busy === `discard:${w.path}`
                       const mergeBlocked = w.dirty > 0 || !w.branch || !list.mainBranch
                       return (
                         <li
@@ -257,7 +266,7 @@ export function WorktreeDialog({ open, onOpenChange, cwd, onOpenTab, onCloseTabs
                             onClick={() => void merge(w.path)}
                           >
                             <GitMerge aria-hidden size={13} />
-                            {working ? 'Juntando…' : 'Juntar'}
+                            {merging ? 'Juntando…' : 'Juntar'}
                           </button>
                           <button
                             type="button"
@@ -268,7 +277,7 @@ export function WorktreeDialog({ open, onOpenChange, cwd, onOpenTab, onCloseTabs
                             onBlur={() => setConfirmDiscard((c) => (c === w.path ? null : c))}
                           >
                             <Trash2 aria-hidden size={13} />
-                            {confirmDiscard === w.path ? 'Confirmar' : 'Descartar'}
+                            {discarding ? 'Descartando…' : confirmDiscard === w.path ? 'Confirmar' : 'Descartar'}
                           </button>
                         </li>
                       )

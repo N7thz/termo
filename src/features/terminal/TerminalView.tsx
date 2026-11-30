@@ -9,6 +9,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { type ITheme, Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
+import { SkeletonBar } from '../../lib/Skeleton'
 import type { GitInfo, PathSuggestion, SessionKind, Settings, TabLaunch } from '../../shared/types'
 import type { AgentState } from '../agent-status/agentState'
 import { AiPanel, type AiPanelState } from '../ai/AiPanel'
@@ -20,7 +21,7 @@ import { ShellIntegration } from '../autocomplete/shellIntegration'
 import { isTranslucent } from '../background/background'
 import { type BlockExportAnchor, BlockExportMenu } from '../blocks/BlockExportMenu'
 import { BlockFilter } from '../blocks/BlockFilter'
-import { blocksForClaude, type ExportBlock } from '../blocks/blockExport'
+import { blocksForClaude, type ExportBlock, errorForClaude } from '../blocks/blockExport'
 import { blockKeyAction } from '../blocks/blockNav'
 import { CommandBlocks, SAVE_WORKFLOW_EVENT, type StickyBlock } from '../blocks/commandBlocks'
 import { ImagePreview, type ImagePreviewAnchor } from '../blocks/ImagePreview'
@@ -98,6 +99,8 @@ interface Props {
   onInput?: (data: string) => void
   /** Manda texto (os blocos selecionados) para uma aba do Claude Code, sem Enter. */
   onSendToClaude?: (text: string) => void
+  /** Manda um pedido de correção (o erro de um comando) ao Claude Code da pasta, com Enter. */
+  onFixWithClaude?: (text: string) => void
   /** Progresso mandado pelo programa (OSC 9;4); `null` quando acaba ou o processo sai. */
   onProgress?: (progress: Progress | null) => void
   /** Aviso mandado pelo programa (OSC 9 / OSC 777), já com a opção conferida e limitado no tempo. */
@@ -160,6 +163,7 @@ export function TerminalView({
   launch,
   onInput,
   onSendToClaude,
+  onFixWithClaude,
   onProgress,
   onProgramNotice,
   onTrigger,
@@ -203,6 +207,9 @@ export function TerminalView({
   const [blockFilter, setBlockFilter] = useState<{ command: string; output: string } | null>(null)
   const [altBuffer, setAltBuffer] = useState(false)
   const [dead, setDead] = useState(false)
+  /** Shell abrindo (nada escrito ainda): mostra o esqueleto do prompt. Sessão restaurada já tem texto na tela. */
+  const [starting, setStarting] = useState(!restoreOutput)
+  const [showStarting, setShowStarting] = useState(false)
   /** Id do pty e estado do Claude da aba, para a barra do Claude. */
   const [ptyId, setPtyId] = useState<number | null>(null)
   const [agentState, setAgentState] = useState<AgentState | null>(null)
@@ -294,6 +301,7 @@ export function TerminalView({
     onCommandEnd,
     onInput,
     onSendToClaude,
+    onFixWithClaude,
     onProgress,
     onProgramNotice,
     onTrigger,
@@ -319,6 +327,7 @@ export function TerminalView({
     onCommandEnd,
     onInput,
     onSendToClaude,
+    onFixWithClaude,
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: o terminal é criado uma vez por aba; a fonte é tratada no efeito abaixo
@@ -429,6 +438,7 @@ export function TerminalView({
       saveWorkflow: (command) => window.dispatchEvent(new CustomEvent(SAVE_WORKFLOW_EVENT, { detail: { command } })),
       findImages: (dir, candidates) => ipc.imageExisting(dir, candidates),
       sendToClaude: (list) => cbRef.current.onSendToClaude?.(blocksForClaude(list)),
+      fixWithClaude: (block) => cbRef.current.onFixWithClaude?.(errorForClaude(block)),
       exportBlocks: (list, button) => {
         const w = wrap.getBoundingClientRect()
         const b = button?.getBoundingClientRect()
@@ -442,14 +452,15 @@ export function TerminalView({
         const w = wrap.getBoundingClientRect()
         setImages({ paths, anchor: { right: Math.max(8, w.right - b.right), top: b.bottom - w.top + 6 } })
       },
-      explain: ({ command, output, exitCode }) => {
+      explain: (block) => {
+        const { command, output, exitCode } = block
         const seq = ++aiSeq.current
-        setAi({ command, status: 'loading', text: '' })
+        setAi({ command, block, status: 'loading', text: '' })
         const input = [`Comando: ${command}`, `Código de saída: ${exitCode}`, 'Saída:', output].join('\n')
         ipc
           .aiAsk('explain', input, shell.cwd)
-          .then((text) => seq === aiSeq.current && setAi({ command, status: 'done', text }))
-          .catch((err) => seq === aiSeq.current && setAi({ command, status: 'error', text: String(err) }))
+          .then((text) => seq === aiSeq.current && setAi({ command, block, status: 'done', text }))
+          .catch((err) => seq === aiSeq.current && setAi({ command, block, status: 'error', text: String(err) }))
       },
     })
     term.buffer.onBufferChange((b) => setAltBuffer(b.type === 'alternate'))
@@ -672,6 +683,11 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         term.paste(text)
         // O Enter separado da colagem: dentro dela o Claude Code trataria como quebra de linha.
         window.setTimeout(() => send('\r'), 120)
+      },
+      hasFailure: () => blocks.lastFailed() != null,
+      fixLastError: () => {
+        const failed = blocks.lastFailed()
+        if (failed) cbRef.current.onFixWithClaude?.(errorForClaude(failed))
       },
       ptyId: () => sessionId,
       write: (data) => {
@@ -917,8 +933,13 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       const opened = { cols: term.cols, rows: term.rows }
       // Bytes desenhados antes de a sessão ter id: confirmados de uma vez quando ela tiver.
       let earlyAck = 0
+      let firstOutput = true
       try {
         const res = await ipc.createSession({ kind, ...opened, cwd, shell: shellProfile, launch }, (ev) => {
+          if (ev.kind !== 'agent' && firstOutput) {
+            firstOutput = false
+            setStarting(false)
+          }
           if (ev.kind === 'data') {
             // Confirma só depois de desenhar: é o que segura o backend quando a saída é enorme.
             term.write(ev.data, () => {
@@ -959,6 +980,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         term.focus()
       } catch (err) {
         exited = true
+        setStarting(false)
         term.write(`\x1b[31m✖ Não foi possível abrir o terminal: ${String(err)}\x1b[0m\r\n`)
         term.write(dim('[pressione qualquer tecla para fechar a aba]'))
       }
@@ -1084,6 +1106,13 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     if (showEditor && active) inputRef.current?.focus()
   }, [showEditor, active])
 
+  // Só depois de 300 ms: abertura rápida não pisca nada; WSL e SSH, que demoram, mostram o esqueleto.
+  useEffect(() => {
+    if (!starting) return setShowStarting(false)
+    const t = window.setTimeout(() => setShowStarting(true), 300)
+    return () => window.clearTimeout(t)
+  }, [starting])
+
   return (
     <div
       // `pointer-events-auto`: a área do menu de contexto (TerminalMenu) em volta não pega cliques; só a aba visível pega.
@@ -1098,6 +1127,9 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         style={{ background: MODE_TONE[modeOf(kind, shellProfile)] }}
       />
       <div className="min-h-0 w-full flex-1" ref={hostRef} />
+      {starting && showStarting && (
+        <ShellStarting fontSize={terminalFontSize(settings.fontSize, settings.interfaceSize)} />
+      )}
       {sticky && !quick && !copyMode && (
         <StickyCommand
           block={sticky.block}
@@ -1308,6 +1340,16 @@ ${warn(`não foi possível copiar: ${err}`)}`),
             setAi(null)
             runRef.current(command)
           }}
+          onFix={
+            ai.block && onFixWithClaude
+              ? () => {
+                  const block = ai.block
+                  aiSeq.current++
+                  setAi(null)
+                  if (block) onFixWithClaude(errorForClaude(block))
+                }
+              : undefined
+          }
         />
       )}
       {blockFilter && (
@@ -1353,6 +1395,21 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           }}
         />
       )}
+    </div>
+  )
+}
+
+/** Esqueleto do prompt enquanto o shell abre: uma linha onde o prompt vai aparecer, na altura da fonte do terminal. */
+function ShellStarting({ fontSize }: { fontSize: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Abrindo o shell"
+      className="pointer-events-none absolute top-3 left-5 flex items-center gap-[0.6em]"
+      style={{ fontSize, height: `${fontSize * 1.2}px` }}
+    >
+      <SkeletonBar className="h-[0.7em]" width="16em" />
+      <SkeletonBar className="h-[1em] w-[0.6em] rounded-[2px]" />
     </div>
   )
 }

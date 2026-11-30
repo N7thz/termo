@@ -7,6 +7,7 @@ import {
   ExternalLink,
   FilePen,
   FolderOpen,
+  LoaderCircle,
   Lock,
   RefreshCw,
   SquareTerminal,
@@ -149,12 +150,14 @@ function FileRow({
   now,
   icon,
   action,
+  busy,
   onAction,
 }: {
   mark: FileMark
   now: number
   icon: 'edit' | 'claim'
   action: string
+  busy: boolean
   onAction: () => void
 }) {
   const parts = mark.display.split(/[\\/]/)
@@ -174,8 +177,22 @@ function FileRow({
         <span className="text-muted">{parts.slice(-2).join('\\')}</span>
       </span>
       <span className="flex-none text-[11px] text-muted">{ago(mark.since, now)}</span>
-      <button type="button" className={tinyButton} onClick={onAction}>
-        {action}
+      {/* O rótulo fica no lugar (invisível) durante a ação, para o botão não mudar de largura. */}
+      <button
+        type="button"
+        className={`${tinyButton} relative`}
+        disabled={busy}
+        aria-busy={busy || undefined}
+        onClick={onAction}
+      >
+        <span className={busy ? 'invisible' : ''}>{action}</span>
+        {busy && (
+          <LoaderCircle
+            aria-hidden
+            size={11}
+            className="absolute inset-0 m-auto animate-spin motion-reduce:animate-none"
+          />
+        )}
       </button>
     </li>
   )
@@ -187,9 +204,11 @@ interface CardProps {
   state: StateResponse | null
   onOpen: (cwd: string, command: string | null, label?: string) => void
   onAct: (action: 'release-claim' | 'release', file: string) => void
+  /** Ação em andamento (`ação:arquivo`), para o botão dela mostrar o indicador. */
+  acting: string | null
 }
 
-function SessionCard({ s, now, state, onOpen, onAct }: CardProps) {
+function SessionCard({ s, now, state, onOpen, onAct, acting }: CardProps) {
   const [showSteps, setShowSteps] = useState(false)
   const st = statusOf(s)
   const title = s.nome || s.detalhe || s.id
@@ -261,6 +280,7 @@ function SessionCard({ s, now, state, onOpen, onAct }: CardProps) {
               now={now}
               icon="edit"
               action="esquecer"
+              busy={acting === `release:${m.display}`}
               onAction={() => onAct('release', m.display)}
             />
           ))}
@@ -271,6 +291,7 @@ function SessionCard({ s, now, state, onOpen, onAct }: CardProps) {
               now={now}
               icon="claim"
               action="liberar"
+              busy={acting === `release-claim:${m.display}`}
               onAction={() => onAct('release-claim', m.display)}
             />
           ))}
@@ -375,11 +396,16 @@ export function SessionsPage({ cwd, active, onClose, onOpen }: Props) {
     }
   }, [])
 
+  const [acting, setActing] = useState<string | null>(null)
   const act = async (action: 'release-claim' | 'release', file: string) => {
+    if (acting) return
+    setActing(`${action}:${file}`)
     try {
       setState((await ipc.coordAct(action, file)) as StateResponse)
     } catch (err) {
       setError(String(err))
+    } finally {
+      setActing(null)
     }
   }
 
@@ -476,6 +502,7 @@ export function SessionsPage({ cwd, active, onClose, onOpen }: Props) {
                     state={state}
                     onOpen={onOpen}
                     onAct={(action, file) => void act(action, file)}
+                    acting={acting}
                   />
                 ))}
               </div>

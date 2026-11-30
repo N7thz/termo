@@ -4,6 +4,7 @@ import { ArrowUp, ChevronDown, Clock, ExternalLink, Folder, FolderOpen } from 'l
 import { useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { SkeletonRows } from '../../lib/Skeleton'
 import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import { cdCommand, folderName, otherRecent, parentDir } from './commands'
 
@@ -74,6 +75,13 @@ export function FolderPicker({ cwd, className = '', canRun, onRun }: Props) {
               <span className="flex-1">Pasta acima</span>
               <span className="max-w-[180px] truncate text-[11px] text-muted">{folderName(parent)}</span>
             </MenuItem>
+          )}
+          {recent == null && (
+            <>
+              <MenuSeparator className={menuSeparator} />
+              <div className={groupLabel}>Recentes</div>
+              <SkeletonRows rows={3} icon trailing label="Carregando pastas recentes" />
+            </>
           )}
           {recent && recent.length > 0 && (
             <>

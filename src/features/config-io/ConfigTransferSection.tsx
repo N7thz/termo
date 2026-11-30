@@ -2,7 +2,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/react/field'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
-import { Download, Upload } from 'lucide-react'
+import { Download, LoaderCircle, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
@@ -29,7 +29,7 @@ const PRIMARY = `${BUTTON} bg-accent text-on-accent hover:bg-accent hover:text-o
 
 type Status =
   | { kind: 'idle' }
-  | { kind: 'busy' }
+  | { kind: 'busy'; op: 'export' | 'import' }
   | { kind: 'done'; message: string }
   | { kind: 'error'; message: string }
 
@@ -41,9 +41,10 @@ export function ConfigTransferSection({ settings, onChange, switchClass, thumbCl
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [file, setFile] = useState<ImportFile | null>(null)
   const busy = status.kind === 'busy'
+  const spinner = <LoaderCircle size={13} aria-hidden className="animate-spin motion-reduce:animate-none" />
 
   const exportFile = () => {
-    setStatus({ kind: 'busy' })
+    setStatus({ kind: 'busy', op: 'export' })
     ipc.configExport(new Date().toISOString()).then(
       (path) => setStatus(path ? { kind: 'done', message: `Exportado em ${path}` } : { kind: 'idle' }),
       (err) => setStatus({ kind: 'error', message: `Não deu para exportar: ${String(err)}` }),
@@ -51,7 +52,7 @@ export function ConfigTransferSection({ settings, onChange, switchClass, thumbCl
   }
 
   const importFile = () => {
-    setStatus({ kind: 'busy' })
+    setStatus({ kind: 'busy', op: 'import' })
     ipc.configImportRead().then(
       (f) => {
         setStatus({ kind: 'idle' })
@@ -71,10 +72,11 @@ export function ConfigTransferSection({ settings, onChange, switchClass, thumbCl
           <FieldLabel>Arquivo de configurações</FieldLabel>
           <span className="flex gap-1">
             <Button className={SMALL_BUTTON} disabled={busy} onClick={exportFile}>
-              <Download size={13} aria-hidden /> Exportar…
+              {status.kind === 'busy' && status.op === 'export' ? spinner : <Download size={13} aria-hidden />}{' '}
+              Exportar…
             </Button>
             <Button className={SMALL_BUTTON} disabled={busy} onClick={importFile}>
-              <Upload size={13} aria-hidden /> Importar…
+              {status.kind === 'busy' && status.op === 'import' ? spinner : <Upload size={13} aria-hidden />} Importar…
             </Button>
           </span>
         </span>

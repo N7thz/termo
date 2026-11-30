@@ -5,6 +5,7 @@ import {
   blocksToText,
   CLAUDE_MAX_OUTPUT,
   type ExportBlock,
+  errorForClaude,
   exportFileName,
 } from './blockExport'
 
@@ -52,6 +53,23 @@ describe('blocksForClaude', () => {
     expect(text).toContain('…\n')
     expect(text).toContain('FIM')
     expect(text.length).toBeLessThan(CLAUDE_MAX_OUTPUT + 200)
+  })
+})
+
+describe('errorForClaude', () => {
+  test('pede a correção e leva comando, código, pasta e saída', () => {
+    const text = errorForClaude({ ...fail, cwd: 'D:\\proj' })
+    expect(text).toStartWith('Este comando falhou no terminal.')
+    expect(text).toContain('cargo build')
+    expect(text).toContain('código 101')
+    expect(text).toContain('D:\\proj')
+    expect(text).toContain('error[E0308]')
+    expect(text.endsWith('\n')).toBe(false)
+  })
+  test('corta a saída enorme pelo começo', () => {
+    const text = errorForClaude({ ...fail, output: `${'x'.repeat(CLAUDE_MAX_OUTPUT)}FIM` })
+    expect(text).toContain('FIM')
+    expect(text.length).toBeLessThan(CLAUDE_MAX_OUTPUT + 300)
   })
 })
 

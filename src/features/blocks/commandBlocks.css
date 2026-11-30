@@ -90,6 +90,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "Corrigir" dos blocos que falharam: sempre visível, na cor do Claude. */
+.termo-block-toolbar .termo-block-fix,
+.termo-block-toolbar:not(:hover):not(:focus-within) .termo-block-fix {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding: 0 6px;
+  color: var(--claude);
+}
+
 /* Bloco selecionado pelo teclado (Ctrl+↑/↓): cor de destaque do tema, sem esconder o texto. */
 .termo-block-selected {
   pointer-events: none;
