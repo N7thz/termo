@@ -172,6 +172,12 @@ async fn shell_list() -> Vec<shells::ShellInfo> {
     shells::detect()
 }
 
+/// O Claude Code está instalado? Usado pelo primeiro acesso para não oferecer abrir com ele à toa.
+#[tauri::command]
+async fn claude_installed() -> bool {
+    shell::find_claude().is_ok()
+}
+
 /// Hosts do `~/.ssh/config` (sem curingas) para o menu das abas SSH.
 #[tauri::command]
 async fn ssh_hosts() -> Vec<String> {
@@ -959,6 +965,7 @@ pub fn run() {
             boot_color::set_window_color,
             pty_create,
             shell_list,
+            claude_installed,
             ssh_hosts,
             pty_write,
             pty_resize,

@@ -80,6 +80,10 @@ pub struct Settings {
     pub status_items: Vec<StatusItem>,
     /// Bateria do uso do Claude na barra de título.
     pub usage: UsageSettings,
+    /// O assistente de primeiro acesso já foi visto (concluído ou pulado). Sem `settings.json` vale `false`
+    /// e o assistente abre; um arquivo antigo sem o campo vale `true`, para quem já usa o Termo não ver.
+    #[serde(default = "yes")]
+    pub setup_done: bool,
 }
 
 pub const MAX_STATUS_ITEMS: usize = 10;
@@ -862,6 +866,7 @@ impl Default for Settings {
             custom_themes: Vec::new(),
             status_items: Vec::new(),
             usage: UsageSettings::default(),
+            setup_done: false,
         }
     }
 }
@@ -906,6 +911,7 @@ pub struct SettingsPatch {
     pub keybindings: Option<BTreeMap<String, String>>,
     pub sticky_command: Option<bool>,
     pub auto_open_json: Option<bool>,
+    pub setup_done: Option<bool>,
     /// Substitui a lista inteira de temas importados (validada no apply).
     pub custom_themes: Option<Vec<CustomTheme>>,
     /// Substitui a lista inteira de itens da barra de status (validada no apply).
@@ -1038,6 +1044,9 @@ impl Settings {
         if let Some(v) = patch.auto_open_json {
             self.auto_open_json = v;
         }
+        if let Some(v) = patch.setup_done {
+            self.setup_done = v;
+        }
         if let Some(v) = patch.keybindings {
             self.keybindings = sanitize_keybindings(v);
         }
@@ -1138,6 +1147,10 @@ fn salvage(text: &str) -> Option<Settings> {
         return None;
     };
     let mut merged = serde_json::to_value(Settings::default()).ok()?;
+    // Arquivo existente sem o campo = quem já usa o Termo (como no caminho normal, `default = "yes"`).
+    if let serde_json::Value::Object(obj) = &mut merged {
+        obj.insert("setupDone".into(), serde_json::Value::Bool(true));
+    }
     for (key, value) in file {
         let serde_json::Value::Object(obj) = &mut merged else { return None };
         let previous = obj.insert(key.clone(), value);
@@ -1643,6 +1656,24 @@ mod tests {
     /// Rust contra `src/shared/settings.contract.json`, e o `settings.test.ts` confere o lado do TS: mudar um
     /// padrão só de um lado quebra um dos dois. Para regravar o arquivo depois de mudar de propósito:
     /// `TERMO_UPDATE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml settings_contract`.
+    #[test]
+    fn setup_done_only_on_first_run() {
+        let dir = std::env::temp_dir().join(format!("termo-setup-{}", unix_secs_nanos()));
+        fs::create_dir_all(&dir).unwrap();
+        assert!(!SettingsStore::load(&dir).get().setup_done, "sem arquivo: primeiro acesso");
+        fs::write(dir.join("settings.json"), r#"{ "fontSize": 15 }"#).unwrap();
+        assert!(SettingsStore::load(&dir).get().setup_done, "arquivo antigo sem o campo: já usa o Termo");
+        fs::write(dir.join("settings.json"), r#"{ "fontSize": "x" }"#).unwrap();
+        assert!(SettingsStore::load(&dir).get().setup_done, "arquivo salvo campo a campo também");
+        fs::write(dir.join("settings.json"), r#"{ "setupDone": false }"#).unwrap();
+        assert!(!SettingsStore::load(&dir).get().setup_done);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn unix_secs_nanos() -> u128 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
+    }
+
     #[test]
     fn settings_contract_matches_the_frontend() {
         let contract = serde_json::json!({

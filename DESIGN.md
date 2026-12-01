@@ -109,6 +109,16 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   projeto, e o estado nunca é cortado. No cartão da lateral a porta abre o endereço (Ctrl+clique no navegador) e
   "N erros" leva à linha; o projeto não entra no cartão porque a pasta já está na segunda linha. A linha do
   servidor também aparece nas abas com o Claude.
+- 2026-12-01: primeiro acesso (escolhido pelo usuário: assistente em passos, com tema e fonte, shell e pasta, perfis,
+  Claude e sistema). Tela sobre o terminal como Configurações, com 5 passos (Boas-vindas, Aparência, Shell e pasta,
+  Perfis, Claude e sistema), pontos de progresso no cabeçalho ("2 de 5" abaixo de 640px), "Pular tudo", Voltar e
+  Continuar/Começar no rodapé. Grava na hora com o mesmo indicador "Salvo" das Configurações; reusa as seções de Fonte
+  e de Avisos e sistema e o import (só importar, nas Boas-vindas). Aparência tem Sistema/Claro/Escuro, "Ver todos os
+  temas" (Temas abre por cima e volta) e uma prévia de terminal nas cores e fonte escolhidas. Aparece só sem
+  `settings.json` (`setupDone` falso); arquivo antigo sem o campo conta como visto. A primeira aba só abre ao concluir,
+  já com o shell, a pasta e o perfil escolhidos (Claude se a chave estiver ligada). "Abrir já no Claude Code" fica
+  desabilitado com nota quando o Claude Code não está instalado. Enter avança, Esc volta, Alt+←/→ navega, Tab fica
+  preso no assistente. Configurações › Geral ganha "Primeiro acesso · Refazer".
 
 ## Open questions
 

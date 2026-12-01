@@ -69,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoOpenJson: true,
   customThemes: [],
   statusItems: [],
+  setupDone: false,
 }
 
 /** Mesmos níveis do Rust (CONTRAST_LEVELS em src-tauri/src/settings.rs). */

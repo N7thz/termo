@@ -31,6 +31,7 @@ import { type FinishedCommand, tabFinished } from './features/notifications/noti
 import { TabAlert, type TabAlertState } from './features/notifications/TabAlert'
 import { useInbox } from './features/notifications/useInbox'
 import { useNotifier } from './features/notifications/useNotifier'
+import { SetupWizard } from './features/onboarding/SetupWizard'
 import { CommandPalette } from './features/palette/CommandPalette'
 import { connectPortTabs, OPEN_PORTS_EVENT } from './features/ports/tabs'
 import { OPEN_PROBLEMS_EVENT } from './features/problems/ProblemsPanel'
@@ -167,6 +168,8 @@ export function App() {
     [theme.terminal, transparentTerminal],
   )
   const [showThemes, setShowThemes] = useState(false)
+  /** Assistente de primeiro acesso (settings.setupDone falso, ou "Refazer" em Configurações). */
+  const [showSetup, setShowSetup] = useState(false)
   const [showSessions, setShowSessions] = useState(false)
   const [sessionsView, setSessionsView] = useState<SessionsView>('abas')
   // Erros/avisos novos em abas em segundo plano; some ao abrir a aba.
@@ -293,11 +296,16 @@ export function App() {
         const ids = (s.profiles?.length ? s.profiles : DEFAULT_SETTINGS.profiles).map((p) => p.id)
         // Aba pedida na linha de comando (termo.exe --claude --title ...): abre quando o app estiver pronto.
         if (!extra && info.launch) pendingLaunch.current = info.launch
+        // Primeiro acesso: o assistente fica por cima do que abrir (sessão, aba pedida pela linha de comando).
+        const firstRun = !extra && !s.setupDone
+        if (firstRun) setShowSetup(true)
         if (!extra && s.restoreSession && restore(saved, initialTabs, new Set(ids)).tabs.length > 0) {
           dispatch({ type: 'restore', snapshot: saved, profiles: ids })
           return
         }
         if (pendingLaunch.current) return
+        // Sem nada para reabrir, a primeira aba só abre ao concluir, com o shell, a pasta e o perfil escolhidos.
+        if (firstRun) return
         const first = s.profiles?.[0]?.id
         if (first) dispatch({ type: 'switch-profile', profile: first })
         openTab(!extra && info.openClaudeFirst ? 'claude' : 'shell', {
@@ -932,6 +940,21 @@ export function App() {
       }),
     [],
   )
+  /** Fim do assistente (concluído ou pulado): não volta mais; sem aba aberta, abre a primeira. */
+  const finishSetup = () => {
+    setShowSetup(false)
+    setShowSettings(false)
+    void saveSettings({ setupDone: true }).catch(() => undefined)
+    const s = settingsRef.current
+    if (state.tabs.length === 0) {
+      const first = s.profiles?.[0]?.id
+      if (first) dispatch({ type: 'switch-profile', profile: first })
+      openTab(s.startWithClaude ? 'claude' : 'shell', { profile: first })
+    }
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>('[data-terminal-active] .xterm-helper-textarea')?.focus(),
+    )
+  }
   const updateSettings = useCallback(
     (patch: Partial<Settings>) => void saveSettings(patch).catch(() => undefined),
     [saveSettings],
@@ -1503,7 +1526,7 @@ export function App() {
                       </div>
                     </div>
                   )}
-                  {showSettings && (
+                  {showSettings && !showSetup && (
                     <SettingsPage
                       settings={settings}
                       onChange={saveSettings}
@@ -1517,6 +1540,16 @@ export function App() {
                       onOpenThemes={() => setShowThemes(true)}
                       onOpenShortcuts={() => setShowShortcuts(true)}
                       onOpenWorkflows={() => setWorkflowManager({ open: true, draft: null })}
+                      onRestartSetup={() => setShowSetup(true)}
+                    />
+                  )}
+                  {showSetup && (
+                    <SetupWizard
+                      settings={settings}
+                      onChange={saveSettings}
+                      terminal={theme.terminal}
+                      onOpenThemes={() => setShowThemes(true)}
+                      onFinish={finishSetup}
                     />
                   )}
                   {showSessions && (
@@ -1550,7 +1583,7 @@ export function App() {
                       value={settings.theme}
                       onChange={(id) => updateSettings({ theme: id })}
                       onPreview={setPreviewTheme}
-                      onClose={closeThemes}
+                      onClose={showSetup ? () => setShowThemes(false) : closeThemes}
                       customThemes={settings.customThemes ?? []}
                       onCustomThemesChange={(customThemes) => updateSettings({ customThemes })}
                     />

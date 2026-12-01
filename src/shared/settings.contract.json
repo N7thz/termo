@@ -80,6 +80,7 @@
     ],
     "restoreOutput": true,
     "restoreSession": true,
+    "setupDone": false,
     "shellPredictions": true,
     "startWithClaude": false,
     "statusItems": [],

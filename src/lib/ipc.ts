@@ -50,6 +50,7 @@ export const ipc = {
   },
   /** Shells instalados: pwsh, Windows PowerShell, cmd e as distros do WSL. */
   shellList: () => invoke<ShellInfo[]>('shell_list'),
+  claudeInstalled: () => invoke<boolean>('claude_installed'),
   /** Hosts do `~/.ssh/config` (sem curingas) para as abas SSH. */
   sshHosts: () => invoke<string[]>('ssh_hosts'),
   write: (id: number, data: string) => invoke<void>('pty_write', { id, data }),

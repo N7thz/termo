@@ -15,6 +15,8 @@ interface Props {
   onChange: (patch: Partial<Settings>) => void
   switchClass: string
   thumbClass: string
+  /** Só importar (primeiro acesso): sem Exportar e com o texto de quem chega de outra máquina. */
+  importOnly?: boolean
 }
 
 const ROW = 'flex items-center justify-between gap-4 text-[13px] tracking-[0.005em]'
@@ -37,7 +39,7 @@ type Status =
  * Levar as configurações para outra máquina: exportar grava um `termo-config.json`; importar lê um
  * (ou o `settings.json` de outra instalação), mostra o que muda por seção e aplica as escolhidas.
  */
-export function ConfigTransferSection({ settings, onChange, switchClass, thumbClass }: Props) {
+export function ConfigTransferSection({ settings, onChange, switchClass, thumbClass, importOnly = false }: Props) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
   const [file, setFile] = useState<ImportFile | null>(null)
   const busy = status.kind === 'busy'
@@ -65,25 +67,37 @@ export function ConfigTransferSection({ settings, onChange, switchClass, thumbCl
   return (
     <section className="flex flex-col gap-3" aria-labelledby="transfer-title">
       <h2 id="transfer-title" className="m-0 text-[12px] font-semibold tracking-[0.01em] text-muted uppercase">
-        Levar para outra máquina
+        {importOnly ? 'Já usa o Termo em outra máquina?' : 'Levar para outra máquina'}
       </h2>
       <Field className="flex flex-col gap-1.5 text-[13px] tracking-[0.005em]">
         <span className={ROW}>
-          <FieldLabel>Arquivo de configurações</FieldLabel>
+          <FieldLabel>{importOnly ? 'Trazer as configurações de lá' : 'Arquivo de configurações'}</FieldLabel>
           <span className="flex gap-1">
-            <Button className={SMALL_BUTTON} disabled={busy} onClick={exportFile}>
-              {status.kind === 'busy' && status.op === 'export' ? spinner : <Download size={13} aria-hidden />}{' '}
-              Exportar…
-            </Button>
+            {!importOnly && (
+              <Button className={SMALL_BUTTON} disabled={busy} onClick={exportFile}>
+                {status.kind === 'busy' && status.op === 'export' ? spinner : <Download size={13} aria-hidden />}{' '}
+                Exportar…
+              </Button>
+            )}
             <Button className={SMALL_BUTTON} disabled={busy} onClick={importFile}>
               {status.kind === 'busy' && status.op === 'import' ? spinner : <Upload size={13} aria-hidden />} Importar…
             </Button>
           </span>
         </span>
         <FieldDescription className={DESCRIPTION}>
-          Tema, fonte, terminal, fundo, destaques, perfis, workflows, layouts, avisos e sistema num{' '}
-          <code className="font-mono text-[11px]">termo-config.json</code>. Na outra máquina, Importar mostra o que muda
-          antes de aplicar. Não leva abas abertas nem histórico.
+          {importOnly ? (
+            <>
+              Lá, em Configurações › Outra máquina, Exportar grava um{' '}
+              <code className="font-mono text-[11px]">termo-config.json</code>. Importar aqui mostra o que muda antes de
+              aplicar; depois dá para seguir os passos ou pular.
+            </>
+          ) : (
+            <>
+              Tema, fonte, terminal, fundo, destaques, perfis, workflows, layouts, avisos e sistema num{' '}
+              <code className="font-mono text-[11px]">termo-config.json</code>. Na outra máquina, Importar mostra o que
+              muda antes de aplicar. Não leva abas abertas nem histórico.
+            </>
+          )}
         </FieldDescription>
         {(status.kind === 'done' || status.kind === 'error') && (
           <p

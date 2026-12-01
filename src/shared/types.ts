@@ -69,6 +69,8 @@ export interface Settings {
   customThemes: TerminalScheme[]
   /** Itens próprios da barra de status (um comando rodado de tempos em tempos); até 10. */
   statusItems: StatusItem[]
+  /** O assistente de primeiro acesso já foi visto (concluído ou pulado). */
+  setupDone: boolean
 }
 
 /** Um conjunto de abas e painéis guardado para abrir com um clique. */

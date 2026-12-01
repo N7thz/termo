@@ -19,23 +19,23 @@ import { FontSettingsSection } from './FontSettingsSection'
 import { SystemSettingsSection } from './SystemSettingsSection'
 import { normalize, type SettingsGroupId } from './search'
 
-const INPUT =
+export const INPUT =
   'rounded-[7px] border border-border bg-field px-[9px] py-[5px] text-text [transition:border-color_140ms_ease-out,box-shadow_200ms_ease-out] focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] focus-visible:outline-none'
 
-const SWITCH =
+export const SWITCH =
   'relative h-5 w-8.5 flex-none rounded-full border border-border bg-field [transition:background-color_160ms_ease-out,border-color_160ms_ease-out] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-checked:border-accent data-checked:bg-accent'
 
-const THUMB =
+export const THUMB =
   'absolute top-0.5 left-0.5 size-3.5 rounded-full bg-text [transition:translate_300ms_var(--spring)] data-checked:translate-x-3.5 data-checked:bg-on-accent motion-reduce:transition-none'
 
 const ROW = 'flex items-center justify-between gap-4 text-[13px] tracking-[0.005em]'
 const COLUMN = 'flex flex-col gap-1.5 text-[13px] tracking-[0.005em]'
-const DESCRIPTION = 'm-0 text-[11.5px]/normal text-muted'
-const HEADING = 'm-0 text-[12px] font-semibold tracking-[0.01em] text-muted uppercase'
+export const DESCRIPTION = 'm-0 text-[11.5px]/normal text-muted'
+export const HEADING = 'm-0 text-[12px] font-semibold tracking-[0.01em] text-muted uppercase'
 
 // Cartão de cada grupo. As seções que já têm título próprio (Fonte, Fundo...) trazem uma borda de
 // cima e um respiro feitos para o popover antigo: aqui o cartão separa, então eles saem.
-const CARD =
+export const CARD =
   'flex scroll-mt-4 flex-col rounded-xl border border-hairline bg-surface p-4 [&>section]:border-t-0 [&>section]:pt-0 [&_[data-filtered-out]]:hidden data-filtered-out:hidden'
 
 const GROUPS: { id: SettingsGroupId; label: string }[] = [
@@ -49,7 +49,7 @@ const GROUPS: { id: SettingsGroupId; label: string }[] = [
   { id: 'transfer', label: 'Outra máquina' },
 ]
 
-type SaveStatus = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; patch: Partial<Settings> }
+export type SaveStatus = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; patch: Partial<Settings> }
 
 interface Props {
   settings: Settings
@@ -59,6 +59,8 @@ interface Props {
   onOpenThemes: () => void
   onOpenShortcuts: () => void
   onOpenWorkflows: () => void
+  /** Abre de novo o assistente de primeiro acesso. */
+  onRestartSetup: () => void
 }
 
 /** Botão da barra de título que abre e fecha a tela de configurações. */
@@ -89,7 +91,15 @@ export function SettingsButton({ open, onToggle }: { open: boolean; onToggle: ()
  * Configurações em tela própria, sobre o terminal (como Temas e Sessões): seções na lateral,
  * conteúdo em cartões, busca que filtra os controles pelo texto. Cada mudança é gravada na hora.
  */
-export function SettingsPage({ settings, onChange, onClose, onOpenThemes, onOpenShortcuts, onOpenWorkflows }: Props) {
+export function SettingsPage({
+  settings,
+  onChange,
+  onClose,
+  onOpenThemes,
+  onOpenShortcuts,
+  onOpenWorkflows,
+  onRestartSetup,
+}: Props) {
   const [query, setQuery] = useState('')
   const [current, setCurrent] = useState<SettingsGroupId>('general')
   const [visible, setVisible] = useState<ReadonlySet<SettingsGroupId>>(new Set(GROUPS.map((g) => g.id)))
@@ -301,6 +311,13 @@ export function SettingsPage({ settings, onChange, onClose, onOpenThemes, onOpen
                   <ChevronRight size={13} className="flex-none" />
                 </Button>
               </Field>
+              <Field className={ROW}>
+                <FieldLabel>Primeiro acesso (tema, shell, perfis e sistema em passos)</FieldLabel>
+                <Button className={`${actionButton} text-[12.5px] text-text`} onClick={onRestartSetup}>
+                  Refazer
+                  <ChevronRight size={13} className="flex-none" />
+                </Button>
+              </Field>
             </Group>
 
             <Group id="terminal" title="Terminal">
@@ -427,7 +444,13 @@ export function SettingsPage({ settings, onChange, onClose, onOpenThemes, onOpen
 }
 
 /** "Salvo" por um instante depois de cada mudança; se o disco recusar, o erro fica até tentar de novo. */
-function SaveIndicator({ status, onRetry }: { status: SaveStatus; onRetry: (patch: Partial<Settings>) => void }) {
+export function SaveIndicator({
+  status,
+  onRetry,
+}: {
+  status: SaveStatus
+  onRetry: (patch: Partial<Settings>) => void
+}) {
   return (
     <span className="flex min-h-7 items-center gap-1.5 text-[12px]" role="status" aria-live="polite">
       {status.kind === 'saved' && (
@@ -470,7 +493,7 @@ function Group({ id, title, children }: { id: SettingsGroupId; title?: string; c
   )
 }
 
-function Toggle({
+export function Toggle({
   label,
   description,
   checked,
