@@ -81,6 +81,7 @@
     "restoreSession": true,
     "shellPredictions": true,
     "startWithClaude": false,
+    "statusItems": [],
     "stickyCommand": true,
     "theme": "system",
     "tray": {

@@ -17,7 +17,7 @@ interface Props {
 }
 
 const TOGGLES: { key: keyof Omit<HighlightSettings, 'rules'>; label: string }[] = [
-  { key: 'fileLinks', label: 'Caminhos arquivo:linha clicáveis (VS Code)' },
+  { key: 'fileLinks', label: 'Caminhos arquivo:linha clicáveis (Ctrl+clique abre no VS Code)' },
   { key: 'severity', label: 'Marcar erros e avisos' },
   { key: 'gitHashes', label: 'Hashes do git (clique copia)' },
   { key: 'network', label: 'localhost:porta e IPs' },

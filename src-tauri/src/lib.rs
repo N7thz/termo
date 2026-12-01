@@ -9,6 +9,7 @@ mod control;
 mod coord;
 mod editor;
 mod files;
+mod gitlog;
 mod git;
 mod hotkey;
 mod history;
@@ -20,6 +21,7 @@ mod node;
 mod notify;
 mod paths;
 mod peek;
+mod ports;
 mod pty;
 mod recent;
 mod review;
@@ -30,9 +32,12 @@ mod theme_import;
 mod tray;
 mod shells;
 mod ssh;
+mod status_items;
+mod tasks;
 mod updater;
 mod usage;
 mod window;
+mod viewer;
 mod worktree;
 
 use std::sync::Arc;
@@ -533,6 +538,68 @@ async fn open_in_editor(
     app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Histórico, stashes e arquivos dentro do Termo (gitlog.rs e viewer.rs), fora da thread da interface.
+async fn blocking<T: Send + 'static>(task: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(task).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn git_log(cwd: String, skip: usize, limit: usize, all: bool) -> Result<Option<gitlog::LogPage>, String> {
+    blocking(move || gitlog::log(std::path::Path::new(&cwd), skip, limit, all)).await
+}
+
+#[tauri::command]
+async fn git_commit_detail(cwd: String, hash: String) -> Result<gitlog::CommitDetail, String> {
+    blocking(move || gitlog::commit_detail(std::path::Path::new(&cwd), &hash)).await
+}
+
+#[tauri::command]
+async fn git_commit_diff(cwd: String, hash: String, path: String) -> Result<review::FileDiff, String> {
+    blocking(move || gitlog::commit_diff(std::path::Path::new(&cwd), &hash, &path)).await
+}
+
+#[tauri::command]
+async fn git_stashes(cwd: String) -> Result<Vec<gitlog::Stash>, String> {
+    blocking(move || gitlog::stashes(std::path::Path::new(&cwd))).await
+}
+
+#[tauri::command]
+async fn git_stash_apply(cwd: String, index: u32, hash: String) -> Result<(), String> {
+    blocking(move || gitlog::stash_apply(std::path::Path::new(&cwd), index, &hash)).await
+}
+
+#[tauri::command]
+async fn git_stash_drop(cwd: String, index: u32, hash: String) -> Result<(), String> {
+    blocking(move || gitlog::stash_drop(std::path::Path::new(&cwd), index, &hash)).await
+}
+
+#[tauri::command]
+async fn viewer_read(path: String, cwd: Option<String>) -> Result<viewer::FileContent, String> {
+    blocking(move || viewer::read(&path, cwd.as_deref())).await
+}
+
+#[tauri::command]
+async fn editor_open(grants: State<'_, viewer::EditGrants>, path: String) -> Result<viewer::FileContent, String> {
+    viewer::open_for_edit(&grants, &path)
+}
+
+#[tauri::command]
+async fn editor_save(
+    grants: State<'_, viewer::EditGrants>,
+    path: String,
+    text: String,
+    crlf: bool,
+    bom: bool,
+    expected: Option<String>,
+) -> Result<String, String> {
+    viewer::save(&grants, &path, &text, crlf, bom, expected.as_deref())
+}
+
+#[tauri::command]
+async fn compare_files(left: String, right: String) -> Result<viewer::Comparison, String> {
+    blocking(move || viewer::compare(&left, &right)).await
+}
+
 /// Abre uma pasta no Explorador de Arquivos.
 #[tauri::command]
 async fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
@@ -709,6 +776,55 @@ async fn pty_kill_children(ptys: State<'_, Ptys>, id: u32) -> Result<usize, Stri
     Ok(ptys.kill_children(id))
 }
 
+/// Portas TCP em escuta, com o processo e a aba desta janela de que ele faz parte.
+#[tauri::command]
+async fn port_list(webview: Webview, ptys: State<'_, Ptys>) -> Result<Vec<ports::PortInfo>, String> {
+    ports::list(&ptys.shells(), webview.label())
+}
+
+/// Encerra o processo que escuta em `port` (confere antes se o `pid` ainda é o dono dela).
+#[tauri::command]
+async fn port_kill(webview: Webview, ptys: State<'_, Ptys>, port: u16, pid: u32) -> Result<(), String> {
+    let (shells, window) = (ptys.shells(), webview.label().to_string());
+    tauri::async_runtime::spawn_blocking(move || ports::kill(port, pid, &shells, &window))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Tarefas do `.vscode/tasks.json` do projeto da pasta; `None` quando não há.
+#[tauri::command]
+async fn vscode_tasks(cwd: String) -> Option<tasks::TasksFile> {
+    let dir = std::path::Path::new(&cwd);
+    if paths::is_network_path(&cwd) || !dir.is_dir() {
+        return None;
+    }
+    tasks::load(dir)
+}
+
+/// Roda o comando do item `id` da barra de status. O comando vem das configurações, não do frontend.
+/// `None` quando não roda agora: janela escondida ou minimizada, ou item desligado ou apagado.
+#[tauri::command]
+async fn status_item_run(
+    window: tauri::WebviewWindow,
+    settings: State<'_, SettingsStore>,
+    id: String,
+    cwd: Option<String>,
+) -> Result<Option<String>, String> {
+    if !window.is_visible().unwrap_or(true) || window.is_minimized().unwrap_or(false) {
+        return Ok(None);
+    }
+    let Some(item) = settings.get().status_items.into_iter().find(|i| i.id == id && i.enabled) else {
+        return Ok(None);
+    };
+    let cwd = cwd.filter(|c| !paths::is_network_path(c)).map(std::path::PathBuf::from).filter(|p| p.is_dir());
+    let cwd = cwd.or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir);
+    tauri::async_runtime::spawn_blocking(move || {
+        status_items::run(&shell::detect_shell(), &item.command, &cwd, status_items::TIMEOUT).map(Some)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Id da conversa do Claude Code da aba `id` (o mesmo do coord); `None` antes de ela começar.
 #[tauri::command]
 async fn claude_session(id: u32) -> Option<String> {
@@ -796,6 +912,7 @@ pub fn run() {
             app.manage(session::ScrollbackStore::new(&dir));
             app.manage(recent::RecentDirs::load(&dir, dirs::home_dir().as_deref()));
             app.manage(files::FileIndex::default());
+            app.manage(viewer::EditGrants::default());
             app.manage(node::VersionCache::default());
             app.manage::<Ptys>(Arc::new(PtyManager::default()));
             app.manage(cli);
@@ -810,6 +927,10 @@ pub fn run() {
             if payload.event() == PageLoadEvent::Started {
                 if let Some(ptys) = webview.try_state::<Ptys>() {
                     ptys.kill_owner(webview.label());
+                }
+                // Um `termo edit --wait` esperando a janela principal não fica pendurado.
+                if webview.label() == "main" {
+                    control::reset(webview.app_handle());
                 }
                 // A interface recarregou e perdeu o estado do painel: fecha a página que ficou aberta.
                 if !webview.label().starts_with("browser-") {
@@ -896,6 +1017,10 @@ pub fn run() {
             claude_line,
             claude_session,
             pty_kill_children,
+            port_list,
+            port_kill,
+            vscode_tasks,
+            status_item_run,
             session_peek,
             session_names,
             ai_ask,
@@ -906,6 +1031,16 @@ pub fn run() {
             review_stage_all,
             review_commit,
             review_commit_message,
+            git_log,
+            git_commit_detail,
+            git_commit_diff,
+            git_stashes,
+            git_stash_apply,
+            git_stash_drop,
+            viewer_read,
+            editor_open,
+            editor_save,
+            compare_files,
             new_window,
             notify,
             window_progress,

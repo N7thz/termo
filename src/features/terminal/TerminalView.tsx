@@ -24,7 +24,10 @@ import { BlockFilter } from '../blocks/BlockFilter'
 import { blocksForClaude, type ExportBlock, errorForClaude } from '../blocks/blockExport'
 import { blockKeyAction } from '../blocks/blockNav'
 import { CommandBlocks, SAVE_WORKFLOW_EVENT, type StickyBlock } from '../blocks/commandBlocks'
+import { DataViewer } from '../blocks/DataViewer'
+import { detectData, type OutputData } from '../blocks/dataView'
 import { ImagePreview, type ImagePreviewAnchor } from '../blocks/ImagePreview'
+import { TerminalBookmarks } from '../bookmarks/bookmarks'
 import { openLink } from '../browser/links'
 import { ClaudeBar } from '../claude-bar/ClaudeBar'
 import type { TerminalActions } from '../context-menu/types'
@@ -36,6 +39,8 @@ import { CommandLog, type LoggedCommand } from '../history-search/history'
 import { InputEditor, type InputEditorApi } from '../input/InputEditor'
 import type { NodeInfo } from '../node-version/types'
 import { type FinishedCommand, watchCommands } from '../notifications/notifications'
+import type { ProblemGroup } from '../problems/store'
+import { problemReporter } from '../problems/terminalProblems'
 import { attachScrollback } from '../scrollback/scrollback'
 import { ServerBar } from '../server/ServerBar'
 import type { ServerAction, ServerInfo } from '../server/server'
@@ -110,6 +115,8 @@ interface Props {
   onTrigger?: (hit: TriggerHit) => void
   /** Servidor rodando na aba (dev server): estado para o cartão da aba; `null` sem servidor. */
   onServer?: (info: ServerInfo | null) => void
+  /** Problemas (erros/avisos de compiladores e linters) de um comando que terminou; `null` ao fechar a aba. */
+  onProblems?: (group: ProblemGroup | null) => void
 }
 
 const highlightColors = (t: ITheme) => ({
@@ -169,6 +176,7 @@ export function TerminalView({
   onProgramNotice,
   onTrigger,
   onServer,
+  onProblems,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
@@ -206,6 +214,8 @@ export function TerminalView({
   const historyReadyRef = useRef(false)
   /** Filtro da saída de um bloco (botão do bloco ou `/` com o bloco selecionado). */
   const [blockFilter, setBlockFilter] = useState<{ command: string; output: string } | null>(null)
+  /** Saída de um bloco vista como dados (árvore JSON ou tabela). */
+  const [dataView, setDataView] = useState<{ command: string; view: OutputData } | null>(null)
   const [altBuffer, setAltBuffer] = useState(false)
   const [dead, setDead] = useState(false)
   /** Shell abrindo (nada escrito ainda): mostra o esqueleto do prompt. Sessão restaurada já tem texto na tela. */
@@ -277,6 +287,8 @@ export function TerminalView({
   const [sticky, setSticky] = useState<{ block: StickyBlock; place: StickyPlace } | null>(null)
   const updateStickyRef = useRef<() => void>(() => {})
   const openCopyModeRef = useRef<() => void>(() => {})
+  /** Marcadores: marcar a linha (sob o mouse, a seleção ou a última da saída) e pular entre eles. */
+  const bookmarkRef = useRef<(op: 'toggle' | 'prev' | 'next' | 'clear') => void>(() => {})
   const insertTextRef = useRef<(text: string) => void>(() => {})
   // Arquivos que entraram na linha (imagem colada, arquivos arrastados): faixa de miniaturas.
   const [attachments, setAttachments] = useState<Attachment[]>([])
@@ -316,6 +328,7 @@ export function TerminalView({
     onProgramNotice,
     onTrigger,
     onServer,
+    onProblems,
   })
   // Opções lidas pelos handlers do xterm, que vivem enquanto o terminal vive.
   const settingsRef = useRef(settings)
@@ -325,6 +338,7 @@ export function TerminalView({
     onProgramNotice,
     onTrigger,
     onServer,
+    onProblems,
     onTitle,
     onKind,
     onShell,
@@ -448,11 +462,18 @@ export function TerminalView({
     // Guarda o fim da saída para a próxima abertura (só abas de shell, com a opção ligada).
     const scroll = outputId ? attachScrollback(term, outputId) : null
     // Blocos por comando: barra de status na margem, duração e copiar/explicar na linha do prompt.
+    // Painel de Problemas: os erros e avisos que a saída de cada comando mostrou.
+    const problems = problemReporter(term, (g) => cbRef.current.onProblems?.(g))
     const blocks = new CommandBlocks(term, {
+      finished: problems.finished,
       copy: (text) => void ipc.writeClipboard(text).catch(() => undefined),
       failColor: () => term.options.theme?.red ?? term.options.theme?.foreground ?? 'red',
       cwd: () => shell.cwd,
       filter: (b) => setBlockFilter(b),
+      viewData: ({ command, output }) => {
+        const view = detectData(output)
+        if (view) setDataView({ command, view })
+      },
       reopen: (command) => {
         term.paste(command)
         term.focus()
@@ -617,6 +638,36 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       setQuickNote(null)
       setCopyMode(geometry)
     }
+    // Marcadores na saída. A régua pinta num canvas: precisa da cor de verdade, não da variável CSS.
+    const bookmarks = new TerminalBookmarks(term, () => {
+      const accent = getComputedStyle(wrap).getPropertyValue('--accent').trim()
+      return accent || (term.options.theme?.blue as string) || '#888888'
+    })
+    /** Linha do buffer sob o mouse (o último lugar em que ele passou ou clicou com o botão direito). */
+    let mouseRow: number | null = null
+    const rowAt = (clientY: number) => {
+      const g = cellGeometry()
+      if (!g) return null
+      const r = Math.floor((clientY - wrap.getBoundingClientRect().top - g.top) / g.cellH)
+      return r >= 0 && r < term.rows ? term.buffer.active.viewportY + r : null
+    }
+    const onMouse = (e: MouseEvent) => {
+      mouseRow = rowAt(e.clientY)
+    }
+    const onMouseLeave = () => {
+      mouseRow = null
+    }
+    wrap.addEventListener('mousemove', onMouse)
+    wrap.addEventListener('contextmenu', onMouse, true)
+    wrap.addEventListener('mouseleave', onMouseLeave)
+    bookmarkRef.current = (op) => {
+      if (op === 'prev' || op === 'next') return void bookmarks.go(op)
+      if (op === 'clear') return bookmarks.clear()
+      const buf = term.buffer.active
+      // A seleção, senão a linha sob o mouse, senão a última linha da saída (acima do prompt).
+      const line = term.getSelectionPosition()?.start.y ?? mouseRow ?? Math.max(0, buf.baseY + buf.cursorY - 1)
+      bookmarks.toggle(line)
+    }
     // A tela mudou de lugar: os rótulos ficariam sobre o texto errado.
     term.onScroll(() => setQuick(null))
     term.onResize(() => {
@@ -697,6 +748,8 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       find: () => openSearchRef.current(),
       quickSelect: () => openQuickRef.current(),
       copyMode: () => openCopyModeRef.current(),
+      bookmark: (op) => bookmarkRef.current(op),
+      bookmarkCount: () => bookmarks.count,
       command: (text, run) => putCommandRef.current(text, run),
       pasteText: (text) => {
         term.focus()
@@ -1027,6 +1080,11 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       highlightsRef.current = null
       cbRef.current.onActions?.(null)
       blocks.dispose()
+      problems.dispose()
+      bookmarks.dispose()
+      wrap.removeEventListener('mousemove', onMouse)
+      wrap.removeEventListener('contextmenu', onMouse, true)
+      wrap.removeEventListener('mouseleave', onMouseLeave)
       log.dispose()
       serverWatch?.dispose()
       serverRef.current = null
@@ -1084,6 +1142,17 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     const wrap = wrapRef.current
     if (!wrap) return
     const onKey = (e: KeyboardEvent) => {
+      // Marcadores: Ctrl+Alt+K marca/desmarca, Ctrl+Alt+J/L vai ao anterior/próximo (como a extensão Bookmarks).
+      // O AltGr chega como Ctrl+Alt: com o estado AltGraph ligado, a tecla é texto e segue.
+      if (e.ctrlKey && e.altKey && !e.shiftKey && !e.metaKey && !e.getModifierState('AltGraph')) {
+        const op = e.code === 'KeyK' ? 'toggle' : e.code === 'KeyJ' ? 'prev' : e.code === 'KeyL' ? 'next' : null
+        if (op) {
+          e.preventDefault()
+          e.stopPropagation()
+          bookmarkRef.current(op)
+          return
+        }
+      }
       if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return
       const open = e.code === 'Space' ? openQuickRef : e.code === 'KeyX' ? openCopyModeRef : null
       if (!open) return
@@ -1387,6 +1456,17 @@ ${warn(`não foi possível copiar: ${err}`)}`),
                 }
               : undefined
           }
+        />
+      )}
+      {dataView && (
+        <DataViewer
+          command={dataView.command}
+          view={dataView.view}
+          onCopy={(text) => void ipc.writeClipboard(text).catch(() => undefined)}
+          onClose={() => {
+            setDataView(null)
+            termRef.current?.focus()
+          }}
         />
       )}
       {blockFilter && (

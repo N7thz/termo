@@ -39,6 +39,9 @@ termo title "API: testes"      dá nome à aba (sem --tab: a do próprio termina
 termo nota --add "testes ok"   nota da aba (sem texto mostra; --add junta uma linha; --clear apaga)
 termo send --tab 3 "git pull"  escreve na aba e tecla Enter (--no-enter só cola); --tab aceita número ou nome
                                da aba, ou o id (4a8d6771) ou o nome de recado (termo-48) da sessão do Claude
+termo diff a.txt b.txt         compara dois arquivos no visualizador de diff do Termo
+termo edit [--wait] <arquivo>  editor do Termo; --wait só termina quando você fecha
+                               (GIT_EDITOR="termo edit --wait", para commit e rebase)
 termo focus [N] / close N      traz o Termo para a frente (e ativa a aba) / fecha a aba
 termo config export [arq|-]    grava as configurações (padrão: termo-config.json aqui; - mostra o JSON; --force troca)
 termo config import <arq>      importa como o botão da tela (--only perfis,workflows / --keep-missing / --dry-run)
@@ -80,10 +83,14 @@ src/                 frontend (React + xterm.js)
   features/terminal  TerminalView: xterm, addons, copiar/colar, vazão
   features/settings  painel de configurações
   features/blocks    blocos por comando (OSC 133/633): status, duração, copiar e explicar erro
+  features/blocks/dataView.ts  saída como dados (JSON, NDJSON, CSV/TSV, tabela do PowerShell) e o DataViewer (árvore/tabela)
+  features/problems  painel de Problemas: leitura dos erros/avisos das ferramentas (parse.ts), lista de todas as abas (store.ts)
+  features/bookmarks  marcadores na saída do terminal (Ctrl+Alt+K/J/L)
   features/input     caixa de comando com highlight, histórico e Tab
   features/ai        IA pelo `claude -p`: explicar erro e `#` linguagem natural → comando
   features/sessions  sessões do Claude Code (painel do coord)
-  features/code-review  painel de revisão: diff por arquivo, comentários e envio ao Claude
+  features/code-review  painel de revisão: diff por arquivo, comentários, envio ao Claude e histórico
+  features/viewer    visualizador (Shiki e Markdown), editor do `termo edit` e tela do `termo diff`
   features/claude-bar  barra da aba do Claude: modelo, esforço, permissões, comandos, voz, remoto, anexos e uso
   features/folder-picker  menu do botão da pasta: escolher, subir, recentes e Explorador
   features/usage-battery  bateria do uso do Claude (5 h e semana)
@@ -98,6 +105,9 @@ src/                 frontend (React + xterm.js)
   features/tabs/splitTree.ts  tela dividida em árvore: dividir, fechar, retângulos, vizinho e o formato do disco
   features/theme/importScheme.ts  esquemas de outros terminais (Windows Terminal, iTerm2, Ghostty, Alacritty, kitty)
   features/config-io  levar as configurações para outra máquina: seções, mesclar listas e pastas que faltam
+  features/ports     portas em escuta: lista, quem ocupa e encerrar
+  features/tasks     tarefas do `.vscode/tasks.json`: montar o comando de cada shell, menu e paleta
+  features/status-items  itens próprios da barra de status e a configuração deles
 scripts/release.ts   versão numa fonte só e conferência da tag no workflow
 scripts/updater-manifest.ts  latest.json do atualizador para o instalador assinado pelo SignPath
 src-tauri/           backend (Rust)
@@ -107,6 +117,8 @@ src-tauri/           backend (Rust)
   src/settings.rs    configurações validadas, com gravação atômica
   src/ai.rs          `claude -p` sem ferramentas, prompt pela entrada padrão
   src/usage.rs       limites do Claude e a linha de status de cada aba (modelo, esforço, contexto, custo)
+  src/gitlog.rs      histórico em páginas, arquivos e diff de um commit e stashes
+  src/viewer.rs      arquivos dentro do Termo: leitura, gravação do `termo edit` e `termo diff`
   src/review.rs      arquivos alterados, diff, stage e descartar (caminhos validados)
   src/coord.rs       leitura do painel do coord (127.0.0.1:4747)
   src/control.rs     controle pela linha de comando: servidor local do `termo` (abrir aba, rodar, listar, mandar texto)
@@ -125,6 +137,9 @@ src-tauri/           backend (Rust)
   src/export.rs      "Salvar como" dos blocos exportados (.txt, .md, PNG)
   src/theme_import.rs  leitura do arquivo de esquema de cores escolhido para importar
   src/config_io.rs   arquivo de configurações (`termo-config.json`): exportar e ler para importar
+  src/ports.rs       portas TCP em escuta (`GetExtendedTcpTable`), a aba de cada processo e encerrar
+  src/tasks.rs       leitura do `.vscode/tasks.json` (JSONC)
+  src/status_items.rs  comando de um item da barra de status: sem janela, com tempo limite
   resources/         conpty.dll e OpenConsole.exe (ConPTY moderno, copiados ao lado do .exe)
 ```
 
@@ -145,6 +160,7 @@ src-tauri/           backend (Rust)
 - Botão da pasta: escolher outra pasta no seletor do Windows, subir uma pasta, ir para uma pasta recente ou abrir no Explorador (a troca é um `Set-Location` no próprio shell)
 - Barra da aba do Claude Code, no lugar da linha de contexto: modelo (`/model`), esforço (`/effort`), modo de permissão (o Shift+Tab do Claude), comandos rápidos (`/compact`, `/clear`, `/context`, `/usage`, `/resume`), ditado por voz (`/voice hold`, `tap` ou `off`; só em contas do claude.ai), Remote Control (`/remote-control`, para continuar a sessão no celular ou no claude.ai/code; o mesmo botão desconecta), pasta, branch, contexto usado e custo da sessão. Os dados vêm da linha de status que o Claude Code manda a cada resposta, gravada por aba. O menu de esforço segue o guia de modelo e esforço: "Padrão do modelo" (`/effort auto`) no topo, o nível padrão marcado e o ícone amarelo quando o esforço está abaixo do padrão do modelo. Quando o `claude` sai e a aba continua aberta como shell, a barra some (mesmo sem o aviso de fim de sessão), e rodar `claude` de novo na aba traz ela de volta
 - Servidor na aba: comandos de servidor (`bun dev`, `vite`, `next dev`, `tauri dev`, `uvicorn`...) trocam a linha de contexto por uma barra com o estado (subindo, no ar, com erro, porta ocupada, caiu), o endereço (abre no painel; Ctrl+clique no navegador), o tempo no ar, erros e avisos que levam à linha, Reiniciar e Parar; parando há 3 s sem sair vira "Forçar parada" (também no Reiniciar). Depois que o processo sai, a barra fica até o próximo comando: "Rodar de novo" e "Tentar de novo" rodam o comando outra vez, e "Ver erro" vai ao erro ou ao fim da saída
+- Portas (botão na barra inferior ou "Portas em escuta" na paleta), como a aba Ports do VS Code: as portas TCP em escuta na máquina com o processo, o PID e a aba de que ele saiu; abrir `http://localhost:<porta>` no painel (Ctrl+clique no navegador), copiar o endereço, ir para a aba e encerrar o processo (com confirmação). As do Windows ficam escondidas, e o "porta ocupada" do servidor diz quem está nela e oferece encerrar
 - Anexos no Claude: o botão Anexar escolhe vários arquivos ou pastas de uma vez e os põe na mensagem como `@menção` (imagens, PDF, notebooks, código e texto; caminho relativo à pasta da sessão, entre aspas quando tem espaço)
 - Branches: trocar e criar (`git switch -c`, a partir da atual) pelo botão da branch
 - Larguras ajustáveis: arraste a borda da lateral das abas, do painel de revisão ou do navegador. Na lateral e na revisão, as setas do teclado também ajustam e o duplo clique volta ao padrão. A largura fica guardada
@@ -159,11 +175,13 @@ src-tauri/           backend (Rust)
 - Avisos do Windows (com a janela sem foco): Claude terminou ou pede permissão, e comando que levou mais que N segundos (30 por padrão). O ícone da barra de tarefas pisca
 - Atalho global (Configurações → Avisos e sistema): grava uma combinação como Alt+F12; de qualquer programa ela traz o Termo para a frente, e com ele na frente minimiza
 - Barra de status embaixo da janela: numa janela estreita, quebra em duas linhas em vez de cortar itens; Buscar e o modo da aba ficam juntos à direita, e a pasta perde o começo do caminho, não o nome
+- Itens próprios na barra de status (Configurações → Barra de status): rótulo, ícone, um comando do PowerShell, o intervalo, a pasta em que vale e, se quiser, o comando que o clique roda na aba. Aparece a primeira linha da saída; o comando roda sem janela, com limite de 10 s, e nunca com o Termo minimizado ou escondido. Importados de outra máquina entram desligados
 - Modos do terminal com cara própria: PowerShell 7, Windows PowerShell, cmd, WSL, Git Bash e Claude Code têm ícone e tom do tema próprios na aba, na lateral, na paleta e na barra de status, e uma faixa fina no topo do terminal. A seta do `+`, o canto do botão Shell da lateral, a tela sem abas e a paleta ("Nova aba: <modo>") abrem uma aba em qualquer modo
 - Imagens na entrada: colar uma imagem (print) ou arrastar arquivos para a janela põe o caminho na linha, entre aspas no formato do shell (a imagem colada vira um PNG em `%TEMP%	ermo-paste`), e mostra miniaturas acima da linha de comando (clique abre no visualizador; Enter limpa). Vale para a linha do terminal, a caixa estilo Warp e a aba do Claude Code, onde o Ctrl+V continua anexando pelo próprio Claude
 - Imagem de fundo (como a extensão Background do VS Code): uma ou várias imagens atrás do texto do terminal ou por cima da janela, com opacidade, desfoque, ajuste e troca automática. Nas Configurações cada imagem da lista tem miniatura e um clique mostra a prévia com a opacidade, o desfoque e o ajuste escolhidos
 - Configurações em tela própria, sobre o terminal: lateral com as seções (Geral, Terminal, Fonte, Imagem de fundo, Destaques, Avisos e sistema) e busca no cabeçalho (Ctrl+F, sem diferença de acento). Salva na hora; Esc limpa a busca e depois fecha
 - Scripts do `package.json` na linha de contexto, como o NPM Scripts do VS Code: um clique roda `npm run`/`bun run`/`pnpm run`... com o gerenciador do projeto
+- Tarefas do `.vscode/tasks.json` na linha de contexto e na paleta (prefixo `tarefa`): `shell` e `process`, `command`/`args`, `options.cwd`, `dependsOn` em sequência, `${workspaceFolder}`, `${env:...}` e as de build/teste na frente. Roda no shell da aba; o que depende do editor (`${file}`, `${input:...}`) aparece desligado, com o motivo
 - Modo bandeja (Configurações → Avisos e sistema): ícone na bandeja do Windows (clique mostra/esconde; menu com nova aba, Claude Code, nova janela, verificar atualizações e sair), fechar ou minimizar a janela principal manda para a bandeja com as abas rodando, iniciar com o Windows e, nesse caso, ficar só na bandeja
 - Modo leve em segundo plano (Configurações → Avisos e sistema, ligado por padrão): minimizado ou na bandeja, o WebView2 vai para o modo de pouca memória e a memória ociosa do Termo, do WebView2 e dos processos das abas (shells, Claude) volta ao Windows, de novo a cada 5 min enquanto escondido. Nada é encerrado; ao voltar, a interface volta ao normal. A opção mostra quanto o Termo usa agora
 - Reabrir as abas com o texto que tinham: o fim da saída de cada aba de shell (até 1000 linhas, com cores) é guardado a cada 10 s e volta ao reabrir, acima de um separador
@@ -172,6 +190,9 @@ src-tauri/           backend (Rust)
 - Bateria do uso do Claude na barra de título, com mascote em pixel art. Os limites vêm do `statusLine` das abas do Claude (quem já tem um `statusLine` próprio continua com ele, e a bateria fica sem dados)
 - Avatar de estado por aba do Claude (pensando, trabalhando, esperando, bloqueado, pronto), pelos hooks do Claude Code; vale também com o `claude` digitado num shell, enquanto ele roda
 - Revisão de código (Ctrl+Shift+G ou clique no +N −M): arquivos alterados com o diff (palavras alteradas em destaque, linhas longas quebradas ou rolagem lateral), índice de arquivos, recolher/expandir tudo, J/K para ir de arquivo em arquivo e N/P de trecho em trecho; stage por arquivo ou de tudo, descartar, abrir no editor, comentários por linha enviados ao Claude Code e "Revisar com o Claude". No rodapé, a caixa de commit: a mensagem pode ser escrita pelo Claude (`claude -p`, a partir do diff do stage e dos últimos commits) e "Commitar" commita só o que está no stage, com os hooks do repositório
+- Histórico do git no painel de revisão (como o Git Graph): commits em páginas com o grafo das branches (a atual ou todas), autor e data; clicar mostra os arquivos e o diff. Stashes: ver, aplicar e apagar (com confirmação)
+- `termo diff a b` compara dois arquivos quaisquer, e `termo edit [--wait]` abre um editor simples na aba que chamou; com `--wait` serve de `GIT_EDITOR`/`EDITOR`
+- Visualizador rápido: arquivos só para ler, com cores de sintaxe do tema, prévia de Markdown e de imagem e botão "Abrir no VS Code". Abre pelo clique nos caminhos da saída (Ctrl+clique vai ao VS Code) e pela busca (Ctrl+Shift+P; Ctrl+Enter vai ao VS Code)
 - Sugestão enquanto digita (no editor de entrada): o resto do comando aparece em cinza, tirado dos comandos rodados naquela pasta (depois dos de qualquer pasta e do histórico do PSReadLine); → ou End aceitam tudo, Ctrl+→ uma palavra. Linhas que parecem ter senha ou token não são guardadas
 - Autocomplete por comando (Tab no editor de entrada): subcomandos e flags de `git`, `bun`, `npm`, `cargo`, `winget` e `docker`, e os scripts do `package.json` da pasta depois de `bun run`/`npm run`; Tab ou ↑/↓ percorrem as opções
 - Blocos para o Claude: com um ou vários blocos selecionados (Shift+↑/↓ estende a seleção), Ctrl+Enter ou o botão do balão cola comando, pasta, código de saída e saída numa aba do Claude Code, sem enviar, para você escrever a pergunta
@@ -179,6 +200,9 @@ src-tauri/           backend (Rust)
 - Aviso na aba: um comando de 10 s ou mais que termina numa aba escondida marca a aba com ✓ ou ✕ até você abri-la
 - Erros clicáveis na saída: `arquivo:linha:coluna`, o `-->` do rustc, o `(linha,coluna)` do tsc e as pilhas do Node abrem no VS Code na posição certa
 - Marcadores na barra de rolagem: linhas de erro e aviso, blocos que falharam e resultados da busca
+- Painel de Problemas (Ctrl+Shift+M, o botão com os contadores de erros e avisos na barra inferior, ou a paleta), como o do VS Code: quando um comando termina, os erros e avisos da saída entram numa lista agrupada por arquivo, de todas as abas. Entende tsc, rustc/cargo, ESLint (stylish e unix), Biome, gcc/clang, go, pilhas do Python e do Node. O clique abre no VS Code na linha; os botões levam à linha na saída (destacada) e mandam o problema, ou todos os erros, ao Claude Code da pasta. Rodar o mesmo comando de novo troca os problemas dele, e o comando que passa sem problemas limpa os dele. Por enquanto só lê comandos que terminam (o modo watch não entra)
+- Marcadores na saída (como a extensão Bookmarks): Ctrl+Alt+K marca ou desmarca a linha (a selecionada, a que está sob o mouse ou a última da saída), Ctrl+Alt+J/L pula para a anterior/próxima. A linha marcada fica tingida, com um traço na borda e uma marca na régua; também pelo menu do botão direito ("Marcar ou desmarcar esta linha", "Limpar os marcadores") e pela paleta
+- Saída como dados: quando a saída de um comando é JSON, JSON por linha, CSV/TSV ou uma tabela do PowerShell (Format-Table), o bloco ganha o botão JSON ou Tabela. A árvore JSON recolhe e filtra, e o clique copia o valor (Ctrl+clique copia o caminho no formato do jq, como `.items[3].name`). A tabela ordena pela coluna (números como números), filtra e copia como CSV; uma lista de objetos em JSON alterna entre árvore e tabela
 - Layouts salvos: guarde as abas, grupos, divisões, pastas e um comando inicial por aba do perfil e abra tudo com um clique, pela seta do + ou pela paleta
 - Digitar em vários painéis (Ctrl+Alt+I): o que você digita na aba vai também para as outras abas de shell do grupo, ou para o par da tela dividida, com indicação nas abas
 - Abas SSH: os hosts do `~/.ssh/config` aparecem na seta do +, e abrem uma aba rodando `ssh <host>`, com cor própria

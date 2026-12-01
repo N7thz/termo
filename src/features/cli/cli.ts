@@ -11,6 +11,9 @@ export type CliAction =
   | { type: 'send'; tab: string | null; text: string; enter: boolean }
   | { type: 'focus'; tab: string | null }
   | { type: 'close'; tab: string }
+  /** Visualizador de diff e editor dentro do Termo (caminhos absolutos); `pty` é o terminal de quem chamou. */
+  | { type: 'diff'; left: string; right: string; pty?: number | null }
+  | { type: 'edit'; path: string; wait: boolean; pty?: number | null }
   /** Nome da aba (`label: null` volta ao automático). Sem `tab`: a aba do terminal `pty`, ou a ativa. */
   | { type: 'title'; tab: string | null; pty: number | null; label: string | null }
   /** Nota da aba: `text` troca (ou, com `append`, junta uma linha); sem texto, mostra (ou apaga, com `clear`). */
@@ -31,6 +34,14 @@ export interface CliReply {
   ok: boolean
   output: string
   error: string
+}
+
+/**
+ * Resposta que só existe depois (`termo edit --wait`): o Rust é avisado para esperar e a fila de pedidos
+ * não fica presa nela.
+ */
+export interface Deferred {
+  later: Promise<CliReply>
 }
 
 export const ok = (output = ''): CliReply => ({ ok: true, output, error: '' })

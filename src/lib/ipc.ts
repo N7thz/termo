@@ -7,14 +7,18 @@ import { listen } from '@tauri-apps/api/event'
 import type { BrowserBounds } from '../features/browser/types'
 import type { ClaudeLine } from '../features/claude-bar/claude'
 import type { FileDiff, ReviewStatus } from '../features/code-review/diff'
+import type { CommitDetail, LogPage, Stash } from '../features/code-review/history'
 import type { ImportFile } from '../features/config-io/configFile'
 import type { GitBranchInfo } from '../features/git-branch/types'
 import type { NodeInfo, NodeVersions } from '../features/node-version/types'
+import type { PortInfo } from '../features/ports/ports'
 import type { AgentDef } from '../features/roles/RolesContext'
 import type { SessionSnapshot } from '../features/tabs/tabs'
+import type { TasksFile } from '../features/tasks/tasks'
 import type { ProgressState } from '../features/terminal/programOsc'
 import type { UpdateInfo } from '../features/updater/types'
 import type { ClaudeUsage } from '../features/usage-battery/usage'
+import type { Comparison, FileContent } from '../features/viewer/types'
 import type { Worktree, WorktreeList } from '../features/worktree/worktree'
 import type {
   ClipboardContent,
@@ -118,6 +122,26 @@ export const ipc = {
   reviewCommit: (cwd: string, message: string) => invoke<string>('review_commit', { cwd, message }),
   /** Mensagem de commit escrita pelo Claude a partir do diff do stage (não commita). */
   reviewCommitMessage: (cwd: string) => invoke<string>('review_commit_message', { cwd }),
+  /** Uma página do histórico (`all`: todas as branches e tags); `null` fora de repositório. */
+  gitLog: (cwd: string, skip: number, limit: number, all: boolean) =>
+    invoke<LogPage | null>('git_log', { cwd, skip, limit, all }),
+  /** Mensagem e arquivos de um commit ou stash, pelo hash. */
+  gitCommitDetail: (cwd: string, hash: string) => invoke<CommitDetail>('git_commit_detail', { cwd, hash }),
+  gitCommitDiff: (cwd: string, hash: string, path: string) => invoke<FileDiff>('git_commit_diff', { cwd, hash, path }),
+  gitStashes: (cwd: string) => invoke<Stash[]>('git_stashes', { cwd }),
+  /** Aplicar e apagar conferem se `stash@{index}` ainda é o `hash` que a tela mostrava. */
+  gitStashApply: (cwd: string, index: number, hash: string) => invoke<void>('git_stash_apply', { cwd, index, hash }),
+  gitStashDrop: (cwd: string, index: number, hash: string) => invoke<void>('git_stash_drop', { cwd, index, hash }),
+
+  /** Arquivo para o visualizador (caminho relativo usa `cwd`; rede não é aberta). */
+  viewerRead: (path: string, cwd?: string | null) => invoke<FileContent>('viewer_read', { path, cwd: cwd ?? null }),
+  /** Editor do `termo edit`: só abre e grava o que a linha de comando pediu. */
+  editorOpen: (path: string) => invoke<FileContent>('editor_open', { path }),
+  /** Devolve o novo `stamp`; sem `expected`, sobrescreve mesmo que o disco tenha mudado. */
+  editorSave: (path: string, text: string, crlf: boolean, bom: boolean, expected: string | null) =>
+    invoke<string>('editor_save', { path, text, crlf, bom, expected }),
+  /** `termo diff`: compara dois arquivos quaisquer. */
+  compareFiles: (left: string, right: string) => invoke<Comparison>('compare_files', { left, right }),
 
   /** Sessões do Claude Code no painel do coord (`/agents`); o formato está em features/sessions/sessions.ts. */
   coordAgents: () => invoke<unknown>('coord_agents'),
@@ -139,6 +163,14 @@ export const ipc = {
   claudeSession: (id: number) => invoke<string | null>('claude_session', { id }),
   /** Encerra à força o que o shell da aba abriu ("Forçar parada" da barra do servidor). */
   killChildren: (id: number) => invoke<number>('pty_kill_children', { id }),
+  /** Portas TCP em escuta na máquina, com o processo e a aba desta janela. */
+  portList: () => invoke<PortInfo[]>('port_list'),
+  /** Encerra o processo que escuta em `port` (recusa se o `pid` não for mais o dono). */
+  portKill: (port: number, pid: number) => invoke<void>('port_kill', { port, pid }),
+  /** Tarefas do `.vscode/tasks.json` do projeto da pasta; `null` quando não há. */
+  vscodeTasks: (cwd: string) => invoke<TasksFile | null>('vscode_tasks', { cwd }),
+  /** Roda o comando do item da barra de status; `null` quando não é hora (janela escondida, item desligado). */
+  statusItemRun: (id: string, cwd: string | null) => invoke<string | null>('status_item_run', { id, cwd }),
   /** Abre outra janela do Termo; a primeira aba dela abre em `cwd`. */
   newWindow: (cwd?: string | null) => invoke<void>('new_window', { cwd: cwd ?? null }),
   /** IA pelo Claude Code: `explain` explica um erro; `command` converte um pedido em comando (sem executar). */

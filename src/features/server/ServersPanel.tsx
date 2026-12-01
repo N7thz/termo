@@ -1,8 +1,11 @@
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/react/popover'
-import { CircleX, ExternalLink, RotateCcw, Square, Zap } from 'lucide-react'
+import { CircleX, ExternalLink, Plug, RotateCcw, Square, Zap } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Scroller } from '../../lib/Scroller'
 import { openLink } from '../browser/links'
+import { PortOwner } from '../ports/PortOwner'
+import { PortsList } from '../ports/PortsList'
+import { OPEN_PORTS_EVENT } from '../ports/tabs'
 import { ServerDot } from './ServerBar'
 import {
   displayUrl,
@@ -26,6 +29,8 @@ interface Props {
 // O mesmo painel suspenso do sino (InboxPanel): material grosso, cantos de 12px, mola ao abrir.
 const PANEL =
   'm-0 flex max-h-[min(460px,70vh)] w-[min(400px,calc(100vw-24px))] origin-(--transform-origin) flex-col overflow-hidden rounded-[12px] border border-hairline bg-material-thick p-0 text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 outline-none [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const VIEW_TAB =
+  'h-6 cursor-pointer rounded-md px-2 text-[12.5px] text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-surface-hover aria-pressed:font-semibold aria-pressed:text-text'
 const ICON_BUTTON =
   'inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-disabled:pointer-events-none aria-disabled:opacity-40'
 
@@ -42,12 +47,13 @@ function useNow(active: boolean, fast: boolean) {
 }
 
 /**
- * Servidores de todas as abas: botão na barra inferior com o resumo ("2 no ar", "1 com erro · 2 no ar") e um
- * painel com uma linha por servidor (projeto, endereço, estado, aba) e Abrir, Reiniciar e Parar. Clicar na
- * linha leva à aba. Some quando nenhuma aba roda servidor.
+ * Servidores e portas: botão na barra inferior com o resumo dos servidores das abas ("2 no ar", "1 com erro ·
+ * 2 no ar") ou, sem nenhum, "Portas". O painel tem os Servidores (projeto, endereço, estado, aba; Abrir,
+ * Reiniciar e Parar; clicar na linha leva à aba) e as Portas em escuta na máquina (features/ports).
  */
 export function ServersPanel({ servers, className, onOpenTab, onAction }: Props) {
   const [open, setOpen] = useState(false)
+  const [view, setView] = useState<'servers' | 'ports'>('servers')
   const listRef = useRef<HTMLUListElement>(null)
   const shown = orderServers(servers)
   const summary = serversSummary(servers)
@@ -56,12 +62,18 @@ export function ServersPanel({ servers, className, onOpenTab, onAction }: Props)
     shown.some((s) => s.info.status === 'starting'),
   )
 
-  // Fechar com o último servidor parado: o botão some e o painel não pode ficar solto.
-  useEffect(() => {
-    if (!summary && open) setOpen(false)
-  }, [summary, open])
+  // Sem servidores nas abas só há o que ver nas portas.
+  const showing = summary ? view : 'ports'
 
-  if (!summary) return null
+  // A paleta ("Portas em escuta") abre o painel direto nas portas.
+  useEffect(() => {
+    const openPorts = () => {
+      setView('ports')
+      setOpen(true)
+    }
+    window.addEventListener(OPEN_PORTS_EVENT, openPorts)
+    return () => window.removeEventListener(OPEN_PORTS_EVENT, openPorts)
+  }, [])
 
   const onListKey = (e: KeyboardEvent<HTMLUListElement>) => {
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
@@ -93,7 +105,7 @@ export function ServersPanel({ servers, className, onOpenTab, onAction }: Props)
           : null
     const name = info.project ?? info.command
     return (
-      <li key={key} className="group flex items-center gap-1 rounded-md pr-1 hover:bg-surface-hover">
+      <li key={key} className="group flex flex-wrap items-center gap-1 rounded-md pr-1 hover:bg-surface-hover">
         <button
           type="button"
           data-server-row
@@ -201,19 +213,43 @@ export function ServersPanel({ servers, className, onOpenTab, onAction }: Props)
             <Square aria-hidden size={11} fill="currentColor" />
           </button>
         )}
+        {info.status === 'port-busy' && info.busyPort != null && (
+          <div className="flex w-full min-w-0 pb-1.5 pl-6.5">
+            <PortOwner port={info.busyPort} />
+          </div>
+        )}
       </li>
     )
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal={false}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setView(summary ? 'servers' : 'ports')
+        setOpen(next)
+      }}
+      modal={false}
+    >
       <PopoverTrigger
         className={`${className} max-w-[22em] tabular-nums`}
-        title={`${shown.length} ${shown.length === 1 ? 'servidor' : 'servidores'} nas abas · clique para ver`}
-        aria-label={`Servidores: ${summary.text}`}
+        title={
+          summary
+            ? `${shown.length} ${shown.length === 1 ? 'servidor' : 'servidores'} nas abas · clique para ver`
+            : 'Portas em escuta nesta máquina'
+        }
+        aria-label={summary ? `Servidores: ${summary.text}` : 'Portas em escuta'}
       >
-        <ServerDot tone={summary.tone} />
-        <span className={`truncate ${summary.tone === 'err' ? 'text-text' : ''}`}>{summary.text}</span>
+        {summary ? (
+          <>
+            <ServerDot tone={summary.tone} />
+            <span className={`truncate ${summary.tone === 'err' ? 'text-text' : ''}`}>{summary.text}</span>
+          </>
+        ) : (
+          <>
+            <Plug aria-hidden size={13} className="flex-none" /> Portas
+          </>
+        )}
       </PopoverTrigger>
       {/* role=dialog explícito: o painel do navegador (webview nativo, por cima do HTML) se esconde ao ver um. */}
       <PopoverContent
@@ -225,15 +261,38 @@ export function ServersPanel({ servers, className, onOpenTab, onAction }: Props)
         collisionPadding={8}
         initialFocus={() => listRef.current?.querySelector<HTMLElement>('[data-server-row]') ?? undefined}
       >
-        <div className="flex items-baseline gap-2 border-b border-hairline px-3 py-2">
-          <PopoverTitle className="m-0 flex-1 text-[13px] font-semibold">Servidores</PopoverTitle>
-          <span className="text-[11.5px] text-muted">{summary.text}</span>
+        <div className="flex items-center gap-1 border-b border-hairline px-2 py-1.5">
+          <PopoverTitle className="sr-only">{showing === 'servers' ? 'Servidores' : 'Portas'}</PopoverTitle>
+          {summary && (
+            <button
+              type="button"
+              className={VIEW_TAB}
+              aria-pressed={showing === 'servers'}
+              onClick={() => setView('servers')}
+            >
+              Servidores
+            </button>
+          )}
+          <button
+            type="button"
+            className={VIEW_TAB}
+            aria-pressed={showing === 'ports'}
+            onClick={() => setView('ports')}
+          >
+            Portas
+          </button>
+          <span className="flex-1" />
+          {showing === 'servers' && <span className="pr-1 text-[11.5px] text-muted">{summary?.text}</span>}
         </div>
-        <Scroller className="min-h-0 flex-1">
-          <ul ref={listRef} className="m-0 flex list-none flex-col gap-px p-1.5" onKeyDown={onListKey}>
-            {shown.map(row)}
-          </ul>
-        </Scroller>
+        {showing === 'servers' ? (
+          <Scroller className="min-h-0 flex-1">
+            <ul ref={listRef} className="m-0 flex list-none flex-col gap-px p-1.5" onKeyDown={onListKey}>
+              {shown.map(row)}
+            </ul>
+          </Scroller>
+        ) : (
+          <PortsList onLeave={() => setOpen(false)} />
+        )}
       </PopoverContent>
     </Popover>
   )

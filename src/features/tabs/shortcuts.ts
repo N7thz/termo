@@ -30,6 +30,7 @@ export type AppAction =
   | 'settings'
   | 'sessions'
   | 'code-review'
+  | 'problems'
   | 'new-window'
   | 'fullscreen'
   | 'shortcuts'
@@ -217,6 +218,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['mod+shift+space'],
   },
   { group: 'Terminal', label: 'Modo de cópia: selecionar pelo teclado (hjkl, w/b, v, y)', keys: ['mod+shift+x'] },
+  {
+    group: 'Terminal',
+    label: 'Marcar ou desmarcar a linha (sob o mouse, a seleção ou a última da saída)',
+    keys: ['mod+alt+k'],
+  },
+  { group: 'Terminal', label: 'Ir ao marcador anterior / próximo', keys: ['mod+alt+j', 'mod+alt+l'] },
   { group: 'Terminal', label: 'Buscar no histórico de comandos', keys: ['ctrl+r'] },
   { group: 'Terminal', label: 'Executar a sugestão de pasta 1 a 9', keys: ['alt+1'] },
   { group: 'Terminal', label: 'Ir para a lista de sugestões', keys: ['alt+arrowdown'] },
@@ -276,6 +283,13 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: ['mod+shift+g'],
     action: 'code-review',
     match: (e) => ctrlShift(e) && key(e) === 'g',
+  },
+  {
+    group: 'Janela',
+    label: 'Problemas (erros e avisos da saída)',
+    keys: ['mod+shift+m'],
+    action: 'problems',
+    match: (e) => ctrlShift(e) && key(e) === 'm',
   },
   {
     group: 'Janela',

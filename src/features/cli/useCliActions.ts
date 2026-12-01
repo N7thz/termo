@@ -5,7 +5,18 @@ import type { Settings } from '../../shared/types'
 import { planCliImport } from '../config-io/configFile'
 import type { TerminalActions } from '../context-menu/types'
 import type { TabsState } from '../tabs/tabs'
-import { type CliAction, type CliReply, type CliRequest, type CliTab, fail, formatTabs, ok, resolveTab } from './cli'
+import { viewerStore } from '../viewer/store'
+import {
+  type CliAction,
+  type CliReply,
+  type CliRequest,
+  type CliTab,
+  type Deferred,
+  fail,
+  formatTabs,
+  ok,
+  resolveTab,
+} from './cli'
 
 /** Onde entra a aba nova: perfil e posição de quem chamou, e o grupo (o id ou, vindo do `--grupo`, o nome). */
 export interface TabPlace {
@@ -95,7 +106,7 @@ export function placeFor(
   return place
 }
 
-async function perform(ctx: CliContext, a: CliAction): Promise<CliReply> {
+async function perform(ctx: CliContext, a: CliAction): Promise<CliReply | Deferred> {
   const s = ctx.state()
   switch (a.type) {
     case 'open':
@@ -147,6 +158,26 @@ async function perform(ctx: CliContext, a: CliAction): Promise<CliReply> {
       ctx.setNote(t.key, a.clear ? null : a.text, a.append)
       return ok()
     }
+    case 'diff':
+    case 'edit': {
+      // Na aba de quem chamou (ou na ativa), trazida para a frente.
+      const t = target(ctx, null, a.pty ?? null)
+      const tab = 'error' in t ? null : t.key
+      if (tab != null) ctx.activate(tab)
+      if (a.type === 'diff') {
+        viewerStore.open({ kind: 'diff', left: a.left, right: a.right }, tab)
+        return ok()
+      }
+      if (!a.wait) {
+        viewerStore.open({ kind: 'edit', path: a.path }, tab)
+        return ok()
+      }
+      return {
+        later: new Promise<CliReply>((resolve) => {
+          viewerStore.open({ kind: 'edit', path: a.path, done: (error) => resolve(error ? fail(error) : ok()) }, tab)
+        }),
+      }
+    }
     case 'configImport': {
       if (!a.file) return fail('o arquivo não foi lido')
       const plan = planCliImport(a.file, ctx.settings(), { sections: a.sections, keepMissing: a.keepMissing })
@@ -170,12 +201,17 @@ export function useCliActions(ctx: CliContext, enabled: boolean) {
     let queue = Promise.resolve()
     let unlisten: (() => void) | undefined
     let gone = false
-    const reply = (id: number, r: CliReply) => invoke('cli_reply', { id, reply: r }).catch(() => undefined)
+    const reply = (id: number, r: CliReply & { hold?: boolean }) =>
+      invoke('cli_reply', { id, reply: r }).catch(() => undefined)
     void listen<CliRequest>('cli-action', (e) => {
       const { id, ...action } = e.payload
       queue = queue.then(async () => {
         try {
-          await reply(id, await perform(ctxRef.current, action as CliAction))
+          const result = await perform(ctxRef.current, action as CliAction)
+          if ('later' in result) {
+            await reply(id, { ...ok(), hold: true })
+            void result.later.then((r) => reply(id, r))
+          } else await reply(id, result)
         } catch (err) {
           await reply(id, fail(String(err)))
         }

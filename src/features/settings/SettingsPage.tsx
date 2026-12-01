@@ -13,6 +13,7 @@ import { BackgroundSettingsSection } from '../background/BackgroundSettingsSecti
 import { ConfigTransferSection } from '../config-io/ConfigTransferSection'
 import { HighlightSettingsSection } from '../highlights/HighlightSettingsSection'
 import { ShellSettingsSection } from '../shell-profiles/ShellSettingsSection'
+import { StatusItemsSettingsSection } from '../status-items/StatusItemsSettingsSection'
 import { findTheme } from '../theme/themes'
 import { FontSettingsSection } from './FontSettingsSection'
 import { SystemSettingsSection } from './SystemSettingsSection'
@@ -43,6 +44,7 @@ const GROUPS: { id: SettingsGroupId; label: string }[] = [
   { id: 'font', label: 'Fonte' },
   { id: 'background', label: 'Imagem de fundo' },
   { id: 'highlights', label: 'Destaques' },
+  { id: 'status', label: 'Barra de status' },
   { id: 'system', label: 'Avisos e sistema' },
   { id: 'transfer', label: 'Outra máquina' },
 ]
@@ -380,6 +382,15 @@ export function SettingsPage({ settings, onChange, onClose, onOpenThemes, onOpen
               <HighlightSettingsSection
                 value={settings.highlights}
                 onChange={(highlights) => save({ highlights })}
+                switchClass={SWITCH}
+                thumbClass={THUMB}
+                inputClass={INPUT}
+              />
+            </Group>
+            <Group id="status">
+              <StatusItemsSettingsSection
+                items={settings.statusItems ?? []}
+                onChange={(statusItems) => save({ statusItems })}
                 switchClass={SWITCH}
                 thumbClass={THUMB}
                 inputClass={INPUT}

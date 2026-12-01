@@ -2,6 +2,7 @@ import type { IDecoration, IDisposable, ILink, IMarker, Terminal } from '@xterm/
 import { ipc } from '../../lib/ipc'
 import type { HighlightSettings } from '../../shared/types'
 import { openLink } from '../browser/links'
+import { openViewer } from '../viewer/store'
 import {
   type CompiledRule,
   classifyLine,
@@ -114,9 +115,12 @@ export class TerminalHighlights implements IDisposable {
   private activate(m: TextMatch, event?: MouseEvent) {
     switch (m.kind) {
       case 'file':
-        void ipc
-          .openInEditor(m.path ?? m.text, m.line, m.column, this.opts.cwd())
-          .catch((err) => this.term.write(`\r\n\x1b[33m⚠ ${String(err)}\x1b[0m\r\n`))
+        // Clique: visualizador do Termo. Ctrl+clique: VS Code.
+        if (event?.ctrlKey || event?.metaKey) {
+          void ipc
+            .openInEditor(m.path ?? m.text, m.line, m.column, this.opts.cwd())
+            .catch((err) => this.term.write(`\r\n\x1b[33m⚠ ${String(err)}\x1b[0m\r\n`))
+        } else openViewer({ path: m.path ?? m.text, line: m.line, column: m.column, cwd: this.opts.cwd() })
         return
       case 'address':
         openLink(`http://${m.text.replace('0.0.0.0', 'localhost')}`, event?.ctrlKey || event?.metaKey)

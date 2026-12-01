@@ -1,4 +1,12 @@
-export type SettingsGroupId = 'general' | 'terminal' | 'font' | 'background' | 'highlights' | 'system' | 'transfer'
+export type SettingsGroupId =
+  | 'general'
+  | 'terminal'
+  | 'font'
+  | 'background'
+  | 'highlights'
+  | 'status'
+  | 'system'
+  | 'transfer'
 
 /** Texto para comparar na busca: minúsculo, sem acento e com espaços simples ("Ação" ≈ "acao"). */
 export function normalize(text: string): string {

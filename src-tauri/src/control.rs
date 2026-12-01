@@ -73,6 +73,10 @@ pub enum Action {
         dry_run: bool,
         file: Option<crate::config_io::ImportFile>,
     },
+    /// `termo diff a b`: o visualizador de diff do Termo com dois arquivos quaisquer (caminhos absolutos).
+    Diff { left: String, right: String, pty: Option<u32> },
+    /// `termo edit [--wait] arquivo`: o editor do Termo. Com `wait`, a resposta só sai quando ele fecha.
+    Edit { path: String, wait: bool, pty: Option<u32> },
 }
 
 impl Action {
@@ -92,7 +96,7 @@ impl Action {
 
 /// Subcomandos que o argv do `Termo.exe` (instância única) reconhece.
 const SUBCOMMANDS: &[&str] =
-    &["open", "run", "claude", "split", "tabs", "send", "focus", "close", "title", "nota", "note", "config"];
+    &["open", "run", "claude", "split", "tabs", "send", "focus", "close", "title", "nota", "note", "config", "diff", "edit"];
 
 /// Seções do `termo config import --only`: o nome em português ou o id da interface (`configFile.ts`).
 const CONFIG_SECTIONS: &[(&str, &str)] = &[
@@ -160,6 +164,51 @@ fn parse_config(rest: &[String], cwd: &Path) -> Result<Action, String> {
     }
     let t = target.ok_or("faltou o arquivo: termo config import <arquivo>")?;
     Ok(Action::ConfigImport { path: strip_verbatim(&cwd.join(t)), sections, keep_missing, dry_run, file: None })
+}
+
+/// `termo diff a b` e `termo edit [--wait] arquivo`. `--pty` é o terminal que chamou: a tela abre na aba dele.
+fn parse_file(command: &str, rest: &[String], cwd: &Path) -> Result<Action, String> {
+    let usage = if command == "diff" { "uso: termo diff <arquivo> <arquivo>" } else { "uso: termo edit [--wait] <arquivo>" };
+    let (mut files, mut wait, mut pty, mut options) = (Vec::new(), false, None, true);
+    let mut it = rest.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--pty" if options => {
+                let raw = it.next().ok_or("--pty precisa do número do terminal")?;
+                pty = Some(raw.parse().map_err(|_| format!("--pty inválido: {raw}"))?);
+            }
+            "--wait" | "-w" if options && command == "edit" => wait = true,
+            "--" if options => options = false,
+            s if options && s.starts_with('-') => return Err(format!("opção desconhecida: {s}")),
+            s => files.push(s),
+        }
+    }
+    match (command, files.as_slice()) {
+        ("diff", [left, right]) => Ok(Action::Diff { left: existing_file(left, cwd)?, right: existing_file(right, cwd)?, pty }),
+        ("edit", [path]) => Ok(Action::Edit { path: editable_file(path, cwd)?, wait, pty }),
+        _ => Err(usage.into()),
+    }
+}
+
+fn existing_file(target: &str, cwd: &Path) -> Result<String, String> {
+    let path = cwd.join(target);
+    let path = std::fs::canonicalize(&path).map_err(|_| format!("arquivo não encontrado: {}", path.display()))?;
+    if !path.is_file() {
+        return Err(format!("não é um arquivo: {}", path.display()));
+    }
+    Ok(strip_verbatim(&path))
+}
+
+/// Como [`existing_file`], mas o arquivo pode ainda não existir (a pasta dele precisa).
+fn editable_file(target: &str, cwd: &Path) -> Result<String, String> {
+    let path = cwd.join(target);
+    if path.exists() {
+        return existing_file(target, cwd);
+    }
+    let missing = || format!("pasta não encontrada para {}", path.display());
+    let name = path.file_name().ok_or_else(missing)?;
+    let parent = std::fs::canonicalize(path.parent().ok_or_else(missing)?).map_err(|_| missing())?;
+    Ok(strip_verbatim(&parent.join(name)))
 }
 
 /// Opções de grupo das abas novas, em `rest[*i]`: `--grupo`/`--group`/`-g <nome>` e `--pty <n>`. Avança `i` e
@@ -374,6 +423,7 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
             }
         }
         "config" => parse_config(rest, cwd),
+        "diff" | "edit" => parse_file(first, rest, cwd),
         // `termo .`, `termo D:\projeto`: abre aba na pasta, como o `code .`.
         a if !a.starts_with('-') && rest.is_empty() && cwd.join(a).is_dir() => {
             Ok(Action::Open { cwd: dir(Some(a), cwd)?, shell: None, split: false, group: None, pty: None })
@@ -424,11 +474,14 @@ pub struct Reply {
     pub output: String,
     #[serde(default)]
     pub error: String,
+    /// A interface avisa que aceitou o pedido e a resposta de verdade vem depois (`edit --wait`).
+    #[serde(default, skip_serializing)]
+    pub hold: bool,
 }
 
 impl Reply {
     fn err(error: impl Into<String>) -> Self {
-        Reply { ok: false, output: String::new(), error: error.into() }
+        Reply { ok: false, error: error.into(), ..Reply::default() }
     }
 }
 
@@ -449,8 +502,17 @@ pub struct Pending {
 /// Resposta da interface a um `cli-action`.
 #[tauri::command]
 pub fn cli_reply(pending: tauri::State<'_, Arc<Pending>>, id: u64, reply: Reply) {
-    if let Some(tx) = pending.waiting.lock().unwrap().remove(&id) {
+    let mut waiting = pending.waiting.lock().unwrap();
+    let tx = if reply.hold { waiting.get(&id).cloned() } else { waiting.remove(&id) };
+    if let Some(tx) = tx {
         let _ = tx.send(reply);
+    }
+}
+
+/// A janela principal recarregou: quem esperava (um `edit --wait`) não vai mais ter resposta.
+pub fn reset(app: &AppHandle) {
+    if let Some(pending) = app.try_state::<Arc<Pending>>() {
+        pending.waiting.lock().unwrap().clear();
     }
 }
 
@@ -474,6 +536,12 @@ fn dispatch(app: &AppHandle, action: &Action) -> Reply {
                 Err(e) => Reply::err(e),
             };
         }
+        // O editor só grava o que foi pedido por aqui.
+        Action::Edit { path, .. } => {
+            if let Some(grants) = app.try_state::<crate::viewer::EditGrants>() {
+                grants.grant(Path::new(path));
+            }
+        }
         _ => {}
     }
     let Some(pending) = app.try_state::<Arc<Pending>>().map(|s| Arc::clone(&s)) else {
@@ -489,9 +557,13 @@ fn dispatch(app: &AppHandle, action: &Action) -> Reply {
         pending.waiting.lock().unwrap().remove(&id);
         return Reply::err(format!("não foi possível falar com a janela: {e}"));
     }
-    let reply = rx.recv_timeout(REPLY_TIMEOUT);
+    let mut reply = rx.recv_timeout(REPLY_TIMEOUT).map_err(|_| "a janela do Termo não respondeu");
+    if reply.as_ref().is_ok_and(|r| r.hold) {
+        // Sem prazo: quem decide é a pessoa, fechando o editor.
+        reply = rx.recv().map_err(|_| "o Termo recarregou antes de o editor ser fechado");
+    }
     pending.waiting.lock().unwrap().remove(&id);
-    reply.unwrap_or_else(|_| Reply::err("a janela do Termo não respondeu"))
+    reply.unwrap_or_else(Reply::err)
 }
 
 /// Argv do `Termo.exe` repassado pela instância única. Devolve `false` se não é subcomando
@@ -528,7 +600,7 @@ fn config_export(app: &AppHandle, path: Option<&str>, force: bool) -> Reply {
             .map(|written| format!("exportado em {}", written.display())),
     };
     match result {
-        Ok(output) => Reply { ok: true, output, error: String::new() },
+        Ok(output) => Reply { ok: true, output, ..Reply::default() },
         Err(e) => Reply::err(e),
     }
 }
@@ -546,6 +618,8 @@ fn action_name(a: &Action) -> &'static str {
         Action::Note { .. } => "note",
         Action::ConfigExport { .. } => "config export",
         Action::ConfigImport { .. } => "config import",
+        Action::Diff { .. } => "diff",
+        Action::Edit { .. } => "edit",
     }
 }
 
@@ -904,6 +978,30 @@ mod tests {
                 "keepMissing": true, "dryRun": false, "file": null
             })
         );
+    }
+
+    #[test]
+    fn diff_and_edit() {
+        let full = |f: &str| strip_verbatim(&std::fs::canonicalize(f).unwrap());
+        assert_eq!(
+            parse(&args(&["diff", "--pty", "2", "Cargo.toml", "build.rs"]), &here()).unwrap(),
+            Action::Diff { left: full("Cargo.toml"), right: full("build.rs"), pty: Some(2) }
+        );
+        assert_eq!(
+            parse(&args(&["edit", "--wait", "Cargo.toml"]), &here()).unwrap(),
+            Action::Edit { path: full("Cargo.toml"), wait: true, pty: None }
+        );
+        // Arquivo que ainda não existe, numa pasta que existe; `--` libera nomes com `-`.
+        assert_eq!(
+            parse(&args(&["edit", "-w", "--", "-novo.txt"]), &here()).unwrap(),
+            Action::Edit { path: format!(r"{}\-novo.txt", here_str()), wait: true, pty: None }
+        );
+        assert!(parse(&args(&["edit", "nao-existe/x.txt"]), &here()).is_err());
+        assert!(parse(&args(&["edit", "src"]), &here()).unwrap_err().contains("não é um arquivo"));
+        assert!(parse(&args(&["edit"]), &here()).unwrap_err().starts_with("uso:"));
+        assert!(parse(&args(&["diff", "Cargo.toml"]), &here()).unwrap_err().starts_with("uso:"));
+        assert!(parse(&args(&["diff", "Cargo.toml", "nao-existe"]), &here()).is_err());
+        assert!(parse(&args(&["diff", "--wait", "a", "b"]), &here()).is_err());
     }
 
     #[test]

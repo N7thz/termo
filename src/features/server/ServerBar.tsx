@@ -1,5 +1,6 @@
 import { CircleX, ExternalLink, RotateCcw, Square, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { PortOwner } from '../ports/PortOwner'
 import { chip } from '../terminal/ContextBar'
 import { displayUrl, type ServerInfo, statusLabel, statusTone, uptimeLabel } from './server'
 
@@ -140,6 +141,8 @@ export function ServerBar({ info, fontFamily, fontSize, onOpen, onRestart, onSto
       {info.upSince != null && !starting && !settled && (
         <span className={`flex-none text-muted ${label}`}>{uptimeLabel(now - info.upSince)}</span>
       )}
+
+      {info.status === 'port-busy' && info.busyPort != null && <PortOwner port={info.busyPort} />}
 
       <span className="min-w-2 flex-1" />
 

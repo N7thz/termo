@@ -8,6 +8,7 @@
  * nesta máquina podem ficar de fora.
  */
 import type { Profile, SavedLayout, Settings, Workflow } from '../../shared/types'
+import { mergeImported, type StatusItem } from '../status-items/statusItems'
 import type { TerminalScheme } from '../theme/derive'
 
 /** O que `config_import_read` devolve. */
@@ -31,6 +32,7 @@ export type SectionId =
   | 'profiles'
   | 'workflows'
   | 'layouts'
+  | 'statusItems'
   | 'system'
   | 'keybindings'
 
@@ -78,6 +80,7 @@ export const SECTIONS: Section[] = [
   { id: 'profiles', label: 'Perfis', keys: ['profiles'] },
   { id: 'workflows', label: 'Workflows', keys: ['workflows'] },
   { id: 'layouts', label: 'Layouts salvos', keys: ['layouts'] },
+  { id: 'statusItems', label: 'Itens da barra de status', keys: ['statusItems'] },
   { id: 'system', label: 'Avisos e sistema', keys: ['notifications', 'globalHotkey', 'tray', 'autoUpdate'] },
   { id: 'keybindings', label: 'Atalhos de teclado', keys: ['keybindings'] },
 ]
@@ -179,6 +182,18 @@ export function previewImport(file: ImportFile, current: Settings, dropMissing: 
         const r = mergeList(current.workflows, incoming, (a, b) => sameName(a.name, b.name))
         if (r.added || r.replaced) patch.workflows = r.list
         summary = listSummary(r.added, r.replaced, ['workflow', 'workflows'])
+      }
+    } else if (section.id === 'statusItems') {
+      const incoming = listOf<StatusItem>(src.statusItems, (i) => hasText(i, 'id') && hasText(i, 'command'))
+      if (incoming) {
+        const mine = current.statusItems ?? []
+        const list = mergeImported(mine, incoming)
+        const added = list.length - mine.length
+        const replaced = mine.filter((m, i) => !same(m, list[i])).length
+        if (added || replaced) patch.statusItems = list
+        summary = listSummary(added, replaced, ['item', 'itens'])
+        // O comando roda sozinho: o que veio de fora só liga depois de a pessoa olhar.
+        if (summary && list.some((i) => !i.enabled)) summary += ' (entram desligados)'
       }
     } else if (section.id === 'layouts') {
       const incoming = listOf<SavedLayout>(src.layouts, (l) => hasText(l, 'name') && Array.isArray(l.tabs))

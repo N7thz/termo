@@ -1,4 +1,5 @@
 import type { AgentState } from '../features/agent-status/agentState'
+import type { StatusItem } from '../features/status-items/statusItems'
 import type { TerminalScheme } from '../features/theme/derive'
 
 export type SessionKind = 'shell' | 'claude'
@@ -62,6 +63,8 @@ export interface Settings {
   stickyCommand: boolean
   /** Esquemas de cores importados de outros terminais (ids `custom-...`); até 50. */
   customThemes: TerminalScheme[]
+  /** Itens próprios da barra de status (um comando rodado de tempos em tempos); até 10. */
+  statusItems: StatusItem[]
 }
 
 /** Um conjunto de abas e painéis guardado para abrir com um clique. */

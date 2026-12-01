@@ -309,6 +309,16 @@ impl PtyManager {
         kids.len()
     }
 
+    /// Shells abertos (id, janela dona e pid), para o painel de portas achar a aba de cada processo.
+    pub fn shells(&self) -> Vec<crate::ports::TabShell> {
+        self.sessions
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|(id, s)| s.pid.map(|pid| crate::ports::TabShell { id: *id, owner: s.owner.clone(), pid }))
+            .collect()
+    }
+
     /// Mata as sessões de uma janela (recarregou, travou ou fechou).
     pub fn kill_owner(&self, owner: &str) {
         let ids: Vec<u32> = self.sessions.lock().unwrap().iter().filter(|(_, s)| s.owner == owner).map(|(id, _)| *id).collect();

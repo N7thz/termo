@@ -32,6 +32,9 @@ import { TabAlert, type TabAlertState } from './features/notifications/TabAlert'
 import { useInbox } from './features/notifications/useInbox'
 import { useNotifier } from './features/notifications/useNotifier'
 import { CommandPalette } from './features/palette/CommandPalette'
+import { connectPortTabs, OPEN_PORTS_EVENT } from './features/ports/tabs'
+import { OPEN_PROBLEMS_EVENT } from './features/problems/ProblemsPanel'
+import { reportProblems } from './features/problems/store'
 import {
   createProfile,
   PROFILE_COLORS,
@@ -80,11 +83,13 @@ import {
   visibleGroups,
   visibleTabs,
 } from './features/tabs/tabs'
+import { familyOfShell } from './features/tasks/tasks'
 import { type Progress, taskbarProgress } from './features/terminal/programOsc'
 import { TerminalView } from './features/terminal/TerminalView'
 import { ThemesPage } from './features/theme/ThemesPage'
 import { setCustomThemes } from './features/theme/themes'
 import { useTheme } from './features/theme/useTheme'
+import { ViewerHost } from './features/viewer/ViewerHost'
 import { useTrayActions } from './features/tray/useTrayActions'
 import { requestUpdateCheck, UpdateButton } from './features/updater/UpdateButton'
 import { UsageBattery } from './features/usage-battery/UsageBattery'
@@ -609,6 +614,11 @@ export function App() {
       window.setTimeout(() => terminalActions.current.get(key)?.server?.(action), 60)
     } else terminalActions.current.get(key)?.server?.(action)
   }
+  // Painel de portas e "porta ocupada": de que aba é o processo.
+  connectPortTabs((ptyId) => {
+    const t = sessionTabs.find((x) => terminalActions.current.get(x.key)?.ptyId?.() === ptyId)
+    return t ? { key: t.key, label: `aba ${t.num} · ${t.title}` } : null
+  }, focusTab)
   // Conversas, git e coord das abas: o painel de Sessões, os selos da lateral e o contador da barra inferior.
   const sessionBoard = useBoard(sessionTabs, showSessions)
   /**
@@ -894,6 +904,10 @@ export function App() {
         return void requestAnimationFrame(() => term?.quickSelect?.())
       case 'copy-mode':
         return void requestAnimationFrame(() => term?.copyMode?.())
+      case 'bookmark':
+        return term?.bookmark?.('toggle')
+      case 'bookmarks-clear':
+        return term?.bookmark?.('clear')
       case 'fix-last-error':
         return term?.fixLastError?.()
       case 'new-shell':
@@ -1002,6 +1016,8 @@ export function App() {
           return setShowSessions((v) => !v)
         case 'code-review':
           return setShowReview((v) => !v)
+        case 'problems':
+          return void window.dispatchEvent(new Event(OPEN_PROBLEMS_EVENT))
         case 'fullscreen':
           return void toggleFullscreen()
         case 'shortcuts':
@@ -1360,6 +1376,9 @@ export function App() {
                             const notice = seen ? null : serverNotice(prev, info)
                             if (notice) inbox.program(tab.key, tab.label ?? tab.title, notice.title, notice.body)
                           }}
+                          onProblems={(group) =>
+                            reportProblems(tab.key, `aba ${tab.key} · ${tab.label ?? tab.title}`, group)
+                          }
                           onClaudeSession={(sid) =>
                             setClaudeSessions((m) => {
                               if ((m.get(tab.key) ?? null) === sid) return m
@@ -1509,6 +1528,8 @@ export function App() {
                       onView={setSessionsView}
                     />
                   )}
+                  {/* Visualizador, editor e termo diff, sobre o terminal da aba que abriu. */}
+                  <ViewerHost tabs={state.tabs} active={state.active} fontFamily={settings.fontFamily} colors={diffColors} />
                   {showThemes && (
                     <ThemesPage
                       value={settings.theme}
@@ -1548,6 +1569,14 @@ export function App() {
                   servers={tabServers}
                   onServerTab={focusTab}
                   onServerAction={serverAction}
+                  statusItems={settings.statusItems}
+                  onStatusCommand={
+                    tabs.find((t) => t.key === state.active)?.kind === 'shell'
+                      ? (command) => sendWorkflow(command, true)
+                      : undefined
+                  }
+                  onProblemTab={focusTab}
+                  onFixProblems={(text, dir) => sendToClaude(text, true, dir)}
                 />
               )}
             </div>
@@ -1601,7 +1630,20 @@ export function App() {
               tabs={state.tabs}
               active={state.active}
               info={workspace.info}
+              taskShell={(() => {
+                const t = tabs.find((x) => x.key === state.active)
+                return t?.kind === 'shell' ? familyOfShell(t.shell ?? settings.defaultShell) : null
+              })()}
+              onRunTask={(command) => sendWorkflow(command, true)}
               actions={[
+                {
+                  id: 'ports',
+                  label: 'Portas em escuta (processos, abrir, encerrar)',
+                  run: () => {
+                    if (!layout.statusBar) updateSettings({ layout: { ...layout, statusBar: true } })
+                    window.setTimeout(() => window.dispatchEvent(new Event(OPEN_PORTS_EVENT)), 80)
+                  },
+                },
                 { id: 'new-shell', label: 'Nova aba', keys: keysFor('new-shell'), run: () => openTab('shell') },
                 {
                   id: 'new-claude',
@@ -1647,6 +1689,22 @@ export function App() {
                       state.active != null ? terminalActions.current.get(state.active)?.copyMode?.() : undefined,
                     ),
                 },
+                ...(
+                  [
+                    ['toggle', 'Marcadores: marcar ou desmarcar a última linha da saída', 'mod+alt+k'],
+                    ['next', 'Marcadores: ir ao próximo', 'mod+alt+l'],
+                    ['prev', 'Marcadores: ir ao anterior', 'mod+alt+j'],
+                    ['clear', 'Marcadores: limpar os desta aba', undefined],
+                  ] as const
+                ).map(([op, label, keys]) => ({
+                  id: `bookmark-${op}`,
+                  label,
+                  keys,
+                  run: () =>
+                    requestAnimationFrame(() =>
+                      state.active != null ? terminalActions.current.get(state.active)?.bookmark?.(op) : undefined,
+                    ),
+                })),
                 {
                   id: 'quick-select',
                   label: 'Seleção rápida: copiar URL, caminho, hash ou número da tela',
@@ -1668,6 +1726,13 @@ export function App() {
                   label: showReview ? 'Fechar a revisão de código' : 'Revisão de código',
                   keys: keysFor('code-review'),
                   run: () => setShowReview((v) => !v),
+                },
+                {
+                  id: 'problems',
+                  label: 'Problemas: erros e avisos da saída das abas',
+                  keys: keysFor('problems'),
+                  // Depois de a paleta fechar: o painel abre preso ao botão da barra inferior.
+                  run: () => window.setTimeout(() => window.dispatchEvent(new Event(OPEN_PROBLEMS_EVENT)), 0),
                 },
                 {
                   id: 'sessions',

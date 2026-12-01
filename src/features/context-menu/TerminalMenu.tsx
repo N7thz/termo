@@ -15,6 +15,7 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
   const [hasSelection, setHasSelection] = useState(false)
   const [ready, setReady] = useState(false)
   const [hasFailure, setHasFailure] = useState(false)
+  const [bookmarks, setBookmarks] = useState(0)
   const areaRef = useRef<HTMLDivElement>(null)
 
   return (
@@ -25,6 +26,7 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
         setReady(Boolean(a))
         setHasSelection(a?.hasSelection() ?? false)
         setHasFailure(a?.hasFailure?.() ?? false)
+        setBookmarks(a?.bookmarkCount?.() ?? 0)
       }}
       onAction={(value) => onAction(value as TerminalMenuAction)}
     >
@@ -64,6 +66,14 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
         <MenuItem className={menuItem} value="copy-mode" shortcut="mod+shift+x" disabled={!ready}>
           Modo de cópia…
         </MenuItem>
+        <MenuItem className={menuItem} value="bookmark" shortcut="mod+alt+k" disabled={!ready}>
+          Marcar ou desmarcar esta linha
+        </MenuItem>
+        {bookmarks > 0 && (
+          <MenuItem className={menuItem} value="bookmarks-clear">
+            Limpar {bookmarks === 1 ? 'o marcador' : `os ${bookmarks} marcadores`}
+          </MenuItem>
+        )}
         {hasFailure && (
           <>
             <MenuSeparator className={menuSeparator} />

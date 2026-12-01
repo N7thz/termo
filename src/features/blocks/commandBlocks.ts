@@ -2,6 +2,7 @@ import type { IDecoration, IDisposable, IMarker, Terminal } from '@xterm/xterm'
 import { blocksToMarkdown, type ExportBlock } from './blockExport'
 import { type BlockKeyAction, extendFocus, stepSelection } from './blockNav'
 import { decodeCommand, findImagePaths, formatDuration, joinRows, stickyIndex, tail } from './blocks'
+import { dataLabel, detectData } from './dataView'
 import './commandBlocks.css'
 
 /**
@@ -29,6 +30,8 @@ export interface CommandBlock {
   cwd: string | null
   /** Imagens citadas no comando ou na saída que existem (caminhos absolutos). */
   images: string[]
+  /** A saída é JSON, CSV ou tabela do PowerShell: o rótulo do botão que a mostra como dados. */
+  data: string | null
 }
 
 export interface BlockCallbacks {
@@ -55,6 +58,18 @@ export interface BlockCallbacks {
   sendToClaude?: (blocks: ExportBlock[]) => void
   /** Abre o menu de exportar os blocos (junto do botão clicado, ou no canto com `null`). */
   exportBlocks?: (blocks: ExportBlock[], anchor: HTMLElement | null) => void
+  /** Mostra a saída como árvore JSON ou tabela (DataViewer.tsx). */
+  viewData?: (block: { command: string; output: string }) => void
+  /** Um comando terminou: as linhas lógicas da saída, com a linha do buffer de cada uma (painel de Problemas). */
+  finished?: (block: FinishedBlock) => void
+}
+
+/** O que `finished` recebe: a saída linha a linha, cada uma com a linha do buffer onde começa. */
+export interface FinishedBlock {
+  command: string
+  exitCode: number | null
+  cwd: string | null
+  lines: { text: string; line: number }[]
 }
 
 /** O que o cabeçalho fixo do comando mostra (veja `stickyAt`). */
@@ -75,6 +90,8 @@ export const SAVE_WORKFLOW_EVENT = 'termo:save-workflow'
 const MAX_BLOCKS = 300
 
 const ICON = {
+  table:
+    '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M2 6.5h12M6.5 6.5v7" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
   ok: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   fail: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   copy: '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
@@ -291,6 +308,7 @@ export class CommandBlocks implements IDisposable {
       end: null,
       cwd: this.cb.cwd?.() ?? null,
       images: [],
+      data: null,
     }
     this.pendingCommand = ''
   }
@@ -323,6 +341,10 @@ export class CommandBlocks implements IDisposable {
       this.disposeBlock(block)
       return
     }
+    if (this.cb.viewData) {
+      const view = detectData(this.outputOf(block))
+      block.data = view ? dataLabel(view) : null
+    }
     this.blocks.push(block)
     while (this.blocks.length > MAX_BLOCKS) {
       const old = this.blocks.shift()
@@ -330,6 +352,30 @@ export class CommandBlocks implements IDisposable {
     }
     this.render(block)
     this.lookForImages(block)
+    this.cb.finished?.({
+      command: block.command,
+      exitCode: block.exitCode,
+      cwd: block.cwd,
+      lines: this.outputLines(block),
+    })
+  }
+
+  /** Linhas lógicas da saída (as quebradas pelo terminal juntadas), com a linha do buffer onde cada uma começa. */
+  private outputLines(b: CommandBlock): { text: string; line: number }[] {
+    const buf = this.term.buffer.normal
+    const from = b.output.line
+    const to = b.end?.line ?? buf.length
+    const out: { text: string; line: number }[] = []
+    if (from < 0 || to < from) return out
+    for (let y = from; y < to; y++) {
+      const row = buf.getLine(y)
+      if (!row) continue
+      const text = row.translateToString(true)
+      const last = out[out.length - 1]
+      if (row.isWrapped && last) last.text += text
+      else out.push({ text, line: y })
+    }
+    return out
   }
 
   private outputOf(b: CommandBlock): string {
@@ -370,11 +416,13 @@ export class CommandBlocks implements IDisposable {
 
     // Status, duração e botões, à direita da linha do prompt.
     const images = b.images.length > 0 && this.cb.showImages ? 6 : 0
+    const data = b.data && this.cb.viewData ? 8 : 0
     const width = Math.min(
       this.term.cols,
       (failed && this.cb.explain ? 30 : 20) +
         (failed && this.cb.fixWithClaude ? 11 : 0) +
         images +
+        data +
         (this.cb.filter ? 3 : 0) +
         (this.cb.saveWorkflow ? 3 : 0) +
         (this.cb.sendToClaude ? 3 : 0) +
@@ -430,6 +478,24 @@ export class CommandBlocks implements IDisposable {
       el.addEventListener('click', (e) => {
         e.stopPropagation()
         show(b.images, el)
+      })
+      box.append(el)
+    }
+    // Saída que é dado (JSON, CSV, tabela do PowerShell): botão sempre à vista, como o das imagens.
+    const viewData = this.cb.viewData
+    if (b.data && viewData) {
+      const el = document.createElement('button')
+      el.type = 'button'
+      el.className = 'termo-block-button termo-block-images'
+      el.innerHTML = ICON.table
+      const text = document.createElement('span')
+      text.textContent = b.data.includes('JSON') ? 'JSON' : 'Tabela'
+      el.append(text)
+      el.title = b.data
+      el.setAttribute('aria-label', b.data)
+      el.addEventListener('click', (e) => {
+        e.stopPropagation()
+        viewData({ command: b.command, output: this.outputOf(b) })
       })
       box.append(el)
     }

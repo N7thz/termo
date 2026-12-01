@@ -6,6 +6,7 @@ import { BranchPicker } from '../git-branch/BranchPicker'
 import { NodePicker } from '../node-version/NodePicker'
 import { ScriptsMenu } from '../node-version/ScriptsMenu'
 import type { NodeInfo } from '../node-version/types'
+import { TasksMenu } from '../tasks/TasksMenu'
 
 interface Props {
   cwd: string | null
@@ -50,6 +51,16 @@ export function ContextBar({ cwd, git, node, theme, fontFamily, fontSize, idle, 
           color={green}
           className={`${chip} text-text`}
           family={family}
+          canRun={idle}
+          onRun={onRun}
+        />
+      )}
+      {!wsl && (
+        <TasksMenu
+          cwd={cwd}
+          family={family}
+          color={green}
+          className={`${chip} text-text`}
           canRun={idle}
           onRun={onRun}
         />

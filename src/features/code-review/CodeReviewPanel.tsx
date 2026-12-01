@@ -5,52 +5,41 @@ import {
   ChevronsUpDown,
   ExternalLink,
   FileDiff as FileDiffIcon,
+  GitBranch,
   GitCommitHorizontal,
   ListTree,
   LoaderCircle,
-  MessageSquarePlus,
   RefreshCw,
   Send,
   Sparkles,
   Square,
   SquareCheck,
   SquareMinus,
-  Trash2,
   Undo2,
   WrapText,
   X,
 } from 'lucide-react'
-import {
-  type CSSProperties,
-  Fragment,
-  type KeyboardEvent,
-  type RefObject,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from 'react'
+import { type CSSProperties, type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { SkeletonRows } from '../../lib/Skeleton'
 import { ResizeEdge, useStoredWidth } from '../layout/ResizeEdge'
+import { DiffView } from './DiffView'
 import {
   type ChangedFile,
   commentsPrompt,
-  type DiffLine,
   type FileDiff,
-  lineKey,
-  lineSegments,
   parseDiff,
   type ReviewComment,
   type ReviewStatus,
   reviewPrompt,
-  type Segment,
   STATUS_LABEL,
   STATUS_LETTER,
   type Staged,
   splitPath,
 } from './diff'
+import { HistoryView } from './HistoryView'
+import { iconButton, primaryButton, textButton } from './styles'
 
 // Largura arrastável pela borda esquerda (o padrão é perto do antigo min(640px, 46%)).
 const PANEL_DEFAULT = 560
@@ -73,17 +62,8 @@ interface Props {
 
 /** Arquivos com mais linhas que isso abrem recolhidos e mostram o diff só sob pedido. */
 const AUTO_EXPAND_MAX_FILES = 8
-/** Linhas desenhadas de uma vez em diffs enormes (o resto aparece em "mostrar tudo"). */
-const RENDER_LINES = 2500
 /** Altura do cabeçalho fixo de cada arquivo: a navegação por trechos para logo abaixo dele. */
 const FILE_HEADER = 32
-
-const iconButton =
-  'inline-grid size-7 flex-none place-items-center rounded-md text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 aria-pressed:bg-surface-hover aria-pressed:text-text'
-const textButton =
-  'inline-flex h-7 flex-none items-center gap-1.5 rounded-md px-2 text-[12px] text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40 aria-pressed:bg-surface-hover aria-pressed:text-text'
-const primaryButton =
-  'inline-flex h-7 flex-none items-center justify-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-on-accent hover:bg-accent/90 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-40'
 
 /** Preferência simples do painel guardada no navegador (quebra de linha, índice, dica vista). */
 function useStoredFlag(key: string, fallback: boolean) {
@@ -125,7 +105,7 @@ function jump(scroller: HTMLElement | null, selector: string, dir: 1 | -1, offse
  * Painel de code review ao lado do terminal, no estilo do Warp: os arquivos alterados do repositório da aba
  * com o diff de cada um (palavras alteradas em destaque), índice, stage por arquivo ou de tudo, descartar,
  * abrir no editor, comentar linhas e mandar ao Claude Code, e commitar com a mensagem escrita ou pedida ao
- * Claude.
+ * Claude. A outra vista, Histórico (HistoryView.tsx), mostra os commits e os stashes.
  */
 export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClose, onSendToClaude }: Props) {
   const [status, setStatus] = useState<ReviewStatus | null>(null)
@@ -139,6 +119,10 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
   /** Arquivos abertos ou fechados à mão; o resto segue o padrão (abertos quando são poucos). */
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
   const scroller = useRef<HTMLDivElement>(null)
+  const [history, setHistory] = useStoredFlag('termo.reviewHistory', false)
+  const [allBranches, setAllBranches] = useStoredFlag('termo.reviewAllBranches', false)
+  /** Atualizar relê também o histórico. */
+  const [refresh, setRefresh] = useState(0)
 
   const load = useCallback(async () => {
     if (!cwd) return
@@ -212,7 +196,7 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
       onClose()
       return
     }
-    if (e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return
+    if (history || e.ctrlKey || e.altKey || e.metaKey || isTyping(e.target)) return
     const key = e.key.toLowerCase()
     if (key === 'j' || key === 'k') jump(scroller.current, '[data-file]', key === 'j' ? 1 : -1, 0)
     else if (key === 'n' || key === 'p') jump(scroller.current, '[data-hunk]', key === 'n' ? 1 : -1, FILE_HEADER)
@@ -248,9 +232,21 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
       />
       <header className="flex h-10 flex-none items-center gap-1 border-b border-hairline pr-1.5 pl-2.5">
         <FileDiffIcon aria-hidden size={14} className="mr-1 flex-none text-muted" />
-        <h2 className="m-0 flex min-w-0 flex-1 items-baseline gap-2 text-[13px] font-semibold">
-          Revisão de código
-          {status && (
+        <h2 className="sr-only">Revisão de código</h2>
+        {/* biome-ignore lint/a11y/useSemanticElements: um fieldset mudaria o desenho do cabeçalho */}
+        <div role="group" aria-label="O que mostrar" className="flex flex-none gap-0.5">
+          <Button className={textButton} aria-pressed={!history} onClick={() => setHistory(false)}>
+            Alterações
+          </Button>
+          <Button className={textButton} aria-pressed={history} onClick={() => setHistory(true)}>
+            Histórico
+          </Button>
+        </div>
+        <p className="m-0 flex min-w-0 flex-1 items-baseline gap-2 pl-1.5">
+          {status && history && (
+            <span className="truncate text-[11.5px] text-muted">{status.branch ?? 'sem branch'}</span>
+          )}
+          {status && !history && (
             <span className="truncate text-[11.5px] font-normal text-muted">
               {status.branch ?? 'sem branch'} · {files.length} {files.length === 1 ? 'arquivo' : 'arquivos'}{' '}
               <span className="font-mono tabular-nums">
@@ -259,7 +255,7 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
               </span>
             </span>
           )}
-        </h2>
+        </p>
         <Button
           className={iconButton}
           aria-label="Quebrar as linhas longas"
@@ -269,7 +265,15 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
         >
           <WrapText aria-hidden size={14} />
         </Button>
-        <Button className={iconButton} aria-label="Atualizar" title="Atualizar" onClick={() => void load()}>
+        <Button
+          className={iconButton}
+          aria-label="Atualizar"
+          title="Atualizar"
+          onClick={() => {
+            setRefresh((n) => n + 1)
+            void load()
+          }}
+        >
           <RefreshCw aria-hidden size={13} className={loading ? 'animate-spin motion-reduce:animate-none' : ''} />
         </Button>
         <Button className={iconButton} aria-label="Fechar a revisão" title="Fechar (Esc)" onClick={onClose}>
@@ -277,7 +281,31 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
         </Button>
       </header>
 
-      {files.length > 0 && (
+      {history && (
+        <div className="flex flex-none items-center gap-0.5 border-b border-hairline px-1.5 py-1">
+          <Button
+            className={textButton}
+            aria-pressed={allBranches}
+            title="Mostra os commits de todas as branches e tags, não só os da branch atual"
+            onClick={() => setAllBranches(!allBranches)}
+          >
+            <GitBranch aria-hidden size={13} /> Todas as branches
+          </Button>
+        </div>
+      )}
+      {history && (
+        <HistoryView
+          cwd={cwd}
+          version={`${version}:${refresh}`}
+          active={open}
+          all={allBranches}
+          wrap={wrap}
+          fontFamily={fontFamily}
+          onWorktreeChange={() => void load()}
+        />
+      )}
+
+      {!history && files.length > 0 && (
         <div className="flex flex-none items-center gap-0.5 border-b border-hairline px-1.5 py-1">
           <Button
             className={textButton}
@@ -309,7 +337,7 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
         </div>
       )}
 
-      <Scroller viewportRef={scroller} className="min-h-0 flex-1">
+      <Scroller viewportRef={scroller} className={history ? 'hidden' : 'min-h-0 flex-1'}>
         <div>
           {error && (
             <p className="m-2.5 rounded-lg border border-border bg-surface p-2.5 text-[12px] text-muted" role="alert">
@@ -363,7 +391,7 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
         </div>
       </Scroller>
 
-      {comments.length > 0 && (
+      {!history && comments.length > 0 && (
         <div className="flex flex-none items-center gap-1 border-t border-hairline py-1 pr-1.5 pl-2.5">
           <span className="flex-1 text-[12px] text-muted">
             {comments.length} {comments.length === 1 ? 'comentário' : 'comentários'}
@@ -377,7 +405,7 @@ export function CodeReviewPanel({ open, cwd, version, colors, fontFamily, onClos
         </div>
       )}
 
-      {root && files.length > 0 && (
+      {!history && root && files.length > 0 && (
         <CommitBox root={root} files={files} onError={setError} onDone={() => void load()} scroller={scroller} />
       )}
     </aside>
@@ -539,8 +567,6 @@ function FileSection({
   const [diff, setDiff] = useState<FileDiff | null>(null)
   const [diffError, setDiffError] = useState<string | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const [editing, setEditing] = useState<string | null>(null)
-  const [showAll, setShowAll] = useState(false)
   const { dir, name } = splitPath(file.path)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: recarrega quando o arquivo ou o repositório muda
@@ -561,7 +587,6 @@ function FileSection({
   }, [open, expanded, root, file.path, file.added, file.removed, file.staged, version])
 
   const hunks = diff && !diff.binary ? parseDiff(diff.diff) : []
-  let budget = showAll ? Number.POSITIVE_INFINITY : RENDER_LINES
   const firstLine = hunks[0]?.lines.find((l) => l.newNo != null)?.newNo ?? 1
   // Arquivo novo é todo verde: o fundo fica mais leve para a cor não perder o sentido.
   const whole = file.status === 'untracked' || file.status === 'added'
@@ -654,215 +679,17 @@ function FileSection({
       </div>
 
       {expanded && (
-        <div className={`pb-1.5 text-[12px]/[1.55] ${wrap ? '' : 'overflow-x-auto'}`} style={{ fontFamily }}>
-          {diffError && <p className="m-0 px-3 py-2 font-sans text-muted">{diffError}</p>}
-          {!diff && !diffError && <SkeletonRows rows={6} label="Carregando o diff" rowClassName="h-[1.55em] px-3" />}
-          {diff?.binary && <p className="m-0 px-3 py-2 font-sans text-muted">Arquivo binário: sem diff de texto.</p>}
-          {diff && !diff.binary && hunks.length === 0 && (
-            <p className="m-0 px-3 py-2 font-sans text-muted">
-              Sem diferença de conteúdo (só permissões ou arquivo vazio).
-            </p>
-          )}
-          <table className={`w-full border-collapse ${wrap ? 'table-fixed' : ''}`}>
-            {wrap && (
-              <colgroup>
-                <col style={{ width: '4.5ch' }} />
-                <col style={{ width: '4.5ch' }} />
-                <col style={{ width: '2ch' }} />
-                <col />
-              </colgroup>
-            )}
-            <tbody>
-              {hunks.map((h, hi) => {
-                if (budget <= 0) return null
-                const lines = h.lines.slice(0, budget)
-                budget -= lines.length
-                const segments = lineSegments(lines)
-                return (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: os trechos não mudam de ordem
-                  <Fragment key={hi}>
-                    <tr data-hunk>
-                      <td
-                        colSpan={4}
-                        className="truncate bg-surface/60 px-3 py-0.5 font-sans text-[11px] text-muted select-none"
-                        title={h.header}
-                      >
-                        {whole ? 'Arquivo novo' : `Linha ${h.start}`}
-                        {h.context && <span className="pl-2 font-mono text-text/70">{h.context}</span>}
-                      </td>
-                    </tr>
-                    {lines.map((l, li) => {
-                      const key = lineKey(file.path, l)
-                      const here = comments.filter((c) => `${c.path}:${c.side}:${c.line}` === key)
-                      return (
-                        <Fragment key={key}>
-                          <DiffRow
-                            line={l}
-                            segments={segments[li]}
-                            soft={whole}
-                            wrap={wrap}
-                            onComment={() => setEditing(key)}
-                          />
-                          {here.map((c) => (
-                            <CommentRow key={c.id} comment={c} onRemove={() => onRemoveComment(c.id)} />
-                          ))}
-                          {editing === key && (
-                            <CommentEditor
-                              onCancel={() => setEditing(null)}
-                              onSave={(text) => {
-                                setEditing(null)
-                                onComment({
-                                  id: `${key}:${Date.now()}`,
-                                  path: file.path,
-                                  line: (l.type === 'del' ? l.oldNo : l.newNo) ?? 0,
-                                  side: l.type === 'del' ? 'old' : 'new',
-                                  code: l.text,
-                                  text,
-                                })
-                              }}
-                            />
-                          )}
-                        </Fragment>
-                      )
-                    })}
-                  </Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-          {(budget <= 0 || diff?.truncated) && (
-            <div className="flex items-center gap-2 px-3 py-1.5 font-sans text-[12px] text-muted">
-              {budget <= 0 && !showAll && (
-                <Button className={textButton} onClick={() => setShowAll(true)}>
-                  Mostrar o diff inteiro
-                </Button>
-              )}
-              {diff?.truncated && <span>O diff foi cortado em 1 MB.</span>}
-            </div>
-          )}
-        </div>
+        <DiffView
+          path={file.path}
+          diff={diff}
+          error={diffError}
+          whole={whole}
+          wrap={wrap}
+          fontFamily={fontFamily}
+          comments={{ list: comments, onAdd: onComment, onRemove: onRemoveComment }}
+        />
       )}
     </section>
-  )
-}
-
-const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
-
-function DiffRow({
-  line,
-  segments,
-  soft,
-  wrap,
-  onComment,
-}: {
-  line: DiffLine
-  segments?: Segment[]
-  soft: boolean
-  wrap: boolean
-  onComment: () => void
-}) {
-  const sign = line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' '
-  const color = line.type === 'add' ? 'var(--diff-add)' : line.type === 'del' ? 'var(--diff-del)' : undefined
-  // Com realce de palavras, a linha fica mais clara e o que mudou ganha o tom forte.
-  const background = color ? tint(color, soft ? 6 : segments ? 8 : 13) : undefined
-  const gutter =
-    'w-[1%] px-1.5 text-right align-top text-[11px] whitespace-nowrap text-muted/70 tabular-nums select-none'
-  return (
-    <tr className="group/line" style={{ background }}>
-      <td className={gutter}>{line.oldNo ?? ''}</td>
-      <td className={`${gutter} relative`}>
-        <button
-          type="button"
-          className="absolute inset-y-0 left-0 grid w-full place-items-center text-accent opacity-0 group-hover/line:opacity-100 focus-visible:opacity-100"
-          aria-label={`Comentar a linha ${line.newNo ?? line.oldNo}`}
-          onClick={onComment}
-        >
-          <MessageSquarePlus aria-hidden size={12} />
-        </button>
-        <span className="group-hover/line:opacity-0">{line.newNo ?? ''}</span>
-      </td>
-      <td className="w-[1%] pr-1 align-top select-none" style={{ color }}>
-        {sign}
-      </td>
-      <td className={`pr-3 align-top ${wrap ? 'whitespace-pre-wrap [overflow-wrap:anywhere]' : 'whitespace-pre'}`}>
-        {segments && color
-          ? segments.map((s, i) =>
-              s.changed ? (
-                // biome-ignore lint/suspicious/noArrayIndexKey: pedaços fixos de uma linha
-                <span key={i} className="rounded-[3px]" style={{ background: tint(color, 34) }}>
-                  {s.text}
-                </span>
-              ) : (
-                // biome-ignore lint/suspicious/noArrayIndexKey: pedaços fixos de uma linha
-                <Fragment key={i}>{s.text}</Fragment>
-              ),
-            )
-          : line.text || ' '}
-      </td>
-    </tr>
-  )
-}
-
-function CommentRow({ comment, onRemove }: { comment: ReviewComment; onRemove: () => void }) {
-  return (
-    <tr>
-      <td colSpan={4} className="px-3 py-1 font-sans">
-        <div className="flex items-start gap-2 rounded-lg border border-accent/40 bg-surface px-2.5 py-1.5 text-[12.5px]">
-          <MessageSquarePlus aria-hidden size={13} className="mt-0.5 flex-none text-accent" />
-          <p className="m-0 min-w-0 flex-1 whitespace-pre-wrap">{comment.text}</p>
-          <button
-            type="button"
-            className="grid size-5 flex-none place-items-center rounded text-muted hover:text-text"
-            aria-label="Apagar o comentário"
-            onClick={onRemove}
-          >
-            <Trash2 aria-hidden size={12} />
-          </button>
-        </div>
-      </td>
-    </tr>
-  )
-}
-
-function CommentEditor({ onSave, onCancel }: { onSave: (text: string) => void; onCancel: () => void }) {
-  const [text, setText] = useState('')
-  const save = () => text.trim() && onSave(text)
-  return (
-    <tr>
-      <td colSpan={4} className="px-3 py-1.5 font-sans">
-        <div className="flex flex-col gap-1.5 rounded-lg border border-accent/50 bg-surface p-2">
-          <textarea
-            // biome-ignore lint/a11y/noAutofocus: o editor abre a pedido, no clique da linha
-            autoFocus
-            rows={2}
-            value={text}
-            placeholder="O que o Claude deve mudar aqui?"
-            aria-label="Comentário"
-            className="min-h-12 resize-y border-0 bg-transparent p-0 text-[12.5px] text-text outline-none placeholder:text-muted"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault()
-                save()
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                e.stopPropagation()
-                onCancel()
-              }
-            }}
-          />
-          <div className="flex items-center justify-end gap-1">
-            <span className="mr-auto text-[11px] text-muted">Ctrl+Enter salva · Esc cancela</span>
-            <Button className={textButton} onClick={onCancel}>
-              Cancelar
-            </Button>
-            <Button className={`${textButton} text-text`} disabled={!text.trim()} onClick={save}>
-              Comentar
-            </Button>
-          </div>
-        </div>
-      </td>
-    </tr>
   )
 }
 

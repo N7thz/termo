@@ -3,8 +3,11 @@ import { FilePen, Folder, Search, TriangleAlert } from 'lucide-react'
 import { ipc } from '../../lib/ipc'
 import type { SessionKind } from '../../shared/types'
 import { BranchPicker } from '../git-branch/BranchPicker'
+import { ProblemsPanel } from '../problems/ProblemsPanel'
 import { ServersPanel } from '../server/ServersPanel'
 import type { ServerAction, TabServer } from '../server/server'
+import { StatusItems } from '../status-items/StatusItemsBar'
+import type { StatusItem } from '../status-items/statusItems'
 import { TabKindIcon } from '../tabs/TabKindIcon'
 import { modeName } from './format'
 import { type DiffColors, GitDiff } from './GitDiff'
@@ -28,6 +31,12 @@ interface Props {
   servers?: readonly TabServer[]
   onServerTab?: (key: number) => void
   onServerAction?: (key: number, action: ServerAction) => void
+  /** Itens próprios (Configurações → Barra de status) e o clique deles, que roda na aba de shell ativa. */
+  statusItems?: readonly StatusItem[]
+  onStatusCommand?: (command: string) => void
+  /** Painel de Problemas: leva à aba de um problema e manda os problemas ao Claude Code da pasta. */
+  onProblemTab?: (key: number) => void
+  onFixProblems?: (text: string, cwd: string | null) => void
 }
 
 /** Cada item é um botão de verdade: borda fina, fundo da superfície e pressão no clique. */
@@ -52,6 +61,10 @@ export function StatusBar({
   servers,
   onServerTab,
   onServerAction,
+  statusItems,
+  onStatusCommand,
+  onProblemTab,
+  onFixProblems,
 }: Props) {
   const { git } = info
   const cwd = kind === 'claude' ? info.cwd : null
@@ -74,7 +87,11 @@ export function StatusBar({
       )}
       {git && cwd && <BranchPicker cwd={cwd} git={git} className={`${item} max-w-full flex-none`} />}
       {git && <GitDiff git={git} colors={colors} className="flex-none px-1" />}
+      {statusItems && <StatusItems items={statusItems} cwd={info.cwd} className={item} onRun={onStatusCommand} />}
       <div className="ml-auto flex min-w-0 flex-none items-center gap-1.5">
+        {onProblemTab && onFixProblems && (
+          <ProblemsPanel className={`${item} flex-none`} onOpenTab={onProblemTab} onFix={onFixProblems} />
+        )}
         {servers && onServerTab && onServerAction && (
           <ServersPanel
             servers={servers}

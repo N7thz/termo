@@ -52,6 +52,11 @@ Uso:
                                 layouts, sistema, atalhos
   termo --claude [--cwd <pasta>] [--title <nome>] [--prompt-file <arq>] [--close-on-exit] [-- <args>]
                                 repassa as flags ao Termo.exe (aba do Claude no Termo aberto)
+  termo diff <arquivo> <arquivo>
+                                compara dois arquivos no visualizador de diff do Termo
+  termo edit [--wait] <arquivo>
+                                abre o arquivo no editor do Termo; com --wait (-w), só termina quando
+                                você fechar (para GIT_EDITOR e EDITOR: \"termo edit --wait\")
   termo help | --version
 
 Se o Termo estiver fechado, ele é aberto antes.";
@@ -121,9 +126,12 @@ fn run(args: &[String]) -> Result<String, String> {
     }
     let args = &with_own_tab(args, std::env::var("TERMO_PTY").ok().as_deref());
     let file = control_file().ok_or("não achei a pasta de configuração do usuário")?;
-    let reply = match send(&file, &cwd, args) {
+    let timeout = (!waits(args)).then_some(REPLY_TIMEOUT);
+    let reply = match send(&file, &cwd, args, timeout) {
         Ok(reply) => reply,
-        Err(_) => {
+        // O pedido já tinha ido: abrir outro Termo repetiria o comando.
+        Err(SendError::Lost(e)) => return Err(e),
+        Err(SendError::NotRunning) => {
             // Termo fechado. `termo` e `termo <pasta>` só abrem o app ali; o resto espera ele subir.
             let exe = app_exe().ok_or("o Termo não está aberto e não achei o Termo.exe (defina TERMO_APP)")?;
             if opens_folder_only(args, Path::new(cwd.as_ref())) {
@@ -132,7 +140,7 @@ fn run(args: &[String]) -> Result<String, String> {
             }
             let before = std::fs::metadata(&file).and_then(|m| m.modified()).ok();
             launch(&exe, ".", &cwd)?;
-            wait_and_send(&file, &cwd, args, before)?
+            wait_and_send(&file, &cwd, args, before, timeout)?
         }
     };
     if reply.ok {
@@ -152,18 +160,31 @@ fn opens_folder_only(args: &[String], cwd: &Path) -> bool {
 }
 
 fn is_subcommand(a: &str) -> bool {
-    matches!(a, "open" | "run" | "claude" | "split" | "tabs" | "ls" | "send" | "focus" | "close" | "title" | "nota" | "note" | "config")
+    matches!(
+        a,
+        "open" | "run" | "claude" | "split" | "tabs" | "ls" | "send" | "focus" | "close" | "title" | "nota" | "note"
+            | "config" | "diff" | "edit"
+    )
+}
+
+/// `termo edit --wait`: a resposta só vem quando o editor fecha, então não há prazo de leitura.
+fn waits(args: &[String]) -> bool {
+    args.first().is_some_and(|a| a == "edit")
+        && args.iter().take_while(|a| *a != "--").any(|a| a == "--wait" || a == "-w")
 }
 
 /// `termo title`/`termo nota` rodados dentro de um terminal do Termo valem para a própria aba: o app põe o número do
 /// terminal em `TERMO_PTY`. Com `--tab`/`--pty` explícito, ou fora do Termo, fica como veio.
 /// `open`/`split`/`run`/`claude` também levam o terminal: a aba nova entra no grupo (e perfil) de quem chamou.
+/// `diff`/`edit` abrem na aba de quem chamou.
 fn with_own_tab(args: &[String], pty: Option<&str>) -> Vec<String> {
-    let opens = matches!(args.first().map(String::as_str), Some("open" | "split" | "run" | "claude"));
+    let opens = matches!(args.first().map(String::as_str), Some("open" | "split" | "run" | "claude" | "diff" | "edit"));
     // Nas que abrem aba, o `-t` pode ser do comando (`termo run docker run -t`): só o `--pty` conta.
     let explicit = args.iter().any(|a| matches!(a.as_str(), "--pty") || (!opens && matches!(a.as_str(), "--tab" | "-t")));
     match (args.first().map(String::as_str), pty) {
-        (Some(cmd @ ("title" | "nota" | "note" | "open" | "split" | "run" | "claude")), Some(id)) if !explicit && !id.is_empty() => {
+        (Some(cmd @ ("title" | "nota" | "note" | "open" | "split" | "run" | "claude" | "diff" | "edit")), Some(id))
+            if !explicit && !id.is_empty() =>
+        {
             let mut out = vec![cmd.to_string(), "--pty".into(), id.to_string()];
             out.extend_from_slice(&args[1..]);
             out
@@ -189,28 +210,47 @@ fn control_file() -> Option<PathBuf> {
     Some(base.join(IDENTIFIER).join("control.json"))
 }
 
-fn send(file: &Path, cwd: &str, args: &[String]) -> Result<Reply, String> {
-    let raw = std::fs::read(file).map_err(|e| e.to_string())?;
-    let info: ControlFile = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+enum SendError {
+    /// Não deu para falar com o app: ele está fechado (ou o `control.json` é de uma execução antiga).
+    NotRunning,
+    /// O pedido foi, mas a resposta não veio.
+    Lost(String),
+}
+
+fn connect(file: &Path) -> Option<(TcpStream, String)> {
+    let info: ControlFile = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
     let addr = SocketAddr::from(([127, 0, 0, 1], info.port));
-    let stream = TcpStream::connect_timeout(&addr, Duration::from_millis(800)).map_err(|e| e.to_string())?;
-    stream.set_read_timeout(Some(REPLY_TIMEOUT)).map_err(|e| e.to_string())?;
-    let mut line = serde_json::to_vec(&Request { token: &info.token, cwd, args }).map_err(|e| e.to_string())?;
+    Some((TcpStream::connect_timeout(&addr, Duration::from_millis(800)).ok()?, info.token))
+}
+
+fn send(file: &Path, cwd: &str, args: &[String], timeout: Option<Duration>) -> Result<Reply, SendError> {
+    let (stream, token) = connect(file).ok_or(SendError::NotRunning)?;
+    let lost = |e: std::io::Error| SendError::Lost(format!("sem resposta do Termo: {e}"));
+    stream.set_read_timeout(timeout).map_err(lost)?;
+    let mut line = serde_json::to_vec(&Request { token: &token, cwd, args }).map_err(|e| lost(e.into()))?;
     line.push(b'\n');
-    (&stream).write_all(&line).map_err(|e| e.to_string())?;
+    (&stream).write_all(&line).map_err(lost)?;
     let mut out = String::new();
-    BufReader::new(&stream).read_line(&mut out).map_err(|e| format!("sem resposta do Termo: {e}"))?;
-    serde_json::from_str(&out).map_err(|_| "resposta inválida do Termo".to_string())
+    BufReader::new(&stream).read_line(&mut out).map_err(lost)?;
+    serde_json::from_str(&out).map_err(|_| SendError::Lost("resposta inválida do Termo (ele fechou?)".into()))
 }
 
 /// Espera o app novo gravar o `control.json` e responder.
-fn wait_and_send(file: &Path, cwd: &str, args: &[String], before: Option<std::time::SystemTime>) -> Result<Reply, String> {
+fn wait_and_send(
+    file: &Path,
+    cwd: &str,
+    args: &[String],
+    before: Option<std::time::SystemTime>,
+    timeout: Option<Duration>,
+) -> Result<Reply, String> {
     let start = Instant::now();
     loop {
         let fresh = std::fs::metadata(file).and_then(|m| m.modified()).ok().is_some_and(|t| Some(t) != before);
         if fresh {
-            if let Ok(reply) = send(file, cwd, args) {
-                return Ok(reply);
+            match send(file, cwd, args, timeout) {
+                Ok(reply) => return Ok(reply),
+                Err(SendError::Lost(e)) => return Err(e),
+                Err(SendError::NotRunning) => {}
             }
         }
         if start.elapsed() > STARTUP_TIMEOUT {
@@ -279,6 +319,17 @@ mod tests {
         assert_eq!(with_own_tab(&v(&["run", "docker", "run", "-t"]), Some("4")), v(&["run", "--pty", "4", "docker", "run", "-t"]));
         assert_eq!(with_own_tab(&v(&["claude", "--pty", "2"]), Some("4")), v(&["claude", "--pty", "2"]));
         assert_eq!(with_own_tab(&v(&["nota", "--add", "ok"]), Some("4")), v(&["nota", "--pty", "4", "--add", "ok"]));
+    }
+
+    #[test]
+    fn only_edit_with_wait_waits() {
+        let v = |s: &[&str]| s.iter().map(|a| a.to_string()).collect::<Vec<_>>();
+        assert!(waits(&v(&["edit", "--pty", "1", "--wait", "x"])));
+        assert!(waits(&v(&["edit", "-w", "x"])));
+        assert!(!waits(&v(&["edit", "x"])));
+        assert!(!waits(&v(&["edit", "--", "-w"])));
+        assert!(!waits(&v(&["run", "--wait"])));
+        assert_eq!(with_own_tab(&v(&["edit", "-w", "x"]), Some("4")), v(&["edit", "--pty", "4", "-w", "x"]));
     }
 
     #[test]

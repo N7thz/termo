@@ -16,6 +16,10 @@ export interface TerminalActions {
   quickSelect?: () => void
   /** Modo de cópia pelo teclado: cursor próprio pela saída e pelo histórico (Ctrl+Shift+X). */
   copyMode?: () => void
+  /** Marcadores na saída: marcar/desmarcar a linha (sob o mouse, a seleção ou a última), ir ao anterior/próximo, limpar. */
+  bookmark?: (op: 'toggle' | 'prev' | 'next' | 'clear') => void
+  /** Quantos marcadores a aba tem (o menu só oferece "Limpar" com algum). */
+  bookmarkCount?: () => number
   /** Cola o texto como uma colagem (bracketed paste) e manda Enter: assim o Claude Code recebe uma mensagem só. */
   sendText?: (text: string) => void
   /** Cola o texto sem mandar Enter (contexto para o Claude Code: a pessoa completa com a pergunta). */
@@ -71,6 +75,8 @@ export type TerminalMenuAction =
   | 'find'
   | 'quick-select'
   | 'copy-mode'
+  | 'bookmark'
+  | 'bookmarks-clear'
   | 'fix-last-error'
   | 'new-shell'
   | 'new-claude'

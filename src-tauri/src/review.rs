@@ -63,7 +63,7 @@ pub struct FileDiff {
 }
 
 /// Roda o git e devolve (sucesso, stdout, stderr). Não abre console e não trava o índice de outros processos.
-fn run(dir: &Path, args: &[&str]) -> Result<(bool, String, String), String> {
+pub(crate) fn run(dir: &Path, args: &[&str]) -> Result<(bool, String, String), String> {
     let mut cmd = Command::new("git");
     // safety_args: o repositório não roda comandos pelo nosso git (fsmonitor, filtros clean/smudge).
     cmd.arg("-C")
@@ -85,7 +85,7 @@ fn run(dir: &Path, args: &[&str]) -> Result<(bool, String, String), String> {
     ))
 }
 
-fn ok(dir: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn ok(dir: &Path, args: &[&str]) -> Result<String, String> {
     match run(dir, args)? {
         (true, out, _) => Ok(out),
         (false, _, err) => Err(if err.is_empty() { format!("git {} falhou", args.join(" ")) } else { err }),
@@ -227,7 +227,7 @@ pub fn new_file_diff(path: &str, text: &str) -> String {
     out
 }
 
-fn truncate(diff: String) -> (String, bool) {
+pub(crate) fn truncate(diff: String) -> (String, bool) {
     truncate_to(diff, MAX_DIFF)
 }
 

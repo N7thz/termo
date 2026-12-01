@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keybindings: {},
   stickyCommand: true,
   customThemes: [],
+  statusItems: [],
 }
 
 /** Mesmos níveis do Rust (CONTRAST_LEVELS em src-tauri/src/settings.rs). */

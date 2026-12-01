@@ -1,0 +1,19 @@
+/* Marcadores na saída (bookmarks.ts). Cor do tema: --accent. */
+.termo-bookmark {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+.termo-bookmark-flash {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  animation: termo-bookmark-flash 900ms ease-out forwards;
+}
+@keyframes termo-bookmark-flash {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .termo-bookmark-flash {
+    animation: none;
+  }
+}

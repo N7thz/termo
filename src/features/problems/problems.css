@@ -1,0 +1,20 @@
+/* Linha destacada por "Ver na saída" no painel de Problemas. Cores do tema (--tone-* vêm da paleta ANSI). */
+.termo-problem-flash {
+  background: color-mix(in srgb, var(--tone-yellow, var(--accent)) 28%, transparent);
+  box-shadow: inset 3px 0 0 var(--tone-yellow, var(--accent));
+  animation: termo-problem-flash 1400ms ease-out forwards;
+}
+@keyframes termo-problem-flash {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .termo-problem-flash {
+    animation: none;
+  }
+}
