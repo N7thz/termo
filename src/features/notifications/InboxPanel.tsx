@@ -5,6 +5,7 @@ import {
   CheckCheck,
   CircleCheck,
   CircleX,
+  FileWarning,
   ListChecks,
   ShieldQuestion,
   Trash2,
@@ -12,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { actionButton } from '../../lib/ui'
 import { ClaudeIcon } from '../tabs/ClaudeIcon'
@@ -59,6 +61,8 @@ function KindIcon({ kind }: { kind: InboxKind }): ReactNode {
       return <BellRing {...props} className="flex-none text-accent" />
     case 'trigger':
       return <Zap {...props} style={{ color: YELLOW }} />
+    case 'settings-reset':
+      return <FileWarning {...props} style={{ color: YELLOW }} />
   }
 }
 
@@ -86,8 +90,9 @@ export function InboxPanel({ inbox, open, onOpenChange: setOpen, tabExists, onOp
     return () => window.clearInterval(t)
   }, [open])
 
-  const target = (item: InboxItem): 'tab' | 'sessions' | null => {
+  const target = (item: InboxItem): 'tab' | 'sessions' | 'folder' | null => {
     if (item.tabKey != null) return tabExists(item.tabKey) ? 'tab' : null
+    if (item.folder) return 'folder'
     return item.sessionId ? 'sessions' : null
   }
 
@@ -97,6 +102,7 @@ export function InboxPanel({ inbox, open, onOpenChange: setOpen, tabExists, onOp
     if (!where) return
     setOpen(false)
     if (where === 'tab' && item.tabKey != null) onOpenTab(item.tabKey)
+    else if (where === 'folder' && item.folder) void ipc.openFolder(item.folder).catch(() => undefined)
     else onOpenSessions()
   }
 
@@ -136,7 +142,11 @@ export function InboxPanel({ inbox, open, onOpenChange: setOpen, tabExists, onOp
               </span>
               {item.count > 1 && <span className="flex-none text-[11px] text-muted tabular-nums">×{item.count}</span>}
             </span>
-            <span className="line-clamp-2 text-[11.5px] break-words text-muted">{item.detail}</span>
+            <span
+              className={`${item.kind === 'settings-reset' ? 'line-clamp-4' : 'line-clamp-2'} text-[11.5px] break-words text-muted`}
+            >
+              {item.detail}
+            </span>
           </span>
           <span className="flex flex-none flex-col items-end gap-1 pt-px">
             <span className="text-[11px] whitespace-nowrap text-muted tabular-nums">{relativeTime(item.at, now)}</span>

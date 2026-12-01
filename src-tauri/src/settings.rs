@@ -1059,14 +1059,40 @@ impl Settings {
 pub struct SettingsStore {
     path: PathBuf,
     current: Mutex<Settings>,
+    /// O `settings.json` não pôde ser lido nesta abertura; entregue uma vez à interface (o aviso no sino).
+    reset: Mutex<Option<SettingsReset>>,
+}
+
+/// `settings.json` ilegível ao abrir: o que foi salvo e onde ficou a cópia do arquivo original.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingsReset {
+    /// Cópia do arquivo como estava (`settings.json.bad-<segundos>`); `None` se a cópia falhou.
+    pub backup: Option<String>,
+    /// Pasta das configurações (para abrir no Explorer).
+    pub folder: String,
+    /// Algum campo do arquivo foi aproveitado (senão, tudo voltou ao padrão).
+    pub salvaged: bool,
 }
 
 impl SettingsStore {
     pub fn load(dir: &Path) -> Self {
         let path = dir.join("settings.json");
+        let mut reset = None;
         let current = fs::read_to_string(&path)
             .ok()
-            .and_then(|text| parse_or_salvage(&path, &text))
+            .and_then(|text| {
+                let (parsed, bad) = parse_or_salvage(&path, &text);
+                if let Some(backup) = bad {
+                    reset = Some(SettingsReset {
+                        backup: backup.map(|b| b.display().to_string()),
+                        folder: dir.display().to_string(),
+                        salvaged: parsed.is_some(),
+                    });
+                }
+                // O arquivo existia: quem já usa o Termo não vê o primeiro acesso, nem com tudo perdido.
+                parsed.or_else(|| Some(Settings { setup_done: true, ..Settings::default() }))
+            })
             .map(|mut s| {
                 // Arquivo editado à mão pode trazer valores fora da faixa.
                 s.font_size = s.font_size.clamp(FONT_MIN, FONT_MAX);
@@ -1100,7 +1126,13 @@ impl SettingsStore {
         Self {
             path,
             current: Mutex::new(current),
+            reset: Mutex::new(reset),
         }
+    }
+
+    /// O aviso de configurações perdidas, uma vez por abertura (a segunda chamada devolve `None`).
+    pub fn take_reset(&self) -> Option<SettingsReset> {
+        self.reset.lock().unwrap().take()
     }
 
     pub fn get(&self) -> Settings {
@@ -1127,9 +1159,13 @@ impl SettingsStore {
 /// do Termo, tipo que mudou), não troca tudo pelos padrões: guarda uma cópia do arquivo
 /// (`settings.json.bad-<segundos>`) e aproveita cada campo que ainda vale, campo a campo. Sem isso, o
 /// primeiro salvamento gravaria os padrões por cima e levaria perfis, workflows, layouts e temas.
-fn parse_or_salvage(path: &Path, text: &str) -> Option<Settings> {
+///
+/// Devolve as configurações (ou `None` se nada pôde ser aproveitado) e, se o arquivo estava inválido,
+/// `Some(cópia)`: o caminho da cópia, ou `None` dentro dele se a cópia falhou.
+#[allow(clippy::option_option)]
+fn parse_or_salvage(path: &Path, text: &str) -> (Option<Settings>, Option<Option<PathBuf>>) {
     let err = match serde_json::from_str::<Settings>(text) {
-        Ok(s) => return Some(s),
+        Ok(s) => return (Some(s), None),
         Err(e) => e,
     };
     let backup = path.with_extension(format!("json.bad-{}", unix_secs()));
@@ -1138,7 +1174,7 @@ fn parse_or_salvage(path: &Path, text: &str) -> Option<Settings> {
         "settings.json inválido ({err}); {} e os campos válidos foram aproveitados",
         if saved { format!("cópia em {}", backup.display()) } else { "a cópia falhou".into() }
     );
-    salvage(text)
+    (salvage(text), Some(saved.then_some(backup)))
 }
 
 /// Campo a campo: começa dos padrões e põe cada campo do arquivo que, sozinho, ainda deixa o todo válido.
@@ -1665,8 +1701,30 @@ mod tests {
         assert!(SettingsStore::load(&dir).get().setup_done, "arquivo antigo sem o campo: já usa o Termo");
         fs::write(dir.join("settings.json"), r#"{ "fontSize": "x" }"#).unwrap();
         assert!(SettingsStore::load(&dir).get().setup_done, "arquivo salvo campo a campo também");
+        fs::write(dir.join("settings.json"), "{ isto não é json").unwrap();
+        assert!(SettingsStore::load(&dir).get().setup_done, "arquivo ilegível: já usava o Termo");
         fs::write(dir.join("settings.json"), r#"{ "setupDone": false }"#).unwrap();
         assert!(!SettingsStore::load(&dir).get().setup_done);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn unreadable_file_is_reported_once() {
+        let dir = std::env::temp_dir().join(format!("termo-reset-{}", unix_secs_nanos()));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("settings.json"), r#"{ "fontSize": 15 }"#).unwrap();
+        assert_eq!(SettingsStore::load(&dir).take_reset(), None, "arquivo bom não avisa");
+
+        fs::write(dir.join("settings.json"), r#"{ "fontSize": "x", "theme": "nord" }"#).unwrap();
+        let store = SettingsStore::load(&dir);
+        let reset = store.take_reset().expect("campo inválido avisa");
+        assert!(reset.salvaged);
+        assert!(reset.backup.as_deref().is_some_and(|b| b.contains("settings.json.bad-")));
+        assert_eq!(reset.folder, dir.display().to_string());
+        assert_eq!(store.take_reset(), None, "só uma vez");
+
+        fs::write(dir.join("settings.json"), "{ isto não é json").unwrap();
+        assert!(!SettingsStore::load(&dir).take_reset().expect("ilegível avisa").salvaged);
         let _ = fs::remove_dir_all(&dir);
     }
 

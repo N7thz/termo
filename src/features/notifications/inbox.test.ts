@@ -13,6 +13,7 @@ import {
   pending,
   relativeTime,
   resolveBlocked,
+  settingsResetNotice,
   unreadCount,
 } from './inbox'
 
@@ -95,4 +96,22 @@ describe('central de avisos', () => {
     const bg = coordNotices(new Map([['s1', { estado: 'running', planDone: false }]]), [s('failed', 0, 'background')])
     expect(bg.notices[0].kind).toBe('session-failed')
   })
+})
+
+test('settingsResetNotice: pasta no clique e o nome da cópia no texto', () => {
+  const folder = String.raw`C:\Users\ana\AppData\Roaming\termo`
+  const n = settingsResetNotice({
+    backup: String.raw`${folder}\settings.json.bad-1764600000`,
+    folder,
+    salvaged: true,
+  })
+  expect(n.kind).toBe('settings-reset')
+  expect(n.folder).toBe(folder)
+  expect(n.title).toBe('Parte das configurações voltou ao padrão')
+  expect(n.detail).toContain('settings.json.bad-1764600000')
+  expect(n.detail).not.toContain('AppData')
+
+  const lost = settingsResetNotice({ backup: null, folder, salvaged: false })
+  expect(lost.title).toBe('As configurações voltaram ao padrão')
+  expect(lost.detail).toContain('não pôde ser feita')
 })

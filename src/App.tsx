@@ -291,6 +291,16 @@ export function App() {
     Promise.all([ipc.getSettings(), ipc.launchInfo(), extra ? null : ipc.loadSession().catch(() => null)])
       .then(([s, info, saved]) => {
         setSettings(s)
+        // settings.json ilegível: o aviso vai para o sino, que abre sozinho para não passar despercebido.
+        if (!extra)
+          void ipc
+            .settingsResetTake()
+            .then((reset) => {
+              if (!reset) return
+              inbox.settingsReset(reset)
+              setShowInbox(true)
+            })
+            .catch(() => undefined)
         setShellName(info.shellName)
         setCwd((extra ? WINDOW_CWD : info.cwd) ?? undefined)
         const ids = (s.profiles?.length ? s.profiles : DEFAULT_SETTINGS.profiles).map((p) => p.id)

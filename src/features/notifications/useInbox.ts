@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
+import type { SettingsReset } from '../../shared/types'
 import type { AgentState } from '../agent-status/agentState'
 import type { AgentsResponse } from '../sessions/sessions'
 import {
@@ -13,6 +14,7 @@ import {
   parseInbox,
   resolveBlocked,
   type SessionSeen,
+  settingsResetNotice,
 } from './inbox'
 import { type FinishedCommand, formatSeconds } from './notifications'
 
@@ -46,6 +48,8 @@ export interface Inbox {
   program: (tabKey: number, tabTitle: string, title: string, body: string) => void
   /** Uma regra com o sino ligado casou com uma linha da saída da aba. */
   trigger: (tabKey: number, tabTitle: string, pattern: string, line: string) => void
+  /** O `settings.json` estava ilegível ao abrir. */
+  settingsReset: (reset: SettingsReset) => void
   read: (id: string) => void
   readAll: () => void
   clear: () => void
@@ -153,6 +157,9 @@ export function useInbox(opts: { persist: boolean; commandSecs: number }): Inbox
         const name = tabTitle.trim() || 'Terminal'
         const text = line.length > 200 ? `${line.slice(0, 199)}…` : line
         add({ kind: 'trigger', title: name, detail: `${text} · regra ${pattern}`, tabKey })
+      },
+      settingsReset(reset) {
+        add(settingsResetNotice(reset))
       },
       read: (id) => setItems((list) => markRead(list, id)),
       readAll: () => setItems((list) => markAllRead(list)),

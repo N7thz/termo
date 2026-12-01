@@ -73,6 +73,16 @@ export interface Settings {
   setupDone: boolean
 }
 
+/** `settings.json` ilegível ao abrir (src-tauri/src/settings.rs): a cópia do original e se algo foi salvo. */
+export interface SettingsReset {
+  /** Cópia do arquivo como estava (`settings.json.bad-<segundos>`); `null` se a cópia falhou. */
+  backup: string | null
+  /** Pasta das configurações. */
+  folder: string
+  /** Algum campo foi aproveitado (senão, tudo voltou ao padrão). */
+  salvaged: boolean
+}
+
 /** Um conjunto de abas e painéis guardado para abrir com um clique. */
 export interface SavedLayout {
   /** 1 a 60 caracteres; único na lista. */

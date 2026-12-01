@@ -425,6 +425,12 @@ fn settings_get(settings: State<SettingsStore>) -> Settings {
     settings.get()
 }
 
+/// O `settings.json` estava ilegível ao abrir (uma vez por abertura): a interface põe o aviso no sino.
+#[tauri::command]
+fn settings_reset_take(settings: State<SettingsStore>) -> Option<settings::SettingsReset> {
+    settings.take_reset()
+}
+
 #[tauri::command]
 fn settings_set(app: AppHandle, settings: State<SettingsStore>, patch: SettingsPatch) -> Result<Settings, String> {
     // O atalho global é registrado antes de salvar: se outro programa já o usa, nada muda e o erro volta.
@@ -996,6 +1002,7 @@ pub fn run() {
             search_files,
             history_read,
             settings_get,
+            settings_reset_take,
             settings_set,
             config_export,
             config_import_read,

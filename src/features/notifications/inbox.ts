@@ -4,6 +4,8 @@
  * ficam no `useInbox`.
  */
 
+import type { SettingsReset } from '../../shared/types'
+
 export type InboxKind =
   | 'claude-done'
   | 'claude-blocked'
@@ -15,6 +17,8 @@ export type InboxKind =
   | 'program'
   /** Uma regra própria com o sino ligado casou com a saída (gatilho). */
   | 'trigger'
+  /** O `settings.json` estava ilegível ao abrir e as configurações voltaram ao padrão. */
+  | 'settings-reset'
 
 export interface InboxItem {
   id: string
@@ -30,6 +34,8 @@ export interface InboxItem {
   tabKey?: number
   /** Sessão do coord de origem. */
   sessionId?: string
+  /** Pasta que o clique abre no Explorer (aviso sem aba nem sessão). */
+  folder?: string
   /** Quantas vezes o mesmo aviso chegou seguido (o "×3"). */
   count: number
   /** Pedido de permissão já respondido: sai do topo. */
@@ -220,4 +226,20 @@ export function coordNotices(
 /** Última pasta do caminho. */
 function projectOf(cwd: string): string {
   return cwd.split(/[\\/]/).filter(Boolean).pop() ?? ''
+}
+
+/**
+ * Aviso de `settings.json` ilegível. O clique abre a pasta das configurações, onde ficou a cópia do original
+ * (`settings.json.bad-<segundos>`) para comparar ou recuperar à mão.
+ */
+export function settingsResetNotice(reset: SettingsReset): NewInboxItem {
+  const copy = reset.backup ? reset.backup.split(/[\\/]/).pop() : null
+  return {
+    kind: 'settings-reset',
+    title: reset.salvaged ? 'Parte das configurações voltou ao padrão' : 'As configurações voltaram ao padrão',
+    detail: `Não deu para ler o settings.json${reset.salvaged ? '; o que estava certo foi mantido' : ''}. ${
+      copy ? `O original ficou em ${copy}. Clique para abrir a pasta.` : 'A cópia do original não pôde ser feita.'
+    }`,
+    folder: reset.folder,
+  }
 }

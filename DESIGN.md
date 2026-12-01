@@ -119,6 +119,12 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   já com o shell, a pasta e o perfil escolhidos (Claude se a chave estiver ligada). "Abrir já no Claude Code" fica
   desabilitado com nota quando o Claude Code não está instalado. Enter avança, Esc volta, Alt+←/→ navega, Tab fica
   preso no assistente. Configurações › Geral ganha "Primeiro acesso · Refazer".
+- 2026-12-01: `settings.json` ilegível (escolhido pelo usuário entre três opções: "já visto" + aviso no sino). Arquivo
+  existente conta como primeiro acesso visto, mesmo sem nada aproveitável, para quem já usa o Termo não cair nas
+  boas-vindas. A perda deixa de ser silenciosa: um aviso na central ("Parte das configurações voltou ao padrão" ou
+  "As configurações voltaram ao padrão", ícone de arquivo com alerta no amarelo do tema) diz onde ficou a cópia do
+  original (`settings.json.bad-<segundos>`); o clique abre a pasta das configurações. O sino abre sozinho nessa
+  abertura, uma vez, para o aviso não passar despercebido. Só a janela principal.
 
 ## Open questions
 

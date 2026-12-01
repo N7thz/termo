@@ -31,6 +31,7 @@ import type {
   PathSuggestion,
   PtyEvent,
   Settings,
+  SettingsReset,
   ShellInfo,
 } from '../shared/types'
 
@@ -188,6 +189,8 @@ export const ipc = {
   pruneScrollback: (keep: string[]) => invoke<number>('scrollback_prune', { keep }),
 
   getSettings: () => invoke<Settings>('settings_get'),
+  /** `settings.json` ilegível ao abrir (uma vez por abertura); `null` se estava tudo certo. */
+  settingsResetTake: () => invoke<SettingsReset | null>('settings_reset_take'),
   setSettings: (patch: Partial<Settings>) => invoke<Settings>('settings_set', { patch }),
   /** Grava as configurações num arquivo escolhido no "Salvar como"; `null` se cancelou. */
   configExport: (exportedAt: string) => invoke<string | null>('config_export', { exportedAt }),
