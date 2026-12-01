@@ -131,6 +131,15 @@ export function isBusy(state: string | null | undefined): boolean {
   return state === 'thinking' || state === 'working' || state === 'blocked'
 }
 
+/**
+ * Tecla que faz o Claude Code ler a imagem da área de transferência (`chat:imagePaste`). No Windows é Alt+V
+ * (ESC + v): o Ctrl+V só vale no WSL, Linux e macOS, e o Claude do Windows ignora o ``. Alt+V também
+ * funciona no WSL, então qualquer host Windows usa ele.
+ */
+export function imagePasteKey(userAgent: string): string {
+  return /windows/i.test(userAgent) ? 'v' : ''
+}
+
 /** Imagens que o Claude Code abre como imagem (o resto ele lê como texto ou PDF). */
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp'] as const
 

@@ -5,6 +5,7 @@ import {
   contextInfo,
   defaultEffort,
   formatCost,
+  imagePasteKey,
   isBusy,
   isEffort,
   mentionPath,
@@ -77,4 +78,10 @@ test('menções dos anexos', () => {
 test('voz e Remote Control viram os comandos do Claude Code', () => {
   expect(VOICE_MODES.map((v) => `/voice ${v.arg}`)).toEqual(['/voice hold', '/voice tap', '/voice off'])
   expect(REMOTE_CONTROL).toBe('/remote-control')
+})
+
+test('colar imagem: Alt+V no Windows (o Claude ignora o Ctrl+V lá), Ctrl+V nos outros', () => {
+  expect(imagePasteKey('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Edg/131')).toBe('\x1bv')
+  expect(imagePasteKey('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toBe('\x16')
+  expect(imagePasteKey('Mozilla/5.0 (X11; Linux x86_64)')).toBe('\x16')
 })

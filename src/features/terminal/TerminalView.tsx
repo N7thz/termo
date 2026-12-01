@@ -30,6 +30,7 @@ import { ImagePreview, type ImagePreviewAnchor } from '../blocks/ImagePreview'
 import { TerminalBookmarks } from '../bookmarks/bookmarks'
 import { openLink } from '../browser/links'
 import { ClaudeBar } from '../claude-bar/ClaudeBar'
+import { imagePasteKey } from '../claude-bar/claude'
 import type { TerminalActions } from '../context-menu/types'
 import type { Severity, TriggerHit } from '../highlights/matchers'
 import { SearchBar } from '../highlights/SearchBar'
@@ -681,9 +682,9 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       setAttachError(null)
       setAttachments((list) => addAttachments(list, paths))
     }
-    /** Imagem copiada (print): vira um PNG temporário. No Claude o Ctrl+V já anexou; aqui só a miniatura. */
+    /** Imagem copiada (print): vira um PNG temporário. No Claude a tecla de colar imagem anexa; aqui só a miniatura. */
     pasteImageRef.current = () => {
-      if (claudeRef.current) send('\x16')
+      if (claudeRef.current) send(imagePasteKey(navigator.userAgent))
       ipc
         .clipboardSaveImage()
         .then((path) => {
