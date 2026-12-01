@@ -92,13 +92,43 @@ pub fn session_line(id: u32) -> Option<ClaudeLine> {
     parse_line(&fs::read_to_string(&file).ok()?, updated_at)
 }
 
-/// O usuário já tem `statusLine` próprio em `~/.claude/settings.json`? Nesse caso não o trocamos.
-pub fn user_has_statusline() -> bool {
-    let Some(home) = dirs::home_dir() else { return false };
-    let Ok(text) = fs::read_to_string(home.join(".claude").join("settings.json")) else { return false };
-    serde_json::from_str::<serde_json::Value>(&text)
-        .ok()
-        .is_some_and(|v| v.get("statusLine").is_some_and(|s| !s.is_null()))
+/// O `statusLine` próprio do usuário em `~/.claude/settings.json`, se houver.
+fn user_statusline() -> Option<serde_json::Value> {
+    let home = dirs::home_dir()?;
+    let text = fs::read_to_string(home.join(".claude").join("settings.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v.get("statusLine").filter(|s| !s.is_null()).cloned()
+}
+
+/// Comando que grava o JSON como [`statusline_command`] e depois o passa ao comando do usuário, que
+/// continua desenhando a linha de status dele. As chaves isolam `;` e `&&` do comando dele no pipe; a
+/// quebra de linha antes de `}` protege um comentário `#` no fim.
+pub fn chained_statusline_command(user_cmd: &str) -> String {
+    let ours = statusline_command();
+    let save = ours.strip_suffix("exit 0").unwrap_or(&ours);
+    format!("{save}printf '%s' \"$t\" | {{ {user_cmd}
+}}")
+}
+
+/// O `statusLine` das abas do Termo, a partir do que o usuário tem: sem nenhum, o nosso (silencioso);
+/// com um comando próprio, o dele com o nosso na frente (mantém `padding` e os outros campos). `None`
+/// quando é de um tipo que não sabemos encadear: aí fica o dele e a bateria não lê os limites.
+pub fn statusline_for(user: Option<serde_json::Value>) -> Option<serde_json::Value> {
+    let Some(mut user) = user else {
+        return Some(serde_json::json!({ "type": "command", "command": statusline_command() }));
+    };
+    let cmd = user.get("command").and_then(|c| c.as_str()).map(str::trim).filter(|c| !c.is_empty())?;
+    if user.get("type").and_then(|t| t.as_str()).is_some_and(|t| t != "command") {
+        return None;
+    }
+    let chained = chained_statusline_command(cmd);
+    user["command"] = serde_json::Value::String(chained);
+    Some(user)
+}
+
+/// [`statusline_for`] com o `statusLine` do `~/.claude/settings.json`.
+pub fn statusline_setting() -> Option<serde_json::Value> {
+    statusline_for(user_statusline())
 }
 
 #[derive(Serialize, Debug, PartialEq, Clone)]
@@ -195,7 +225,7 @@ pub fn read() -> Usage {
         five_hour: None,
         seven_day: None,
         updated_at: 0,
-        tracking: !user_has_statusline(),
+        tracking: statusline_setting().is_some(),
     })
 }
 
@@ -238,6 +268,21 @@ mod tests {
         assert!(!cmd.contains('\\'));
         assert!(cmd.contains("> \"$TERMO_AGENT_STATUS.line\""));
         assert!(!cmd.contains("echo"), "a linha de status precisa ficar vazia");
+    }
+
+    #[test]
+    fn chains_the_user_statusline() {
+        assert_eq!(statusline_for(None).unwrap()["command"], statusline_command());
+        let user = serde_json::json!({ "type": "command", "command": "node \"C:/x/s.js\"", "padding": 0 });
+        let s = statusline_for(Some(user)).unwrap();
+        let cmd = s["command"].as_str().unwrap();
+        assert!(cmd.starts_with("t=$(cat); "));
+        assert!(cmd.ends_with("printf '%s' \"$t\" | { node \"C:/x/s.js\"
+}"));
+        assert!(!cmd.contains("exit 0"), "o código de saída é o do comando do usuário");
+        assert_eq!(s["padding"], 0);
+        assert!(statusline_for(Some(serde_json::json!({ "type": "outro", "command": "x" }))).is_none());
+        assert!(statusline_for(Some(serde_json::json!({ "type": "command" }))).is_none());
     }
 
     #[test]

@@ -31,6 +31,8 @@ export interface Settings {
   inputEditor: boolean
   /** Avisos do Windows: Claude esperando você e comandos longos que terminam com a janela sem foco. */
   notifications: NotificationSettings
+  /** Bateria do uso do Claude na barra de título. */
+  usage: UsageSettings
   /** Comandos salvos com parâmetros `{{nome}}`, chamados pela paleta (até 50). */
   workflows: Workflow[]
   /** Atalho global que mostra e esconde o Termo (`Alt+F12`). Vazio = desligado. */
@@ -145,6 +147,15 @@ export interface NotificationSettings {
   commands: boolean
   /** 5 a 3600. */
   commandSecs: number
+}
+
+export interface UsageSettings {
+  /** `session`: a bateria mostra a sessão atual (janela de 5 h); `tightest`: o limite mais apertado. */
+  mode: 'session' | 'tightest'
+  /** Abaixo dessa carga livre (%) a semana aparece ao lado da bateria; 0 desliga. */
+  weekAlert: number
+  /** Aviso do Windows quando a sessão passa de 80% e de 95% de uso. */
+  notify: boolean
 }
 
 export interface Workflow {

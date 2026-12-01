@@ -81,7 +81,7 @@ export const SECTIONS: Section[] = [
   { id: 'workflows', label: 'Workflows', keys: ['workflows'] },
   { id: 'layouts', label: 'Layouts salvos', keys: ['layouts'] },
   { id: 'statusItems', label: 'Itens da barra de status', keys: ['statusItems'] },
-  { id: 'system', label: 'Avisos e sistema', keys: ['notifications', 'globalHotkey', 'tray', 'autoUpdate'] },
+  { id: 'system', label: 'Avisos e sistema', keys: ['notifications', 'usage', 'globalHotkey', 'tray', 'autoUpdate'] },
   { id: 'keybindings', label: 'Atalhos de teclado', keys: ['keybindings'] },
 ]
 
@@ -90,6 +90,7 @@ const OBJECT_KEYS = new Set<keyof Settings>([
   'layout',
   'highlights',
   'notifications',
+  'usage',
   'tray',
   'background',
   'keybindings',

@@ -92,6 +92,11 @@
       "minimizeToTray": false,
       "startHidden": false
     },
+    "usage": {
+      "mode": "session",
+      "notify": true,
+      "weekAlert": 25
+    },
     "workflows": []
   },
   "limits": {

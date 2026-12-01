@@ -115,9 +115,9 @@ pub fn hooks_json() -> String {
     }
     let mut settings = serde_json::json!({ "hooks": hooks });
     // A bateria de uso lê os limites que o Claude Code passa ao `statusLine` (veja usage.rs).
-    // Quem já tem uma linha de status própria continua com ela.
-    if !crate::usage::user_has_statusline() {
-        settings["statusLine"] = serde_json::json!({ "type": "command", "command": crate::usage::statusline_command() });
+    // Quem já tem uma linha de status própria continua vendo ela: o nosso comando grava e passa adiante.
+    if let Some(line) = crate::usage::statusline_setting() {
+        settings["statusLine"] = line;
     }
     settings.to_string()
 }

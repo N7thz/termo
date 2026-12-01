@@ -1249,7 +1249,17 @@ export function App() {
                     onOpenSessions={() => setShowSessions(true)}
                   />
                   <SessionsIndicator onOpen={() => setShowSessions((v) => !v)} />
-                  <UsageBattery />
+                  <UsageBattery
+                    settings={settings.usage}
+                    activePtyId={() => {
+                      const key = stateRef.current.active
+                      return key == null ? null : terminalActions.current.get(key)?.ptyId?.()
+                    }}
+                    onOpenSettings={() => {
+                      setShowSessions(false)
+                      setShowSettings(true)
+                    }}
+                  />
                   <UpdateButton />
                 </div>
                 <span aria-hidden className="mx-1 h-4 w-px flex-none bg-hairline" />

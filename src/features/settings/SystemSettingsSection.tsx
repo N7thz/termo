@@ -4,7 +4,7 @@ import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
-import type { MemoryUsage, NotificationSettings, Settings, TraySettings } from '../../shared/types'
+import type { MemoryUsage, NotificationSettings, Settings, TraySettings, UsageSettings } from '../../shared/types'
 import { formatBytes } from '../memory/useBackgroundMemory'
 import { announceUpdate } from '../updater/UpdateButton'
 import { comboFromEvent, formatCombo } from './hotkey'
@@ -76,6 +76,14 @@ export function SystemSettingsSection({ settings, onChange, switchClass, thumbCl
         </FieldDescription>
       </Field>
 
+      <UsageFields
+        settings={settings}
+        onChange={onChange}
+        switchClass={switchClass}
+        thumbClass={thumbClass}
+        inputClass={inputClass}
+      />
+
       <HotkeyField settings={settings} onChange={onChange} inputClass={inputClass} />
 
       <TrayFields settings={settings} onChange={onChange} switchClass={switchClass} thumbClass={thumbClass} />
@@ -83,6 +91,65 @@ export function SystemSettingsSection({ settings, onChange, switchClass, thumbCl
       {toggle('Procurar atualização ao abrir', settings.autoUpdate, (autoUpdate) => onChange({ autoUpdate }))}
       <UpdateCheck />
     </section>
+  )
+}
+
+/** Bateria do uso do Claude na barra de título. */
+function UsageFields({ settings, onChange, switchClass, thumbClass, inputClass }: Props) {
+  const u = settings.usage
+  const setU = (patch: Partial<UsageSettings>) => onChange({ usage: { ...u, ...patch } })
+  const n = settings.notifications
+  return (
+    <>
+      <Field className="flex flex-col gap-1.5 text-[13px] tracking-[0.005em]">
+        <span className={ROW}>
+          <FieldLabel>Bateria do Claude mostra</FieldLabel>
+          <select
+            className={`${inputClass} w-auto text-[12px]`}
+            value={u.mode}
+            aria-label="O que a bateria do Claude mostra"
+            onChange={(e) => setU({ mode: e.currentTarget.value === 'tightest' ? 'tightest' : 'session' })}
+          >
+            <option value="session">Sessão atual (5 h)</option>
+            <option value="tightest">Limite mais apertado</option>
+          </select>
+        </span>
+        <span
+          className={`flex items-center gap-1.5 text-[12px] text-muted ${u.mode === 'session' ? '' : 'opacity-50'}`}
+        >
+          mostrar a semana ao lado com
+          <input
+            type="number"
+            min={0}
+            max={100}
+            defaultValue={u.weekAlert}
+            disabled={u.mode !== 'session'}
+            aria-label="Carga livre da semana para aparecer ao lado da bateria"
+            className={`${inputClass} w-16 text-[12px]`}
+            onBlur={(e) => {
+              const v = Math.round(Number(e.currentTarget.value))
+              if (Number.isFinite(v) && v !== u.weekAlert) setU({ weekAlert: Math.min(100, Math.max(0, v)) })
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          % livre ou menos
+        </span>
+        <FieldDescription className="m-0 text-[11px] text-muted">
+          0 nunca mostra a semana. Clique na bateria para ver as duas janelas e o ritmo de uso.
+        </FieldDescription>
+      </Field>
+      <Field className={ROW}>
+        <FieldLabel className={n.enabled ? undefined : 'opacity-50'}>Sessão do Claude em 80% e 95%</FieldLabel>
+        <Switch
+          className={switchClass}
+          checked={u.notify}
+          disabled={!n.enabled}
+          onCheckedChange={(notify) => setU({ notify })}
+        >
+          <SwitchThumb className={thumbClass} />
+        </Switch>
+      </Field>
+    </>
   )
 }
 

@@ -39,6 +39,94 @@ export function tightest(u: ClaudeUsage | null, now: number): { level: number; w
   return { level: week, which: 'semana' }
 }
 
+/**
+ * O que a bateria mostra: a sessão atual (janela de 5 h), como na página de uso do Claude. A semana
+ * só ocupa o lugar dela quando o Claude Code não mandou a janela de 5 h. No modo `tightest`, o limite
+ * mais apertado dos dois.
+ */
+export function primary(
+  u: ClaudeUsage | null,
+  now: number,
+  mode: 'session' | 'tightest' = 'session',
+): { level: number; which: '5h' | 'semana' } | null {
+  if (mode === 'tightest') return tightest(u, now)
+  if (!u) return null
+  const five = charge(u.fiveHour, now)
+  if (five != null) return { level: five, which: '5h' }
+  const week = charge(u.sevenDay, now)
+  return week == null ? null : { level: week, which: 'semana' }
+}
+
+/** Padrão do aviso da semana: abaixo disso (em % livre) ela aparece ao lado da bateria. */
+export const WEEK_ALERT = 25
+
+/**
+ * Carga da semana quando ela merece aviso: até `threshold`% livre e mais apertada que a sessão (aí é
+ * ela que vai travar o Claude, mesmo com a sessão cheia). `null` quando a sessão basta; 0 desliga.
+ */
+export function weeklyAlert(u: ClaudeUsage | null, now: number, threshold = WEEK_ALERT): number | null {
+  if (!u?.fiveHour || threshold <= 0) return null
+  const five = charge(u.fiveHour, now)
+  const week = charge(u.sevenDay, now)
+  if (five == null || week == null || week > threshold || week >= five) return null
+  return week
+}
+
+export const FIVE_HOURS = 5 * 3_600_000
+export const SEVEN_DAYS = 7 * 86_400_000
+/** Leitura mais velha que isso fica apagada: o uso pode ter subido em outro lugar. */
+export const STALE_MS = 30 * 60_000
+
+/** A leitura é velha? Nunca lida não conta (é "sem dados"). */
+export function isStale(updatedAt: number, now: number): boolean {
+  return updatedAt > 0 && now - updatedAt > STALE_MS
+}
+
+/** Quanto da janela de `length` ms já passou em `at`, de 0 a 1. `null` sem o horário do recomeço. */
+export function elapsedFraction(w: UsageWindow | null, length: number, at: number): number | null {
+  if (!w || w.resetsAt == null) return null
+  return Math.max(0, Math.min(1, 1 - (w.resetsAt - at) / length))
+}
+
+/**
+ * Quando a janela acaba no ritmo da leitura (uso ÷ tempo que passou), se for antes do recomeço.
+ * `null` quando dá para chegar ao recomeço, quando a janela já recomeçou ou quando é cedo demais para
+ * medir (menos de 10 min ou de 5% de uso: o ritmo ainda é ruído).
+ */
+export function emptiesAt(w: UsageWindow | null, length: number, readAt: number, now: number): number | null {
+  if (!w || w.resetsAt == null || w.resetsAt <= now || !readAt) return null
+  const elapsed = readAt - (w.resetsAt - length)
+  if (elapsed < 10 * 60_000 || w.usedPct < 5) return null
+  // Já acabou: quem mostra a volta é a contagem regressiva, não a previsão.
+  if (w.usedPct >= 100) return null
+  const at = readAt + ((100 - w.usedPct) / w.usedPct) * elapsed
+  return at < w.resetsAt ? Math.max(at, now) : null
+}
+
+/** "14:30"; "amanhã 00:15"; com o dia da semana mais longe ("sex 09:00"). */
+export function clock(at: number, now: number): string {
+  const d = new Date(at)
+  const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+  if (d.toDateString() === new Date(now).toDateString()) return hm
+  const tomorrow = new Date(now)
+  tomorrow.setDate(tomorrow.getDate() + 1)
+  if (d.toDateString() === tomorrow.toDateString()) return `amanhã ${hm}`
+  const day = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getDay()]
+  return `${day} ${hm}`
+}
+
+/** Marcas de uso da sessão que viram aviso do Windows (uma vez por janela). */
+export const NOTIFY_AT = [80, 95] as const
+
+/**
+ * A marca mais alta que o uso da sessão passou e ainda não foi avisada nesta janela. Avisa só a mais
+ * alta: quem pula de 70% para 96% recebe um aviso, não dois.
+ */
+export function crossedMark(usedPct: number, notified: readonly number[]): number | null {
+  const mark = [...NOTIFY_AT].reverse().find((m) => usedPct >= m)
+  return mark != null && !notified.some((n) => n >= mark) ? mark : null
+}
+
 export function moodOf(level: number | null): Mood {
   if (level == null) return 'unknown'
   if (level <= 5) return 'empty'

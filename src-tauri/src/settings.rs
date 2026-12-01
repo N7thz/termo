@@ -76,6 +76,8 @@ pub struct Settings {
     pub custom_themes: Vec<CustomTheme>,
     /// Itens próprios da barra de status: um comando que roda de tempos em tempos (status_items.rs).
     pub status_items: Vec<StatusItem>,
+    /// Bateria do uso do Claude na barra de título.
+    pub usage: UsageSettings,
 }
 
 pub const MAX_STATUS_ITEMS: usize = 10;
@@ -525,6 +527,34 @@ impl Default for NotificationSettings {
     }
 }
 
+/// Bateria do uso do Claude (src/features/usage-battery).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct UsageSettings {
+    /// `session`: a bateria mostra a sessão atual (janela de 5 h); `tightest`: o limite mais apertado.
+    pub mode: String,
+    /// Abaixo dessa carga livre (%) a semana aparece ao lado da bateria; 0 desliga.
+    pub week_alert: u32,
+    /// Aviso do Windows quando a sessão passa de 80% e de 95% de uso.
+    pub notify: bool,
+}
+
+impl Default for UsageSettings {
+    fn default() -> Self {
+        Self { mode: "session".into(), week_alert: 25, notify: true }
+    }
+}
+
+impl UsageSettings {
+    fn sanitized(mut self) -> Self {
+        if self.mode != "tightest" {
+            self.mode = "session".into();
+        }
+        self.week_alert = self.week_alert.min(100);
+        self
+    }
+}
+
 pub const COMMAND_SECS_MIN: u32 = 5;
 pub const COMMAND_SECS_MAX: u32 = 3600;
 
@@ -828,6 +858,7 @@ impl Default for Settings {
             sticky_command: true,
             custom_themes: Vec::new(),
             status_items: Vec::new(),
+            usage: UsageSettings::default(),
         }
     }
 }
@@ -851,6 +882,7 @@ pub struct SettingsPatch {
     pub restore_session: Option<bool>,
     pub input_editor: Option<bool>,
     pub notifications: Option<NotificationSettings>,
+    pub usage: Option<UsageSettings>,
     /// Substitui a lista inteira de workflows (validada no apply).
     pub workflows: Option<Vec<Workflow>>,
     pub global_hotkey: Option<String>,
@@ -944,6 +976,9 @@ impl Settings {
             v.command_secs = v.command_secs.clamp(COMMAND_SECS_MIN, COMMAND_SECS_MAX);
             self.notifications = v;
         }
+        if let Some(v) = patch.usage {
+            self.usage = v.sanitized();
+        }
         if let Some(v) = patch.workflows {
             self.workflows = sanitize_workflows(v);
         }
@@ -1029,6 +1064,7 @@ impl SettingsStore {
                 s.notifications.command_secs =
                     s.notifications.command_secs.clamp(COMMAND_SECS_MIN, COMMAND_SECS_MAX);
                 s.workflows = sanitize_workflows(std::mem::take(&mut s.workflows));
+                s.usage = std::mem::take(&mut s.usage).sanitized();
                 if !is_valid_hotkey(&s.global_hotkey) {
                     s.global_hotkey.clear();
                 }
@@ -1251,8 +1287,10 @@ mod tests {
             ]),
             global_hotkey: Some("Ctrl+Alt+T".into()),
             default_shell: Some("wsl:Ubuntu-22.04".into()),
+            usage: Some(UsageSettings { mode: "qualquer".into(), week_alert: 300, notify: false }),
             ..Default::default()
         });
+        assert_eq!(s.usage, UsageSettings { mode: "session".into(), week_alert: 100, notify: false });
         assert_eq!(s.notifications.command_secs, COMMAND_SECS_MIN);
         assert_eq!(s.workflows.len(), 1);
         assert_eq!(s.workflows[0].name, "Log");

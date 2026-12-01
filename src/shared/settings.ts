@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restoreSession: true,
   inputEditor: false,
   notifications: { enabled: true, claude: true, commands: true, commandSecs: 30 },
+  usage: { mode: 'session', weekAlert: 25, notify: true },
   workflows: [],
   globalHotkey: '',
   autoUpdate: true,
