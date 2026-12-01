@@ -1,7 +1,17 @@
 import { ChevronRight, Copy, X } from 'lucide-react'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Scroller } from '../../lib/Scroller'
-import { cellText, type JsonValue, type OutputData, sortRows, type Table, tableToCsv } from './dataView'
+import {
+  cellText,
+  headersTable,
+  type JsonValue,
+  type OutputData,
+  sortRows,
+  statusText,
+  statusTone,
+  type Table,
+  tableToCsv,
+} from './dataView'
 
 interface Props {
   command: string
@@ -17,6 +27,14 @@ const iconButton = 'grid size-6 place-items-center rounded-md text-muted hover:b
 const PAGE = 500
 const MAX_TABLE_ROWS = 2000
 
+const TONE_COLOR = {
+  ok: 'var(--tone-green, var(--text))',
+  redirect: 'var(--tone-cyan, var(--text))',
+  client: 'var(--tone-yellow, var(--text))',
+  server: 'var(--tone-red, var(--text))',
+  info: 'var(--muted)',
+} as const
+
 const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
@@ -25,7 +43,11 @@ const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
  */
 export function DataViewer({ command, view, onCopy, onClose }: Props) {
   const table = view.kind === 'table' ? view.table : view.table
-  const [mode, setMode] = useState<'tree' | 'table'>(view.kind === 'json' ? 'tree' : 'table')
+  /** Cabeçalhos da resposta HTTP como aba própria; quando o corpo não é dado, a tabela já são eles. */
+  const headers = view.http && !(view.kind === 'table' && view.source === 'http') ? headersTable(view.http) : null
+  const [mode, setMode] = useState<'tree' | 'table' | 'headers'>(view.kind === 'json' ? 'tree' : 'table')
+  const shownTable = mode === 'headers' ? headers : table
+  const tone = view.http ? TONE_COLOR[statusTone(view.http.status)] : null
   const [query, setQuery] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -55,6 +77,16 @@ export function DataViewer({ command, view, onCopy, onClose }: Props) {
       }}
     >
       <div className="flex items-center gap-1 p-1 pl-2">
+        {view.http && tone && (
+          <span
+            className="inline-flex h-6 flex-none items-center gap-1.5 rounded-md px-1.5 font-mono text-[11.5px] tabular-nums"
+            style={{ color: tone, background: `color-mix(in srgb, ${tone} 14%, transparent)` }}
+            title={`${view.http.version} ${statusText(view.http)} · ${view.http.headers.length} cabeçalhos`}
+          >
+            <span aria-hidden className="size-1.5 rounded-full" style={{ background: tone }} />
+            {statusText(view.http)}
+          </span>
+        )}
         <input
           ref={inputRef}
           value={query}
@@ -66,24 +98,38 @@ export function DataViewer({ command, view, onCopy, onClose }: Props) {
         <span className="px-1 text-[11px] text-muted" aria-live="polite">
           {copied ?? ''}
         </span>
-        {view.kind === 'json' && table && (
+        {((view.kind === 'json' && table) || headers) && (
           <fieldset className="m-0 flex items-center gap-0.5 border-0 p-0" aria-label="Ver como">
-            <button type="button" className={toggle} aria-pressed={mode === 'tree'} onClick={() => setMode('tree')}>
-              Árvore
-            </button>
-            <button type="button" className={toggle} aria-pressed={mode === 'table'} onClick={() => setMode('table')}>
-              Tabela
-            </button>
+            {view.kind === 'json' && (
+              <button type="button" className={toggle} aria-pressed={mode === 'tree'} onClick={() => setMode('tree')}>
+                Árvore
+              </button>
+            )}
+            {table && (
+              <button type="button" className={toggle} aria-pressed={mode === 'table'} onClick={() => setMode('table')}>
+                Tabela
+              </button>
+            )}
+            {headers && (
+              <button
+                type="button"
+                className={toggle}
+                aria-pressed={mode === 'headers'}
+                onClick={() => setMode('headers')}
+              >
+                Cabeçalhos
+              </button>
+            )}
           </fieldset>
         )}
         <button
           type="button"
           className={iconButton}
-          title={mode === 'table' ? 'Copiar como CSV' : 'Copiar o JSON formatado'}
-          aria-label={mode === 'table' ? 'Copiar como CSV' : 'Copiar o JSON formatado'}
+          title={mode === 'tree' ? 'Copiar o JSON formatado' : 'Copiar como CSV'}
+          aria-label={mode === 'tree' ? 'Copiar o JSON formatado' : 'Copiar como CSV'}
           onClick={() =>
-            mode === 'table' && table
-              ? copy(tableToCsv(table), 'CSV copiado')
+            mode !== 'tree' && shownTable
+              ? copy(tableToCsv(shownTable), 'CSV copiado')
               : view.kind === 'json' && copy(JSON.stringify(view.value, null, 2), 'JSON copiado')
           }
         >
@@ -94,8 +140,8 @@ export function DataViewer({ command, view, onCopy, onClose }: Props) {
         </button>
       </div>
       <div className="min-h-0 flex-1 border-hairline border-t">
-        {mode === 'table' && table ? (
-          <TableView table={table} query={query} onCopy={copy} />
+        {mode !== 'tree' && shownTable ? (
+          <TableView key={mode} table={shownTable} query={query} onCopy={copy} />
         ) : view.kind === 'json' ? (
           <TreeView value={view.value} query={query} onCopy={copy} />
         ) : null}

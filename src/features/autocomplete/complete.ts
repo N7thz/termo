@@ -3,11 +3,12 @@ import type { NpmScript } from '../node-version/types'
 import { cargo } from './specs/cargo'
 import { docker } from './specs/docker'
 import { git } from './specs/git'
+import { http, httpie, https } from './specs/httpie'
 import { bun, npm } from './specs/node'
 import type { Command, Flag } from './specs/types'
 import { winget } from './specs/winget'
 
-const SPECS = new Map([git, bun, npm, cargo, winget, docker].map((c) => [c.name, c]))
+const SPECS = new Map([git, bun, npm, cargo, winget, docker, http, https, httpie].map((c) => [c.name, c]))
 
 export interface Completion {
   /** O que entra na linha. */

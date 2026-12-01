@@ -1,5 +1,79 @@
 import { describe, expect, test } from 'bun:test'
-import { detectData, sortRows, splitDelimited, tableToCsv } from './dataView'
+import { dataLabel, detectData, sortRows, splitDelimited, splitHttpResponse, statusTone, tableToCsv } from './dataView'
+
+describe('resposta HTTP (HTTPie, curl -i)', () => {
+  const httpie = [
+    'HTTP/1.1 201 Created',
+    'Content-Type: application/json',
+    'X-Request-Id: abc:123',
+    '',
+    '{',
+    '    "id": 7,',
+    '    "itens": [{"n": "a"}, {"n": "b"}]',
+    '}',
+  ].join('\n')
+
+  test('cabeçalhos separados do corpo JSON', () => {
+    const v = detectData(httpie)
+    expect(v).toMatchObject({ kind: 'json', value: { id: 7 } })
+    expect(v?.http).toEqual({
+      version: 'HTTP/1.1',
+      status: 201,
+      reason: 'Created',
+      headers: [
+        ['Content-Type', 'application/json'],
+        ['X-Request-Id', 'abc:123'],
+      ],
+    })
+    expect(v && dataLabel(v)).toBe('Ver a resposta 201 Created')
+  })
+
+  test('http -v: o pedido vem antes e a resposta é a última', () => {
+    const out = [
+      'POST /x HTTP/1.1',
+      'Host: a',
+      '',
+      '{"a": 1}',
+      '',
+      '',
+      'HTTP/1.1 404 Not Found',
+      'Server: x',
+      '',
+      '[{"e":1}]',
+    ].join('\r\n')
+    const v = detectData(out)
+    expect(v?.http?.status).toBe(404)
+    expect(v).toMatchObject({ kind: 'json', table: { columns: ['e'] } })
+  })
+
+  test('curl -i com 100 Continue e HTTP/2 sem motivo', () => {
+    const r = splitHttpResponse('HTTP/1.1 100 Continue\n\nHTTP/2 200\ncontent-type: text/csv\n\na,b\n1,2')
+    expect(r?.response).toMatchObject({ version: 'HTTP/2', status: 200, reason: '' })
+    expect(r?.body).toBe('a,b\n1,2')
+    expect(detectData('HTTP/2 200\ncontent-type: text/csv\n\na,b\n1,2')).toMatchObject({
+      kind: 'table',
+      source: 'csv',
+      http: { status: 200 },
+    })
+  })
+
+  test('corpo que não é dado: os cabeçalhos viram a tabela', () => {
+    const v = detectData('HTTP/1.1 502 Bad Gateway\nContent-Type: text/html\n\n<html>erro</html>')
+    expect(v).toMatchObject({ kind: 'table', source: 'http', table: { columns: ['Cabeçalho', 'Valor'] } })
+    expect(v?.http?.status).toBe(502)
+    expect(detectData('HTTP/1.1 204 No Content\nDate: hoje')).toMatchObject({ source: 'http' })
+  })
+
+  test('texto que só cita uma linha de status não é resposta', () => {
+    expect(splitHttpResponse('log: HTTP/1.1 200 OK')).toBeNull()
+    expect(detectData('HTTP/1.1 200 OK\nisto não é cabeçalho\n\n{"a":1}')).toBeNull()
+    expect(splitHttpResponse('veja abaixo\nHTTP/1.1 200 OK\nA: b')).toBeNull()
+  })
+
+  test('faixas do status', () => {
+    expect([101, 200, 301, 404, 503].map(statusTone)).toEqual(['info', 'ok', 'redirect', 'client', 'server'])
+  })
+})
 
 describe('detectData', () => {
   test('JSON objeto e lista de objetos', () => {

@@ -1,6 +1,8 @@
 /**
  * Saída de um bloco vista como dados: JSON (árvore), JSON por linha (NDJSON), CSV/TSV e as tabelas do
- * PowerShell (Format-Table, com a linha de traços embaixo do cabeçalho) viram tabela. Funções puras.
+ * PowerShell (Format-Table, com a linha de traços embaixo do cabeçalho) viram tabela. Uma resposta HTTP com
+ * cabeçalhos (`http`/`https` do HTTPie, `curl -i`) é separada em status, cabeçalhos e corpo, e o corpo passa
+ * pela mesma detecção. Funções puras.
  */
 
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -10,9 +12,22 @@ export interface Table {
   rows: string[][]
 }
 
-export type OutputData =
+/** Status e cabeçalhos de uma resposta HTTP vista na saída. */
+export interface HttpResponse {
+  /** `HTTP/1.1`, `HTTP/2`. */
+  version: string
+  status: number
+  /** `OK`, `Not Found` (vazio no HTTP/2 do curl). */
+  reason: string
+  headers: [string, string][]
+}
+
+export type OutputData = (
   | { kind: 'json'; value: JsonValue /** Lista de objetos: dá para ver também como tabela. */; table: Table | null }
   | { kind: 'table'; source: 'csv' | 'tsv' | 'powershell'; table: Table }
+  /** Resposta HTTP cujo corpo não é dado (HTML, texto, vazio): só os cabeçalhos, em tabela. */
+  | { kind: 'table'; source: 'http'; table: Table }
+) & { http?: HttpResponse }
 
 /** Acima disso a saída não é analisada (o bloco não ganha o botão). */
 export const MAX_DATA_CHARS = 4_000_000
@@ -23,13 +38,77 @@ export const MAX_ROWS = 20_000
 export function detectData(output: string): OutputData | null {
   const text = output.trim()
   if (text.length < 2 || text.length > MAX_DATA_CHARS) return null
+  const http = splitHttpResponse(text)
+  if (http) {
+    const body = http.body.trim()
+    const data = body.length >= 2 ? detectBody(body) : null
+    if (data) return { ...data, http: http.response }
+    if (http.response.headers.length === 0) return null
+    return { kind: 'table', source: 'http', table: headersTable(http.response), http: http.response }
+  }
+  return detectBody(text)
+}
+
+function detectBody(text: string): OutputData | null {
   return detectJson(text) ?? detectNdjson(text) ?? detectPowerShellTable(text) ?? detectDelimited(text)
 }
 
 /** Rótulo do botão do bloco. */
 export function dataLabel(view: OutputData): string {
+  if (view.http) return `Ver a resposta ${statusText(view.http)}`
   if (view.kind === 'json') return 'Ver como árvore JSON'
   return view.source === 'powershell' ? 'Ver como tabela' : `Ver o ${view.source.toUpperCase()} como tabela`
+}
+
+/** `200 OK`, ou só `200` quando a resposta não traz o motivo. */
+export function statusText(r: HttpResponse): string {
+  return r.reason ? `${r.status} ${r.reason}` : String(r.status)
+}
+
+/** Faixa do status: 2xx ok, 3xx redirecionamento, 4xx erro do pedido, 5xx erro do servidor. */
+export function statusTone(status: number): 'ok' | 'redirect' | 'client' | 'server' | 'info' {
+  if (status >= 500) return 'server'
+  if (status >= 400) return 'client'
+  if (status >= 300) return 'redirect'
+  if (status >= 200) return 'ok'
+  return 'info'
+}
+
+export function headersTable(r: HttpResponse): Table {
+  return { columns: ['Cabeçalho', 'Valor'], rows: r.headers.map(([k, v]) => [k, v]) }
+}
+
+const STATUS_LINE = /^(HTTP\/\d(?:\.\d)?) (\d{3})(?: (.*))?$/
+const HEADER_LINE = /^([!#$%&'*+.^_`|~0-9A-Za-z-]+):[ \t]*(.*)$/
+
+/**
+ * Separa a última resposta HTTP da saída. Ela começa numa linha de status (`HTTP/1.1 200 OK`) que abre a
+ * saída ou vem depois de uma linha em branco: assim o `http -v` (pedido antes da resposta), o `--follow
+ * --all` e o `100 Continue` do curl ficam com a resposta final. Os cabeçalhos vão até a primeira linha
+ * em branco; o resto é o corpo. `null` se não há resposta ou se os cabeçalhos não têm a forma certa.
+ */
+export function splitHttpResponse(text: string): { response: HttpResponse; body: string } | null {
+  const lines = text.split(/\r?\n/)
+  let start = -1
+  for (let i = 0; i < lines.length; i++) {
+    if ((i === 0 || !lines[i - 1]?.trim()) && STATUS_LINE.test(lines[i]?.trimEnd() ?? '')) start = i
+  }
+  if (start < 0) return null
+  const m = STATUS_LINE.exec(lines[start]?.trimEnd() ?? '')
+  if (!m) return null
+  const headers: [string, string][] = []
+  let i = start + 1
+  for (; i < lines.length; i++) {
+    const line = lines[i]?.trimEnd() ?? ''
+    if (!line) break
+    const h = HEADER_LINE.exec(line)
+    if (!h) return null
+    headers.push([h[1] as string, (h[2] ?? '').trim()])
+  }
+  return {
+    response: { version: m[1] as string, status: Number(m[2]), reason: (m[3] ?? '').trim(), headers },
+    body: lines.slice(i + 1).join('\n'),
+  }
 }
 
 function detectJson(text: string): OutputData | null {

@@ -3,6 +3,7 @@ import { completeCommand } from './complete'
 import { cargo } from './specs/cargo'
 import { docker } from './specs/docker'
 import { git } from './specs/git'
+import { http, httpie, https } from './specs/httpie'
 import { bun, npm } from './specs/node'
 import type { Command } from './specs/types'
 import { winget } from './specs/winget'
@@ -69,6 +70,18 @@ describe('completeCommand', () => {
       for (const f of flags) expect([path, f.startsWith('-')]).toEqual([path, true])
       for (const s of c.subcommands ?? []) check(s, `${path} ${s.name}`)
     }
-    for (const c of [git, bun, npm, cargo, winget, docker]) check(c, c.name)
+    for (const c of [git, bun, npm, cargo, winget, docker, http, https, httpie]) check(c, c.name)
+  })
+
+  test('HTTPie: métodos, flags e nada depois da URL além de flags', () => {
+    expect(values('http P')).toEqual(['POST', 'PUT', 'PATCH'])
+    expect(values('https.exe DEL')).toEqual(['DELETE'])
+    expect(values('http --check')).toEqual(['--check-status'])
+    expect(values('http --json PO')).toEqual(['POST'])
+    expect(values('http -a user:senha G')).toEqual(['GET'])
+    expect(values('http POST :3000/itens --fol')).toEqual(['--follow'])
+    expect(values('http POST :3000/itens nome=x')).toBeNull()
+    expect(values('http GET :3000 G')).toBeNull()
+    expect(values('httpie cli pl')).toEqual(['plugins'])
   })
 })
