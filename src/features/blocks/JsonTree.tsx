@@ -192,20 +192,26 @@ export function JsonTree({ value, query, onCopy }: Props) {
           </div>
         </Scroller>
       )}
-      <PathFooter register={(set) => (footer.current = set)} onCopy={onCopy} />
+      <PathFooter target={footer} onCopy={onCopy} />
     </div>
   )
 }
 
 function PathFooter({
-  register,
+  target,
   onCopy,
 }: {
-  register: (set: (p: Path) => void) => void
+  /** Onde a árvore chama para mostrar o caminho (o rodapé põe o próprio setter aqui). */
+  target: { current: (p: Path) => void }
   onCopy: (text: string, what: string) => void
 }) {
   const [path, setPath] = useState<Path>([])
-  useEffect(() => register(setPath), [register])
+  useEffect(() => {
+    target.current = (p) => setPath(p)
+    return () => {
+      target.current = () => undefined
+    }
+  }, [target])
   const text = pathText(path)
   return (
     <div className="flex items-center gap-2 border-hairline border-t px-3 py-1 text-[11px]">
