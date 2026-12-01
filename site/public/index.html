@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Termo · terminal para Windows com o Claude Code</title>
+  <meta name="description" content="Terminal para Windows com abas e perfis numa lateral, blocos por comando e o Claude Code numa aba própria. Grátis e de código aberto.">
+  <meta name="color-scheme" content="dark light">
+  <meta property="og:title" content="Termo">
+  <meta property="og:description" content="Terminal para Windows com blocos por comando e o Claude Code numa aba própria.">
+  <meta property="og:image" content="media/termo-demo-poster.jpg">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="./" aria-label="Termo, início">
+        <img src="icon.svg" alt="" width="28" height="28">
+        <span>Termo</span>
+      </a>
+      <nav aria-label="Seções">
+        <a href="#recursos">Recursos</a>
+        <a href="#linha-de-comando">Linha de comando</a>
+        <a href="#instalar">Instalar</a>
+        <a href="https://github.com/N7thz/termo">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero wrap">
+      <p class="eyebrow">Terminal para Windows · código aberto</p>
+      <h1>O terminal do Windows feito para trabalhar com o Claude&nbsp;Code.</h1>
+      <p class="lede">Abas e perfis numa lateral, blocos por comando, revisão do diff e o Claude Code numa aba própria. Feito com Tauri, Rust e xterm.js.</p>
+
+      <div class="download" data-download>
+        <div class="download-actions">
+          <a class="btn btn-primary" data-download-link href="https://github.com/N7thz/termo/releases/latest">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 21h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            Baixar para Windows
+          </a>
+          <a class="btn" href="https://github.com/N7thz/termo">Ver no GitHub</a>
+        </div>
+        <p class="download-meta" data-download-meta aria-live="polite"><span class="skeleton" aria-hidden="true"></span><span class="sr">Buscando a última versão</span></p>
+        <p class="download-note" data-download-note aria-live="polite"></p>
+      </div>
+
+      <figure class="demo">
+        <video data-demo playsinline muted loop preload="metadata" poster="media/termo-demo-poster.jpg" width="1920" height="1080" aria-label="Demonstração do Termo: blocos por comando e o Claude Code">
+          <source src="media/termo-demo.mp4" type="video/mp4">
+        </video>
+      </figure>
+    </section>
+
+    <section id="recursos" class="features wrap" aria-labelledby="recursos-titulo">
+      <h2 id="recursos-titulo">O que ele faz</h2>
+
+      <article class="feature">
+        <div class="feature-text">
+          <h3>Abas, grupos e tela dividida</h3>
+          <p>PowerShell 7, Windows PowerShell, cmd, Git Bash, WSL e Claude Code, cada um com ícone e cor do tema. Arraste para reordenar ou agrupar, e divida a tela em até 8 painéis.</p>
+        </div>
+        <img class="shot" src="shots/lateral.png" alt="Termo com abas agrupadas na lateral e a tela dividida em dois terminais" width="1600" height="1000" loading="lazy">
+      </article>
+
+      <article class="feature">
+        <div class="feature-text">
+          <h3>Blocos por comando</h3>
+          <p>Cada comando vira um bloco com status, duração e copiar. O que falhou tem <em>Explicar</em> e <em>Corrigir</em> com o Claude, que sugere a correção pronta para rodar.</p>
+        </div>
+        <img class="shot" src="shots/blocos.png" alt="Terminal do Termo com git log, um comando que falhou marcado em vermelho e testes passando" width="1600" height="1000" loading="lazy">
+      </article>
+
+      <article class="feature">
+        <div class="feature-text">
+          <h3>O Claude Code numa aba própria</h3>
+          <p>Modelo, esforço, permissões, contexto e custo na barra da aba. O avatar mostra se o Claude está pensando, esperando você ou pronto, e o Windows avisa quando ele termina.</p>
+        </div>
+        <img class="shot" src="shots/claude.png" alt="Aba do Claude Code no Termo com a barra de modelo e esforço" width="1600" height="1000" loading="lazy">
+      </article>
+
+      <ul class="more" aria-label="Mais recursos">
+        <li>Revisão do diff e commit com o Claude</li>
+        <li>Ctrl+R com busca aproximada no histórico</li>
+        <li>Workflows com parâmetros</li>
+        <li>Servidores e portas em escuta</li>
+        <li>Temas e esquemas de outros terminais</li>
+        <li>Atualiza sozinho pelas releases</li>
+      </ul>
+    </section>
+
+    <section id="linha-de-comando" class="cli wrap" aria-labelledby="cli-titulo">
+      <div class="cli-text">
+        <h2 id="cli-titulo">Controle pelo comando <code>termo</code></h2>
+        <p>Como o <code>code</code> do VS Code: abre abas, roda comandos, chama o Claude e dá nome às abas de qualquer terminal ou script.</p>
+      </div>
+      <pre class="term"><code><span class="p">❯</span> termo .                          <span class="c"># aba nova nesta pasta</span>
+<span class="p">❯</span> termo run --grupo "API" bun dev  <span class="c"># aba que roda o servidor</span>
+<span class="p">❯</span> termo claude . "revise o diff"   <span class="c"># aba do Claude Code</span>
+<span class="p">❯</span> termo diff a.txt b.txt           <span class="c"># comparar dois arquivos</span>
+<span class="p">❯</span> termo tabs                       <span class="c"># listar as abas</span></code></pre>
+    </section>
+
+    <section id="instalar" class="install wrap" aria-labelledby="instalar-titulo">
+      <h2 id="instalar-titulo">Instalar</h2>
+      <ol class="steps">
+        <li><strong>Baixe o instalador</strong> pelo botão acima. Precisa do Windows 10 ou 11 (o WebView2 já vem com eles).</li>
+        <li><strong>Abra o arquivo.</strong> O instalador ainda não tem assinatura de código, então o Windows pode mostrar "editor desconhecido": clique em <em>Mais informações</em> e depois em <em>Executar assim mesmo</em>.</li>
+        <li><strong>Opcional:</strong> instale o PowerShell 7 (<code>winget install Microsoft.PowerShell</code>) e o <a href="https://claude.com/claude-code">Claude Code</a> para a aba do Claude.</li>
+      </ol>
+      <p class="install-alt">
+        <a class="btn btn-primary" data-download-link href="https://github.com/N7thz/termo/releases/latest">Baixar para Windows</a>
+        <a href="https://github.com/N7thz/termo/releases">Todas as versões e notas</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <span>Termo · licença MIT</span>
+      <a href="https://github.com/N7thz/termo">Código no GitHub</a>
+      <a href="https://github.com/N7thz/termo/issues">Relatar um problema</a>
+    </div>
+  </footer>
+</body>
+</html>

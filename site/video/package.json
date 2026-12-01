@@ -1,0 +1,25 @@
+{
+  "name": "termo-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts TermoDemo ../public/media/termo-demo.mp4 --codec h264 --crf 20 && remotion still src/index.ts TermoDemo ../public/media/termo-demo-poster.jpg --frame 300"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.548",
+    "@remotion/google-fonts": "^4.0.548",
+    "@remotion/tailwind-v4": "^4.0.548",
+    "culori": "^4.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.548",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@types/culori": "^4.0.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.0.2"
+  }
+}
