@@ -72,6 +72,8 @@ pub struct Settings {
     pub keybindings: BTreeMap<String, String>,
     /// Cabeçalho fixo do comando: quando a saída passa da tela, o comando fica preso no topo.
     pub sticky_command: bool,
+    /// Saída de comando em JSON abre sozinha na árvore do visualizador de dados.
+    pub auto_open_json: bool,
     /// Esquemas de cores importados de outros terminais (a interface é gerada a partir deles).
     pub custom_themes: Vec<CustomTheme>,
     /// Itens próprios da barra de status: um comando que roda de tempos em tempos (status_items.rs).
@@ -856,6 +858,7 @@ impl Default for Settings {
             osc_notifications: true,
             keybindings: BTreeMap::new(),
             sticky_command: true,
+            auto_open_json: true,
             custom_themes: Vec::new(),
             status_items: Vec::new(),
             usage: UsageSettings::default(),
@@ -902,6 +905,7 @@ pub struct SettingsPatch {
     /// Substitui todos os atalhos trocados de uma vez (validados no apply).
     pub keybindings: Option<BTreeMap<String, String>>,
     pub sticky_command: Option<bool>,
+    pub auto_open_json: Option<bool>,
     /// Substitui a lista inteira de temas importados (validada no apply).
     pub custom_themes: Option<Vec<CustomTheme>>,
     /// Substitui a lista inteira de itens da barra de status (validada no apply).
@@ -1030,6 +1034,9 @@ impl Settings {
         }
         if let Some(v) = patch.sticky_command {
             self.sticky_command = v;
+        }
+        if let Some(v) = patch.auto_open_json {
+            self.auto_open_json = v;
         }
         if let Some(v) = patch.keybindings {
             self.keybindings = sanitize_keybindings(v);

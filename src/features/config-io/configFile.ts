@@ -72,6 +72,7 @@ export const SECTIONS: Section[] = [
       'restoreOutput',
       'oscClipboard',
       'stickyCommand',
+      'autoOpenJson',
       'oscNotifications',
     ],
   },

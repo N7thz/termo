@@ -66,6 +66,7 @@ export const DEFAULT_SETTINGS: Settings = {
   oscNotifications: true,
   keybindings: {},
   stickyCommand: true,
+  autoOpenJson: true,
   customThemes: [],
   statusItems: [],
 }

@@ -63,6 +63,8 @@ export interface Settings {
   keybindings: Record<string, string>
   /** Cabeçalho fixo do comando: quando a saída passa da tela, o comando fica preso no topo. */
   stickyCommand: boolean
+  /** Saída de comando em JSON abre sozinha na árvore do visualizador de dados. */
+  autoOpenJson: boolean
   /** Esquemas de cores importados de outros terminais (ids `custom-...`); até 50. */
   customThemes: TerminalScheme[]
   /** Itens próprios da barra de status (um comando rodado de tempos em tempos); até 10. */

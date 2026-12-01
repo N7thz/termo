@@ -475,6 +475,12 @@ export function TerminalView({
         const view = detectData(output)
         if (view) setDataView({ command, view })
       },
+      jsonFound: ({ command, view }) => {
+        if (!settingsRef.current.autoOpenJson) return
+        // Aba ou painel escondido: fica só o botão do bloco, para não roubar o foco de onde a pessoa está.
+        if (document.hidden || !wrap.isConnected || wrap.offsetParent === null) return
+        setDataView({ command, view })
+      },
       reopen: (command) => {
         term.paste(command)
         term.focus()

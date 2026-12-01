@@ -335,6 +335,12 @@ export function SettingsPage({ settings, onChange, onClose, onOpenThemes, onOpen
                 onChange={(stickyCommand) => save({ stickyCommand })}
               />
               <Toggle
+                label="Abrir JSON na árvore sozinho"
+                description="Quando a saída de um comando é JSON (http, curl, gh api, docker inspect...), a árvore do visualizador abre por cima do terminal ao terminar. Esc fecha; o botão do bloco reabre. Desligado, só pelo botão."
+                checked={settings.autoOpenJson}
+                onChange={(autoOpenJson) => save({ autoOpenJson })}
+              />
+              <Toggle
                 label="Escurecer o painel sem foco"
                 description="Na tela dividida, a metade que não recebe o teclado fica mais apagada."
                 checked={settings.dimInactivePane}

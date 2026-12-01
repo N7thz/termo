@@ -1,5 +1,6 @@
 {
   "defaults": {
+    "autoOpenJson": true,
     "autoUpdate": true,
     "background": {
       "blur": 0,

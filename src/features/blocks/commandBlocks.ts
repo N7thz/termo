@@ -2,7 +2,7 @@ import type { IDecoration, IDisposable, IMarker, Terminal } from '@xterm/xterm'
 import { blocksToMarkdown, type ExportBlock } from './blockExport'
 import { type BlockKeyAction, extendFocus, stepSelection } from './blockNav'
 import { decodeCommand, findImagePaths, formatDuration, joinRows, stickyIndex, tail } from './blocks'
-import { dataLabel, detectData } from './dataView'
+import { dataLabel, detectData, type OutputData } from './dataView'
 import './commandBlocks.css'
 
 /**
@@ -60,6 +60,8 @@ export interface BlockCallbacks {
   exportBlocks?: (blocks: ExportBlock[], anchor: HTMLElement | null) => void
   /** Mostra a saída como árvore JSON ou tabela (DataViewer.tsx). */
   viewData?: (block: { command: string; output: string }) => void
+  /** Um comando terminou com saída em JSON (abre a árvore sozinha, se a opção estiver ligada). */
+  jsonFound?: (block: { command: string; view: OutputData }) => void
   /** Um comando terminou: as linhas lógicas da saída, com a linha do buffer de cada uma (painel de Problemas). */
   finished?: (block: FinishedBlock) => void
 }
@@ -344,6 +346,7 @@ export class CommandBlocks implements IDisposable {
     if (this.cb.viewData) {
       const view = detectData(this.outputOf(block))
       block.data = view ? dataLabel(view) : null
+      if (view?.kind === 'json') this.cb.jsonFound?.({ command: block.command, view })
     }
     this.blocks.push(block)
     while (this.blocks.length > MAX_BLOCKS) {
