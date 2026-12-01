@@ -89,10 +89,10 @@ import { TerminalView } from './features/terminal/TerminalView'
 import { ThemesPage } from './features/theme/ThemesPage'
 import { setCustomThemes } from './features/theme/themes'
 import { useTheme } from './features/theme/useTheme'
-import { ViewerHost } from './features/viewer/ViewerHost'
 import { useTrayActions } from './features/tray/useTrayActions'
 import { requestUpdateCheck, UpdateButton } from './features/updater/UpdateButton'
 import { UsageBattery } from './features/usage-battery/UsageBattery'
+import { ViewerHost } from './features/viewer/ViewerHost'
 import { WindowControls } from './features/window/WindowControls'
 import { WorkflowDialog } from './features/workflows/WorkflowDialog'
 import { WorkflowManager } from './features/workflows/WorkflowManager'
@@ -1529,7 +1529,12 @@ export function App() {
                     />
                   )}
                   {/* Visualizador, editor e termo diff, sobre o terminal da aba que abriu. */}
-                  <ViewerHost tabs={state.tabs} active={state.active} fontFamily={settings.fontFamily} colors={diffColors} />
+                  <ViewerHost
+                    tabs={state.tabs}
+                    active={state.active}
+                    fontFamily={settings.fontFamily}
+                    colors={diffColors}
+                  />
                   {showThemes && (
                     <ThemesPage
                       value={settings.theme}
