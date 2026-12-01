@@ -24,6 +24,12 @@
   root.style.background = colors.bg
   for (const key of ['bg', 'text', 'muted', 'accent']) boot.style.setProperty(`--boot-${key}`, colors[key])
 
+  // `bun run dev` (servidor do Vite em localhost:1420): robô verde, como o ícone de tauri.dev.conf.json.
+  if (location.hostname === 'localhost' && location.port === '1420') {
+    const icon = boot.querySelector('img[src="/boot-icon.png"]')
+    if (icon) icon.src = '/boot-icon-dev.png'
+  }
+
   // Aberturas rápidas não mostram nada além do fundo; o indicador e o aviso só entram se demorar.
   const slow = setTimeout(() => boot.classList.add('is-waiting'), 400)
   const stuck = setTimeout(() => boot.classList.add('is-stuck'), 8000)
