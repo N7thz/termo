@@ -107,11 +107,11 @@ test('settingsResetNotice: pasta no clique e o nome da cópia no texto', () => {
   })
   expect(n.kind).toBe('settings-reset')
   expect(n.folder).toBe(folder)
-  expect(n.title).toBe('Parte das configurações voltou ao padrão')
+  expect(n.title).toBe('Configurações lidas só em parte')
   expect(n.detail).toContain('settings.json.bad-1764600000')
   expect(n.detail).not.toContain('AppData')
 
   const lost = settingsResetNotice({ backup: null, folder, salvaged: false })
-  expect(lost.title).toBe('As configurações voltaram ao padrão')
+  expect(lost.title).toBe('Configurações voltaram ao padrão')
   expect(lost.detail).toContain('não pôde ser feita')
 })

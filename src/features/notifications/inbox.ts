@@ -236,7 +236,7 @@ export function settingsResetNotice(reset: SettingsReset): NewInboxItem {
   const copy = reset.backup ? reset.backup.split(/[\\/]/).pop() : null
   return {
     kind: 'settings-reset',
-    title: reset.salvaged ? 'Parte das configurações voltou ao padrão' : 'As configurações voltaram ao padrão',
+    title: reset.salvaged ? 'Configurações lidas só em parte' : 'Configurações voltaram ao padrão',
     detail: `Não deu para ler o settings.json${reset.salvaged ? '; o que estava certo foi mantido' : ''}. ${
       copy ? `O original ficou em ${copy}. Clique para abrir a pasta.` : 'A cópia do original não pôde ser feita.'
     }`,
