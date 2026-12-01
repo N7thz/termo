@@ -62,6 +62,8 @@ export interface BlockCallbacks {
   viewData?: (block: { command: string; output: string }) => void
   /** Um comando terminou com saída em JSON (abre a árvore sozinha, se a opção estiver ligada). */
   jsonFound?: (block: { command: string; view: OutputData }) => void
+  /** Um comando começou a rodar (o shell marcou o início da saída). */
+  commandStarted?: () => void
   /** Um comando terminou: as linhas lógicas da saída, com a linha do buffer de cada uma (painel de Problemas). */
   finished?: (block: FinishedBlock) => void
 }
@@ -299,6 +301,7 @@ export class CommandBlocks implements IDisposable {
     const prompt = this.promptStart
     const output = this.term.registerMarker(0)
     this.promptStart = null
+    this.cb.commandStarted?.()
     if (!prompt || !output) return
     this.running = {
       command: this.pendingCommand.trim(),

@@ -1,4 +1,4 @@
-import { Copy, X } from 'lucide-react'
+import { Copy, Maximize2, Minimize2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Scroller } from '../../lib/Scroller'
 import { headersTable, type OutputData, sortRows, statusText, statusTone, type Table, tableToCsv } from './dataView'
@@ -8,6 +8,11 @@ import { norm } from './jsonTreeModel'
 interface Props {
   command: string
   view: OutputData
+  /**
+   * Aberto sozinho ao fim do comando: encaixado à direita e sem pegar o foco, para continuar digitando no
+   * terminal. O botão de expandir ocupa o terminal inteiro, como o aberto pelo bloco.
+   */
+  docked?: boolean
   onCopy: (text: string) => void
   onClose: () => void
 }
@@ -28,7 +33,8 @@ const TONE_COLOR = {
 /**
  * Saída do bloco como dados: JSON em árvore no estilo do Lumi (`JsonTree.tsx`) ou tabela (ordenar pela coluna, filtrar, copiar como CSV). Lista de objetos em JSON alterna entre os dois.
  */
-export function DataViewer({ command, view, onCopy, onClose }: Props) {
+export function DataViewer({ command, view, docked = false, onCopy, onClose }: Props) {
+  const [side, setSide] = useState(docked)
   const table = view.kind === 'table' ? view.table : view.table
   /** Cabeçalhos da resposta HTTP como aba própria; quando o corpo não é dado, a tabela já são eles. */
   const headers = view.http && !(view.kind === 'table' && view.source === 'http') ? headersTable(view.http) : null
@@ -38,7 +44,10 @@ export function DataViewer({ command, view, onCopy, onClose }: Props) {
   const [query, setQuery] = useState('')
   const [copied, setCopied] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  useEffect(() => inputRef.current?.focus(), [])
+  // Aberto sozinho: o foco fica no terminal.
+  useEffect(() => {
+    if (!docked) inputRef.current?.focus()
+  }, [docked])
   useEffect(() => {
     if (!copied) return
     const t = window.setTimeout(() => setCopied(null), 1400)
@@ -53,7 +62,7 @@ export function DataViewer({ command, view, onCopy, onClose }: Props) {
   return (
     <section
       aria-label="Saída como dados"
-      className="absolute inset-x-4 top-2 bottom-2 z-10 flex animate-pop-in flex-col overflow-hidden rounded-[10px] border border-hairline bg-material-thick shadow-pop backdrop-blur-[28px] motion-reduce:animate-none"
+      className={`${side ? 'top-2 right-3 bottom-2 w-[min(560px,55%)]' : 'inset-x-4 top-2 bottom-2'} absolute z-10 flex animate-pop-in flex-col overflow-hidden rounded-[10px] border border-hairline bg-material-thick shadow-pop backdrop-blur-[28px] motion-reduce:animate-none`}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault()
@@ -121,6 +130,15 @@ export function DataViewer({ command, view, onCopy, onClose }: Props) {
           }
         >
           <Copy className="size-3.5" />
+        </button>
+        <button
+          type="button"
+          className={iconButton}
+          title={side ? 'Ocupar o terminal inteiro' : 'Encaixar à direita (dá para digitar no terminal ao lado)'}
+          aria-label={side ? 'Expandir' : 'Encaixar à direita'}
+          onClick={() => setSide((s) => !s)}
+        >
+          {side ? <Maximize2 className="size-3.5" /> : <Minimize2 className="size-3.5" />}
         </button>
         <button type="button" className={iconButton} title="Fechar (Esc)" aria-label="Fechar" onClick={onClose}>
           <X className="size-3.5" />

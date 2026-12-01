@@ -215,8 +215,11 @@ export function TerminalView({
   const historyReadyRef = useRef(false)
   /** Filtro da saída de um bloco (botão do bloco ou `/` com o bloco selecionado). */
   const [blockFilter, setBlockFilter] = useState<{ command: string; output: string } | null>(null)
-  /** Saída de um bloco vista como dados (árvore JSON ou tabela). */
-  const [dataView, setDataView] = useState<{ command: string; view: OutputData } | null>(null)
+  /**
+   * Saída de um bloco vista como dados (árvore JSON ou tabela). `docked`: aberta sozinha ao fim do comando,
+   * encaixada à direita e sem pegar o foco, para continuar digitando no terminal; fecha no próximo comando.
+   */
+  const [dataView, setDataView] = useState<{ command: string; view: OutputData; docked: boolean } | null>(null)
   const [altBuffer, setAltBuffer] = useState(false)
   const [dead, setDead] = useState(false)
   /** Shell abrindo (nada escrito ainda): mostra o esqueleto do prompt. Sessão restaurada já tem texto na tela. */
@@ -473,14 +476,16 @@ export function TerminalView({
       filter: (b) => setBlockFilter(b),
       viewData: ({ command, output }) => {
         const view = detectData(output)
-        if (view) setDataView({ command, view })
+        if (view) setDataView({ command, view, docked: false })
       },
       jsonFound: ({ command, view }) => {
         if (!settingsRef.current.autoOpenJson) return
-        // Aba ou painel escondido: fica só o botão do bloco, para não roubar o foco de onde a pessoa está.
+        // Aba ou painel escondido: fica só o botão do bloco.
         if (document.hidden || !wrap.isConnected || wrap.offsetParent === null) return
-        setDataView({ command, view })
+        setDataView({ command, view, docked: true })
       },
+      // O próximo comando fecha a árvore que abriu sozinha (a aberta pelo botão fica até o Esc).
+      commandStarted: () => setDataView((d) => (d?.docked ? null : d)),
       reopen: (command) => {
         term.paste(command)
         term.focus()
@@ -1469,6 +1474,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         <DataViewer
           command={dataView.command}
           view={dataView.view}
+          docked={dataView.docked}
           onCopy={(text) => void ipc.writeClipboard(text).catch(() => undefined)}
           onClose={() => {
             setDataView(null)
