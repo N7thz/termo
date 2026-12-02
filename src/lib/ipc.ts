@@ -13,6 +13,7 @@ import type { GitBranchInfo } from '../features/git-branch/types'
 import type { NodeInfo, NodeVersions } from '../features/node-version/types'
 import type { PortInfo } from '../features/ports/ports'
 import type { AgentDef } from '../features/roles/RolesContext'
+import type { TabProcess } from '../features/sessions/tree'
 import type { SessionSnapshot } from '../features/tabs/tabs'
 import type { TasksFile } from '../features/tasks/tasks'
 import type { ProgressState } from '../features/terminal/programOsc'
@@ -167,6 +168,8 @@ export const ipc = {
   killChildren: (id: number) => invoke<number>('pty_kill_children', { id }),
   /** Portas TCP em escuta na máquina, com o processo e a aba desta janela. */
   portList: () => invoke<PortInfo[]>('port_list'),
+  /** Processos de cada aba desta janela (descendentes do shell), para a árvore das Sessões. */
+  tabProcesses: () => invoke<TabProcess[]>('tab_processes'),
   /** Encerra o processo que escuta em `port` (recusa se o `pid` não for mais o dono). */
   portKill: (port: number, pid: number) => invoke<void>('port_kill', { port, pid }),
   /** Tarefas do `.vscode/tasks.json` do projeto da pasta; `null` quando não há. */

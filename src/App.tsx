@@ -141,6 +141,9 @@ const WINDOW_CWD = new URLSearchParams(window.location.search).get('cwd')
 
 /** Agente gerente das sessões (arquivo em ~/.claude/agents/sessoes.md), aberto pelo botão "Gerente" das Sessões. */
 const SESSIONS_AGENT = 'sessoes'
+/** A aba abriu o Claude com o agente gerente (`--agent sessoes`). */
+const isManagerLaunch = (l: { args: readonly string[] } | undefined) =>
+  !!l && l.args.some((a, i) => a === '--agent' && l.args[i + 1] === SESSIONS_AGENT)
 
 export function App() {
   const [state, dispatch] = useReducer(tabsReducer, initialTabs)
@@ -257,6 +260,8 @@ export function App() {
         cwd?: string
         profile?: string
         after?: number
+        /** Aba que pediu esta (`termo run/open/claude` de dentro dela). */
+        parent?: number
         group?: string
         /** Grupo pelo nome (criado se não existir): o `termo open --grupo`. */
         groupName?: string
@@ -274,6 +279,7 @@ export function App() {
         shell: opts.shellId,
         profile: opts.profile,
         after: opts.after,
+        parent: opts.parent,
         group: opts.group,
         groupName: opts.groupName,
         splitWith: opts.splitWith,
@@ -611,6 +617,9 @@ export function App() {
       cwd: workspace.info(t.key).cwd ?? t.cwd ?? null,
       agent: agents.get(t.key) ?? null,
       sessionId: claudeSessions.get(t.key) ?? null,
+      parent: t.parent ?? null,
+      ptyId: terminalActions.current.get(t.key)?.ptyId?.() ?? null,
+      manager: isManagerLaunch(launches.current.get(t.key)),
       server: server
         ? `${statusLabel(server, Date.now())}${server.urls[0] ? ` · ${portLabel(server.urls[0])}` : ''}`
         : null,

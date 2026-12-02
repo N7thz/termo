@@ -19,6 +19,12 @@ export interface TabSummary {
   sessionId: string | null
   /** Servidor rodando na aba (`No ar · :3000`), para a linha das abas sem Claude. */
   server: string | null
+  /** Aba que abriu esta (`termo run/open/claude` de dentro dela), para a vista Árvore. */
+  parent?: number | null
+  /** Terminal da aba (o `TERMO_PTY`), para ligar os processos a ela. */
+  ptyId?: number | null
+  /** Aba do Gerente (o agente `sessoes`). */
+  manager?: boolean
 }
 
 /** Resposta do `session_peek` (src-tauri/src/peek.rs). */
@@ -197,7 +203,7 @@ function badge(read: { value: Check; why: string | null }, manual: Check | undef
   return { value: read.value, why: read.why, manual: false }
 }
 
-function statusOf(agent: string | null, peerStatus: string | null): CardStatus {
+export function statusOf(agent: string | null, peerStatus: string | null): CardStatus {
   if (agent === 'thinking' || agent === 'working') return 'working'
   if (agent === 'waiting' || agent === 'blocked') return 'waiting'
   if (agent === 'done') return 'done'

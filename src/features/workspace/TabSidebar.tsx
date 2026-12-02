@@ -36,6 +36,7 @@ import { TabKindIcon } from '../tabs/TabKindIcon'
 import { lastLine, MAX_GROUP_NAME, MAX_TAB_LABEL, type Tab, type TabGroup } from '../tabs/tabs'
 import { folderName, tabLabel } from './format'
 import { GitBranch } from './GitDiff'
+import { indentLevels } from './indent'
 import { type DropTarget, useFlip, useTabDrag } from './useTabDrag'
 import type { TabInfo } from './useWorkspace'
 
@@ -324,6 +325,24 @@ export function TabSidebar(props: Props) {
     props.onReorder(key, next?.key ?? null, group)
   }
 
+  /** Abas de uma lista (grupo ou soltas): a aberta por outra fica recuada sob a mãe, com um fio até ela. */
+  const renderIndented = (list: readonly Tab[]) => {
+    const levels = indentLevels(list)
+    return list.map((tab) => {
+      const level = levels.get(tab.key) ?? 0
+      if (level === 0) return renderTab(tab)
+      return (
+        <div key={tab.key} className="relative" style={{ marginLeft: level * 12 }}>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute -top-1.5 bottom-2 -left-1.5 border-l border-hairline"
+          />
+          {renderTab(tab)}
+        </div>
+      )
+    })
+  }
+
   const renderTab = (tab: Tab) => {
     const index = tabs.indexOf(tab)
     const { cwd, git } = info(tab.key)
@@ -372,7 +391,9 @@ export function TabSidebar(props: Props) {
           type="button"
           className="absolute inset-0 rounded-lg outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           aria-current={isActive ? 'page' : undefined}
-          aria-label={[label, folder, ...said].filter(Boolean).join(', ')}
+          aria-label={[label, folder, tab.parent != null && `aberta pela aba ${tab.parent}`, ...said]
+            .filter(Boolean)
+            .join(', ')}
           // A linha dos selos não recebe o mouse (o botão cobre o cartão): o que eles dizem vai na dica.
           title={[...said, 'Duplo clique para renomear'].join('\n')}
           onClick={() => onActivate(tab.key)}
@@ -785,13 +806,13 @@ Agora: ${task.atual}`
                     {/* Abas do grupo recuadas, com um fio à esquerda ligando ao cabeçalho. */}
                     {!group.collapsed && inside.length > 0 && (
                       <div className="ml-3 flex flex-col gap-1.5 border-l border-hairline pl-1.5">
-                        {inside.map((tab) => renderTab(tab))}
+                        {renderIndented(inside)}
                       </div>
                     )}
                   </section>
                 )
               })}
-              {tabs.filter((t) => !t.group || !props.groups.some((g) => g.id === t.group)).map((tab) => renderTab(tab))}
+              {renderIndented(tabs.filter((t) => !t.group || !props.groups.some((g) => g.id === t.group)))}
               {/* Soltar aqui (ou no vão até ele) leva a aba para o fim das soltas, fora de qualquer grupo. */}
               <div data-drop-loose className="flex flex-col">
                 <span className="flex items-center">

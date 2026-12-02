@@ -110,7 +110,7 @@ src/                 frontend (React + xterm.js)
   features/bookmarks  marcadores na saída do terminal (Ctrl+Alt+K/J/L)
   features/input     caixa de comando com highlight, histórico e Tab
   features/ai        IA pelo `claude -p`: explicar erro e `#` linguagem natural → comando
-  features/sessions  sessões do Claude Code (painel do coord)
+  features/sessions  sessões do Claude Code (painel do coord) e a árvore das abas (`tree.ts`, `TabTree.tsx`)
   features/code-review  painel de revisão: diff por arquivo, comentários, envio ao Claude e histórico
   features/viewer    visualizador (Shiki e Markdown), editor do `termo edit` e tela do `termo diff`
   features/claude-bar  barra da aba do Claude: modelo, esforço, permissões, comandos, voz, remoto, anexos e uso
@@ -160,7 +160,7 @@ src-tauri/           backend (Rust)
   src/export.rs      "Salvar como" dos blocos exportados (.txt, .md, PNG)
   src/theme_import.rs  leitura do arquivo de esquema de cores escolhido para importar
   src/config_io.rs   arquivo de configurações (`termo-config.json`): exportar e ler para importar
-  src/ports.rs       portas TCP em escuta (`GetExtendedTcpTable`), a aba de cada processo e encerrar
+  src/ports.rs       portas TCP em escuta (`GetExtendedTcpTable`), a aba de cada processo e encerrar; os processos de cada aba (árvore das Sessões)
   src/tasks.rs       leitura do `.vscode/tasks.json` (JSONC)
   src/status_items.rs  comando de um item da barra de status: sem janela, com tempo limite
   resources/         conpty.dll e OpenConsole.exe (ConPTY moderno, copiados ao lado do .exe)
@@ -231,6 +231,7 @@ src-tauri/           backend (Rust)
 - Abas SSH: os hosts do `~/.ssh/config` aparecem na seta do +, e abrem uma aba rodando `ssh <host>`, com cor própria
 - Zoom do painel (Ctrl+Shift+Enter): maximiza o painel atual da tela dividida sem desfazer a divisão; o mesmo atalho volta
 - Sessões do Claude Code (Ctrl+Shift+A ou o indicador na barra de título, com quantas estão trabalhando e esperando você): um cartão por aba com Claude, com estado (trabalhando, esperando você, terminou), projeto, "ativa há X", tarefa, plano e os selos pronto · testes · na tela · commit. Testes e "na tela" vêm da última resposta da sessão (a frase fica no tooltip; um clique corrige à mão) e o commit cruza o git da pasta com os arquivos que a sessão editou. "Pede atenção" no topo: esperando você, arquivo sem commit em comum com outra aba, pronta sem ver na tela ou sem testes. Cada cartão tem Ir para a aba, Ver conversa (último pedido e última resposta) e Mandar recado, que vai pelo Gerente. Embaixo ficam as sessões sem aba no Termo (segundo plano, outras janelas), com modelo e esforço, plano com as etapas, arquivos em edição e reservas (esquecer/liberar), abrir numa aba (`claude attach` ou `claude --resume`), e o histórico, lidos do painel do coord
+- Árvore das abas (Sessões → Árvore): o Gerente no topo, cada aba sob a que a abriu (`termo run/open/claude` rodado de dentro dela) e, sob cada aba, os processos do Windows que rodam nela, com porta, pid e memória. No jeito de um file tree: ramos que recolhem com animação, fio-guia por nível, "Expandir tudo"/"Recolher tudo" e setas do teclado; o clique leva à aba. A mãe fica guardada com a sessão, e uma mãe fechada continua como "aba N (fechada)". Na lateral, a aba filha logo abaixo da mãe fica recuada, com um fio até ela
 - Gerente de sessões: o botão Gerente da página Sessões abre (ou traz para a frente) uma aba do Claude com o agente `sessoes` (`~/.claude/agents/sessoes.md`), que faz o recap das sessões, aponta conflitos entre elas e manda recados com o SendMessage
 - Links de sessão: no terminal, "aba 6", o id curto de uma sessão (`4a8d6771`) e o nome de recado (`termo-48`) viram links que levam à aba com um clique; uma sessão viva sem aba neste Termo fica sem sublinhado, com a explicação ao parar o mouse
 - Nome nas abas: duplo clique na lateral ou "Renomear aba…" no menu; o Claude da aba também muda o nome com `termo title` para mostrar o que está fazendo (o Termo avisa o Claude disso ao abrir a sessão). O nome vale sobre o título automático, fica guardado com a sessão, aparece no `termo tabs` e serve de referência no `--tab` do `send`, `focus` e `close`

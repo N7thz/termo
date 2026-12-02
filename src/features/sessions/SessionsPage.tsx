@@ -44,13 +44,15 @@ import {
   timeline,
 } from './sessions'
 import { TabBoard, TabBoardBoundary } from './TabBoard'
+import { TabTree } from './TabTree'
 import { Timeline } from './Timeline'
 import type { BoardData } from './useBoard'
 
-/** Vistas da página: os cartões por aba, o mapa de arquivos e a linha do tempo. */
-export type SessionsView = 'abas' | 'arquivos' | 'tempo'
+/** Vistas da página: os cartões por aba, a árvore (quem abriu quem), o mapa de arquivos e a linha do tempo. */
+export type SessionsView = 'abas' | 'arvore' | 'arquivos' | 'tempo'
 const VIEWS: { id: SessionsView; label: string }[] = [
   { id: 'abas', label: 'Abas' },
+  { id: 'arvore', label: 'Árvore' },
   { id: 'arquivos', label: 'Arquivos' },
   { id: 'tempo', label: 'Linha do tempo' },
 ]
@@ -558,6 +560,12 @@ export function SessionsPage({
           {view === 'arquivos' && (
             <TabBoardBoundary>
               <FileMap repos={data.board.repos} tabs={tabs} onGoTo={onGoTo} />
+            </TabBoardBoundary>
+          )}
+
+          {view === 'arvore' && (
+            <TabBoardBoundary>
+              <TabTree tabs={tabs} active={active} onGoTo={onGoTo} onManager={onManager} />
             </TabBoardBoundary>
           )}
 

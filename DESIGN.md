@@ -136,6 +136,20 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   que sobem ao entrar na tela com mola suave; menu com traço que desliza até a seção atual; nada se move com "reduzir
   movimento" e sem JS tudo aparece. Recursos detalhados em cinco grupos (Terminal, Claude Code, Git e código,
   Produtividade, Sistema), em múltiplos de 3 para a grade de 3 colunas.
+- 2026-12-01: hierarquia das abas (escolhido pelo usuário: nas duas, com os processos do Windows). A aba guarda a mãe
+  (`parent`, a que rodou `termo run/open/claude`), salva com a sessão; mãe fechada continua como nó "aba N (fechada)".
+  Sessões ganham a vista "Árvore": o Gerente (aba do agente `sessoes`) primeiro, cada aba sob a que a abriu e, sob cada
+  aba, os processos dela (nome, portas no tom de destaque, pid e memória em colunas de largura fixa); acima de 8
+  processos mostra 5 e "+N processos". Abas sem vínculo ficam em "Sem vínculo"; sem nenhum vínculo, uma nota explica
+  como surgem; sem Gerente, "Abrir o Gerente". Erro ao ler processos fica numa faixa com "Tentar de novo" e as abas
+  continuam. Teclado: ↑↓, ←→ recolhe/abre, Enter vai à aba. Na lateral, a filha logo abaixo da mãe (mesma lista)
+  recua 12px por nível (até 3) com um fio que sobe até a mãe; processos não entram na lateral. Encerrar processo pela
+  árvore ficou de fora por ora.
+  Visual da vista Árvore no jeito do File Tree do Magic UI (pedido do usuário), feito com os tokens do tema e sem instalar
+  o componente (traria Radix e cores fixas): linhas compactas (24px) do tamanho do conteúdo, recuo de 20px por nível,
+  fio vertical por ramo aberto que acende no hover, abrir/fechar com a altura animada, "Expandir tudo/Recolher tudo" no
+  canto de baixo do painel. Diferenças: chevron em vez do ícone de pasta (aba não é pasta; o ícone continua o do modo
+  da aba) e o pid e a memória na própria linha do processo, sem colunas.
 
 ## Open questions
 

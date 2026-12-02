@@ -794,6 +794,15 @@ async fn port_list(webview: Webview, ptys: State<'_, Ptys>) -> Result<Vec<ports:
     ports::list(&ptys.shells(), webview.label())
 }
 
+/// Processos de cada aba desta janela (descendentes do shell), para a árvore das Sessões.
+#[tauri::command]
+async fn tab_processes(webview: Webview, ptys: State<'_, Ptys>) -> Result<Vec<ports::TabProcess>, String> {
+    let (shells, window) = (ptys.shells(), webview.label().to_string());
+    tauri::async_runtime::spawn_blocking(move || ports::tab_processes(&shells, &window))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Encerra o processo que escuta em `port` (confere antes se o `pid` ainda é o dono dela).
 #[tauri::command]
 async fn port_kill(webview: Webview, ptys: State<'_, Ptys>, port: u16, pid: u32) -> Result<(), String> {
@@ -1032,6 +1041,7 @@ pub fn run() {
             claude_session,
             pty_kill_children,
             port_list,
+            tab_processes,
             port_kill,
             vscode_tasks,
             status_item_run,

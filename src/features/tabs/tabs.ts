@@ -41,6 +41,11 @@ export interface Tab {
    * (`termo nota`). Aparece na lateral, abaixo do nome.
    */
   note?: string
+  /**
+   * Aba que abriu esta (`termo run/open/claude` rodado de dentro dela). Continua valendo depois que a mãe fecha,
+   * para a árvore das Sessões mostrar a origem.
+   */
+  parent?: number
 }
 
 /** Maior nota aceita (o Claude escreve resumos; mais que isso vira um arquivo). */
@@ -132,6 +137,8 @@ export interface SessionSnapshot {
     label?: string
     /** Nota da aba (veja `Tab.note`). */
     note?: string
+    /** Índice (em `tabs`) da aba que abriu esta (veja `Tab.parent`). */
+    parent?: number
   }[]
   /** Índice (em `tabs`) da aba ativa de cada perfil. */
   active: Record<string, number>
@@ -149,6 +156,8 @@ export type TabsAction =
       kind: SessionKind
       title: string
       after?: number
+      /** Aba que pediu esta (veja `Tab.parent`). */
+      parent?: number
       profile?: string
       cwd?: string
       group?: string
@@ -304,6 +313,7 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
       const tab: Tab = { key: state.nextKey, kind: action.kind, title: action.title, profile }
       if (action.cwd) tab.cwd = action.cwd
       if (action.shell && isShellId(action.shell)) tab.shell = action.shell
+      if (action.parent != null && action.parent < state.nextKey) tab.parent = action.parent
       // O grupo pelo nome pode ter sido criado agora: daqui para baixo vale `base`.
       const named = action.groupName?.trim() ? groupNamed(state, profile, action.groupName) : null
       const base = named?.state ?? state
@@ -609,6 +619,7 @@ export function snapshot(
         ...(output && isOutputId(output) ? { output } : {}),
         ...(t.label ? { label: t.label } : {}),
         ...(t.note ? { note: t.note } : {}),
+        ...(t.parent != null && index.has(t.parent) ? { parent: index.get(t.parent) } : {}),
       }
     }),
     active,
@@ -687,6 +698,13 @@ export function restore(raw: unknown, base: TabsState = initialTabs, allowed?: R
     tabs.push(tab)
   })
   if (tabs.length === 0) return base
+  // A mãe pelo índice antigo, depois que todas as chaves novas existem (mãe de fora ou ela mesma não vale).
+  snap.tabs.slice(0, 100).forEach((t, i) => {
+    const own = keyOf.get(i)
+    const parent = typeof t?.parent === 'number' ? keyOf.get(t.parent) : undefined
+    const tab = own == null ? undefined : tabs.find((x) => x.key === own)
+    if (tab && parent != null && parent !== own) tab.parent = parent
+  })
 
   const lastActive: Record<string, number> = {}
   for (const [profile, i] of Object.entries(snap.active ?? {})) {

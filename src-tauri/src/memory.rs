@@ -97,6 +97,19 @@ mod win {
     }
 }
 
+/// Memória física em uso (working set) de um processo, em bytes; 0 se não der para ler.
+pub fn working_set(pid: u32) -> u64 {
+    #[cfg(windows)]
+    {
+        win::measure(&[pid], false).working_set
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = pid;
+        0
+    }
+}
+
 /// Uso de memória do Termo e de tudo que ele abriu.
 /// Processos abertos diretamente por `pid` (no Windows; fora dele, nenhum).
 pub fn children(pid: u32) -> Vec<u32> {

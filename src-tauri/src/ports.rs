@@ -100,6 +100,78 @@ pub fn assemble(
     out
 }
 
+/// Processo que roda dentro de uma aba (descende do shell dela), para a árvore das Sessões.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TabProcess {
+    /// Terminal (o `TERMO_PTY`) da aba.
+    pub pty_id: u32,
+    pub pid: u32,
+    /// Pid do pai: o shell da aba (nível 1) ou outro processo desta lista.
+    pub parent: u32,
+    /// Nome do executável (`node.exe`).
+    pub name: String,
+    /// Nível na árvore: 1 = aberto direto pelo shell.
+    pub depth: u32,
+    /// Memória física em uso (working set), em bytes; 0 quando o Windows não deixa ler.
+    pub memory: u64,
+}
+
+/// Processos de apoio do console que não são de quem programa.
+const CONSOLE: &[&str] = &["conhost.exe", "openconsole.exe"];
+
+/// Os processos de cada aba desta janela (`window`), em pré-ordem (pai antes dos filhos, irmãos por pid).
+pub fn tab_tree(shells: &[TabShell], procs: &HashMap<u32, Proc>, window: &str) -> Vec<TabProcess> {
+    let mut kids: HashMap<u32, Vec<u32>> = HashMap::new();
+    for (&pid, p) in procs {
+        if pid != 0 && pid != p.parent {
+            kids.entry(p.parent).or_default().push(pid);
+        }
+    }
+    for list in kids.values_mut() {
+        list.sort_unstable();
+    }
+    let mut out = Vec::new();
+    for shell in shells.iter().filter(|s| s.owner == window) {
+        // Pilha de (pid, pai, nível); `seen` corta ciclos de pid reaproveitado.
+        let mut seen = vec![shell.pid];
+        let mut stack: Vec<(u32, u32, u32)> =
+            kids.get(&shell.pid).into_iter().flatten().rev().map(|&c| (c, shell.pid, 1)).collect();
+        while let Some((pid, parent, depth)) = stack.pop() {
+            if seen.contains(&pid) {
+                continue;
+            }
+            seen.push(pid);
+            let name = procs.get(&pid).map(|p| p.name.clone()).unwrap_or_default();
+            if CONSOLE.contains(&name.to_ascii_lowercase().as_str()) {
+                continue;
+            }
+            out.push(TabProcess { pty_id: shell.id, pid, parent, name, depth, memory: 0 });
+            if let Some(children) = kids.get(&pid) {
+                stack.extend(children.iter().rev().map(|&c| (c, pid, depth + 1)));
+            }
+        }
+    }
+    out
+}
+
+/// Processos das abas desta janela agora, com a memória de cada um.
+pub fn tab_processes(shells: &[TabShell], window: &str) -> Result<Vec<TabProcess>, String> {
+    #[cfg(windows)]
+    {
+        let mut list = tab_tree(shells, &win::processes(), window);
+        for p in &mut list {
+            p.memory = crate::memory::working_set(p.pid);
+        }
+        Ok(list)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (shells, window);
+        Err("os processos só são listados no Windows".into())
+    }
+}
+
 #[cfg(windows)]
 mod win {
     use std::collections::HashMap;
@@ -279,6 +351,29 @@ mod tests {
         let list = assemble(&[(1, 10, ip), (2, 50, ip)], &procs, &[], "main", 100);
         assert!(!list[0].protected);
         assert!(list[1].protected);
+    }
+
+    #[test]
+    fn tab_tree_lists_descendants_in_order_without_console_or_other_windows() {
+        let procs = HashMap::from([
+            (200, proc(100, "pwsh.exe")),
+            (205, proc(200, "conhost.exe")),
+            (230, proc(200, "cargo.exe")),
+            (210, proc(200, "bun.exe")),
+            (220, proc(210, "node.exe")),
+            (400, proc(100, "cmd.exe")),
+            (410, proc(400, "python.exe")),
+            (500, proc(501, "a.exe")),
+            (501, proc(500, "b.exe")),
+        ]);
+        let shells = [
+            TabShell { id: 7, owner: "main".into(), pid: 200 },
+            TabShell { id: 8, owner: "termo-2".into(), pid: 400 },
+            TabShell { id: 9, owner: "main".into(), pid: 500 },
+        ];
+        let tree = tab_tree(&shells, &procs, "main");
+        let rows: Vec<_> = tree.iter().map(|p| (p.pty_id, p.pid, p.parent, p.depth)).collect();
+        assert_eq!(rows, [(7, 210, 200, 1), (7, 220, 210, 2), (7, 230, 200, 1), (9, 501, 500, 1)]);
     }
 
     #[cfg(windows)]

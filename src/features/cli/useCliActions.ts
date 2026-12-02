@@ -24,6 +24,8 @@ export interface TabPlace {
   after?: number
   group?: string
   groupName?: string
+  /** Aba que pediu a nova (veja `Tab.parent`). */
+  parent?: number
 }
 
 export interface CliContext {
@@ -97,6 +99,7 @@ export function placeFor(
   if (from) {
     place.profile = from.profile
     place.after = from.key
+    place.parent = from.key
     if (from.group) place.group = from.group
   }
   if (groupName?.trim()) {
