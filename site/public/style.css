@@ -27,6 +27,7 @@
   --hairline: rgb(255 255 255 / 9%);
   --shadow-strength: 1;
   --glow: 30%;
+  --tone: #bb9af7;
 
   --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -57,7 +58,8 @@
     --green: #2f7d32;
     --hairline: rgb(15 23 42 / 10%);
     --shadow-strength: 0.4;
-    --glow: 18%;
+    --glow: 24%;
+    --tone: #8a3fc7;
     color-scheme: light;
   }
 }
@@ -79,13 +81,22 @@ body {
   background: var(--bg);
   color: var(--text);
   font: 400 1rem / 1.6 var(--font-sans);
-  /* O "brilho do tema" do app: destaque no alto, sem animação. */
-  background-image: radial-gradient(
-    70rem 32rem at 50% -12%,
-    color-mix(in oklab, var(--accent) var(--glow), transparent),
-    transparent 70%
-  );
-  background-repeat: no-repeat;
+}
+/* O "brilho do tema" do Termo (src/features/background/background.ts), no pico: o destaque no alto e
+   o tom ANSI (magenta) embaixo à esquerda, presos à janela como na moldura do app. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(85% 60% at 0% 0%, color-mix(in srgb, var(--accent) var(--glow), transparent), transparent 70%),
+    radial-gradient(
+      45% 75% at 0% 100%,
+      color-mix(in srgb, var(--tone) calc(var(--glow) * 0.8), transparent),
+      transparent 70%
+    );
 }
 img,
 video {
@@ -330,10 +341,29 @@ p {
   }
 }
 
-.demo {
+.hero-shot {
   margin: 3rem 0 0;
 }
+.hero-shot img {
+  width: 100%;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+.demo {
+  padding-block: 4rem 0;
+  text-align: center;
+}
+.demo p {
+  color: var(--muted);
+  margin-top: 0.75rem;
+}
 .demo video {
+  max-width: 56rem;
+  margin: 2rem auto 0;
+}
+.demo video {
+  display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-lg);
@@ -384,26 +414,48 @@ section h2 {
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
-.more {
+.all {
+  margin-top: 4rem;
+  display: grid;
+  gap: 2.5rem;
+}
+.all > h2 {
+  text-align: center;
+}
+.group h3 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 1rem;
+}
+.cards {
   list-style: none;
   padding: 0;
-  margin: 3rem 0 0;
+  margin: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
-.more li {
-  padding: 0.9rem 1rem;
+.cards li {
+  padding: 1rem 1.1rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
-  font-size: 0.95rem;
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
 }
-.more li::before {
-  content: "✓";
-  color: var(--green);
-  font-weight: 700;
-  margin-right: 0.5rem;
+.cards strong {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+.cards code {
+  white-space: nowrap;
+}
+.cards p {
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
 }
 
 /* Linha de comando */
@@ -488,7 +540,22 @@ section h2 {
 }
 
 @media (max-width: 760px) {
-  .top nav a:not(:last-child) {
+  .shot-frame {
+    overflow-x: auto;
+    border-radius: var(--radius-lg);
+    scrollbar-width: thin;
+  }
+  .shot-frame .shot {
+    width: auto;
+    max-width: none;
+    height: auto;
+  }
+  .shot-hint {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .top nav a[href^="#"] {
     display: none;
   }
   .hero {
@@ -502,18 +569,13 @@ section h2 {
   .feature-text {
     gap: 0.5rem;
   }
-  .more {
+  .cards {
     grid-template-columns: 1fr;
   }
   .download-actions {
     flex-direction: column;
     align-items: stretch;
     width: min(100%, 20rem);
-  }
-}
-@media (min-width: 761px) and (max-width: 1024px) {
-  .more {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -588,5 +650,14 @@ section h2 {
 @media (max-width: 760px) {
   :root {
     --rise: 10px;
+  }
+}
+
+.shot-hint {
+  display: none;
+}
+@media (min-width: 761px) and (max-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

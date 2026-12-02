@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts TermoDemo ../public/media/termo-demo.mp4 --codec h264 --crf 20 && remotion still src/index.ts TermoDemo ../public/media/termo-demo-poster.jpg --frame 300"
+    "render": "remotion render src/index.ts TermoDemo ../public/media/termo-demo.mp4 --codec h264 --crf 20 && remotion still src/index.ts TermoDemo ../public/media/termo-demo-poster.jpg --frame 470"
   },
   "dependencies": {
     "@remotion/cli": "^4.0.548",

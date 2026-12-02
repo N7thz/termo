@@ -60,26 +60,6 @@ for (const link of links) {
   })
 }
 
-// Vídeo: toca sozinho só quando aparece e quando a pessoa não pediu para reduzir movimento.
-const video = document.querySelector('[data-demo]')
-const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-if (video) {
-  if (reduce.matches) {
-    video.controls = true
-  } else {
-    new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting)
-          video.play().catch(() => {
-            video.controls = true
-          })
-        else video.pause()
-      },
-      { threshold: 0.4 },
-    ).observe(video)
-  }
-}
-
 // Topo: linha e sombra só depois que a página rola.
 const header = document.querySelector('[data-top]')
 const onScroll = () => header?.classList.toggle('is-scrolled', window.scrollY > 8)

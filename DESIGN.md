@@ -125,12 +125,22 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   "As configurações voltaram ao padrão", ícone de arquivo com alerta no amarelo do tema) diz onde ficou a cópia do
   original (`settings.json.bad-<segundos>`); o clique abre a pasta das configurações. O sino abre sozinho nessa
   abertura, uma vez, para o aviso não passar despercebido. Só a janela principal.
+- 2026-12-01: página de apresentação (`site/public`, GitHub Pages em n7thz.github.io/termo). Responde à pergunta do
+  público: o Termo é distribuído, com download público. CSS puro, sem Tailwind (escolha do usuário: página única, sem
+  build), com os tokens dos temas Termo Escuro e Termo Claro seguindo o tema do sistema. O botão baixa o `.exe` da
+  última release pela API do GitHub e, se ela falhar ou sem JS, leva à página da release. Prints reais tirados do Termo
+  de dev (o próprio repositório como conteúdo), recortados no que cada recurso mostra; no celular rolam de lado em
+  tamanho legível. Vídeo de demonstração feito com o snapcn (Remotion) em `site/video`, numa seção própria com play;
+  o topo mostra o print da janela. Brilho do tema no pico (destaque no alto à esquerda, magenta embaixo à esquerda,
+  fixo na janela), como a moldura do app, a pedido do usuário. Movimento sutil (escolhido): entrada do topo e blocos
+  que sobem ao entrar na tela com mola suave; menu com traço que desliza até a seção atual; nada se move com "reduzir
+  movimento" e sem JS tudo aparece. Recursos detalhados em cinco grupos (Terminal, Claude Code, Git e código,
+  Produtividade, Sistema), em múltiplos de 3 para a grade de 3 colunas.
 
 ## Open questions
 
 - Referências: o que levar e o que evitar do Warp e do Dia.
 - O que o Termo nunca deve parecer.
-- Público além do autor (o app vai ser distribuído?).
 - 2026-11-29: servidor na aba (escolhido pelo usuário: foco em monitorar o servidor, com a barra embaixo). Só
   comandos com cara de servidor (dev/start/serve/preview/watch, vite, next dev, tauri dev, uvicorn...) ganham a
   barra; um `curl localhost` não. A detecção lê a saída do terminal (URL localhost, "Listening on port", erros,

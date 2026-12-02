@@ -60,11 +60,17 @@
         <p class="download-note" data-download-note aria-live="polite"></p>
       </div>
 
-      <figure class="demo">
-        <video data-demo playsinline muted loop preload="metadata" poster="media/termo-demo-poster.jpg" width="1920" height="1080" aria-label="Demonstração do Termo: blocos por comando e o Claude Code">
-          <source src="media/termo-demo.mp4" type="video/mp4">
-        </video>
+      <figure class="hero-shot">
+        <img src="shots/janela.png" alt="Janela do Termo com abas agrupadas na lateral, blocos de comando e a tela dividida" width="1600" height="1000" fetchpriority="high">
       </figure>
+    </section>
+
+    <section class="demo wrap" aria-labelledby="demo-titulo">
+      <h2 id="demo-titulo" data-reveal>Veja em 20 segundos</h2>
+      <p data-reveal>Blocos por comando, os testes rodando e o Termo inteiro na tela.</p>
+      <video data-demo data-reveal controls playsinline muted preload="none" poster="media/termo-demo-poster.jpg" width="1920" height="1080" aria-label="Vídeo de demonstração do Termo">
+        <source src="media/termo-demo.mp4" type="video/mp4">
+      </video>
     </section>
 
     <section id="recursos" class="features wrap" aria-labelledby="recursos-titulo">
@@ -75,7 +81,8 @@
           <h3>Abas, grupos e tela dividida</h3>
           <p>PowerShell 7, Windows PowerShell, cmd, Git Bash, WSL e Claude Code, cada um com ícone e cor do tema. Arraste para reordenar ou agrupar, e divida a tela em até 8 painéis.</p>
         </div>
-        <img class="shot" src="shots/lateral.png" alt="Termo com abas agrupadas na lateral e a tela dividida em dois terminais" width="1600" height="520" loading="lazy">
+        <div class="shot-frame"><img class="shot" src="shots/lateral.png" alt="Termo com abas agrupadas na lateral e a tela dividida em dois terminais" width="1600" height="520" loading="lazy"></div>
+        <span class="shot-hint" aria-hidden="true">Arraste para o lado para ver o resto</span>
       </article>
 
       <article class="feature" data-reveal>
@@ -83,7 +90,8 @@
           <h3>Blocos por comando</h3>
           <p>Cada comando vira um bloco com status, duração e copiar. O que falhou tem <em>Explicar</em> e <em>Corrigir</em> com o Claude, que sugere a correção pronta para rodar.</p>
         </div>
-        <img class="shot" src="shots/blocos.png" alt="Terminal do Termo com git log, um comando que falhou marcado em vermelho e testes passando" width="1074" height="376" loading="lazy">
+        <div class="shot-frame"><img class="shot" src="shots/blocos.png" alt="Terminal do Termo com git log, um comando que falhou marcado em vermelho e testes passando" width="1074" height="376" loading="lazy"></div>
+        <span class="shot-hint" aria-hidden="true">Arraste para o lado para ver o resto</span>
       </article>
 
       <article class="feature" data-reveal>
@@ -91,17 +99,65 @@
           <h3>O Claude Code numa aba própria</h3>
           <p>Modelo, esforço, permissões, contexto e custo na barra da aba. O avatar mostra se o Claude está pensando, esperando você ou pronto, e o Windows avisa quando ele termina.</p>
         </div>
-        <img class="shot" src="shots/claude.png" alt="Aba do Claude Code no Termo com a barra de modelo e esforço" width="1350" height="176" loading="lazy">
+        <div class="shot-frame"><img class="shot" src="shots/claude.png" alt="Aba do Claude Code no Termo com a barra de modelo e esforço" width="1350" height="176" loading="lazy"></div>
+        <span class="shot-hint" aria-hidden="true">Arraste para o lado para ver o resto</span>
       </article>
 
-      <ul class="more" aria-label="Mais recursos" data-reveal-children>
-        <li>Revisão do diff e commit com o Claude</li>
-        <li>Ctrl+R com busca aproximada no histórico</li>
-        <li>Workflows com parâmetros</li>
-        <li>Servidores e portas em escuta</li>
-        <li>Temas e esquemas de outros terminais</li>
-        <li>Atualiza sozinho pelas releases</li>
-      </ul>
+      <div class="all">
+        <h2 id="tudo-titulo" data-reveal>Tudo o que vem junto</h2>
+        <section class="group" aria-label="Terminal">
+          <h3 data-reveal>Terminal</h3>
+          <ul class="cards" data-reveal-children>
+            <li><strong>Perfis de shell</strong><p>PowerShell 7, Windows PowerShell, cmd, Git Bash e as distros do WSL, cada um com ícone e cor própria.</p></li>
+            <li><strong>Tela dividida em árvore</strong><p>Até 8 painéis por tela. Alt+setas trocam o foco e cada divisor se arrasta.</p></li>
+            <li><strong>Comando fixo no topo</strong><p>Quando a saída passa da tela, o comando que a gerou fica preso em cima, com status e duração.</p></li>
+            <li><strong>Imagens no terminal</strong><p>Sixel e o protocolo do iTerm2, com o ConPTY moderno embutido.</p></li>
+            <li><strong>Reabre como estava</strong><p>As abas voltam com o fim da saída que tinham, acima de um separador.</p></li>
+            <li><strong>Links e caminhos</strong><p>Links abrem no navegador e caminhos da saída abrem no visualizador; Ctrl+clique vai ao VS Code.</p></li>
+          </ul>
+        </section>
+        <section class="group" aria-label="Claude Code">
+          <h3 data-reveal>Claude Code</h3>
+          <ul class="cards" data-reveal-children>
+            <li><strong>Explicar e corrigir erros</strong><p>O bloco que falhou manda comando, código e saída ao Claude, que sugere a correção pronta.</p></li>
+            <li><strong>Linguagem natural</strong><p>Escreva <code>#</code> e o que quer fazer: vira um comando do PowerShell, que não roda sozinho.</p></li>
+            <li><strong>Estado e avisos</strong><p>O avatar da aba mostra se o Claude pensa, espera você ou terminou, e o Windows avisa.</p></li>
+            <li><strong>Bateria do uso</strong><p>A sessão de 5 h e a semana na barra de título, com a previsão no ritmo atual.</p></li>
+            <li><strong>Blocos para o Claude</strong><p>Selecione um ou vários blocos e mande comando, pasta e saída para uma aba do Claude.</p></li>
+            <li><strong>Anexos</strong><p>Escolha arquivos e pastas de uma vez e eles entram na mensagem como <code>@menção</code>.</p></li>
+          </ul>
+        </section>
+        <section class="group" aria-label="Git e código">
+          <h3 data-reveal>Git e código</h3>
+          <ul class="cards" data-reveal-children>
+            <li><strong>Revisão de código</strong><p>Diff por arquivo, comentários por linha para o Claude, stage e commit com a mensagem escrita por ele.</p></li>
+            <li><strong>Histórico do git</strong><p>Commits com o grafo das branches, os arquivos e o diff de cada um, e os stashes.</p></li>
+            <li><strong>Visualizador e editor</strong><p>Arquivos com cores de sintaxe e prévia de Markdown. <code>termo edit --wait</code> serve de <code>GIT_EDITOR</code>.</p></li>
+          </ul>
+        </section>
+        <section class="group" aria-label="Produtividade">
+          <h3 data-reveal>Produtividade</h3>
+          <ul class="cards" data-reveal-children>
+            <li><strong>Busca no histórico</strong><p>Ctrl+R com busca aproximada nos comandos da aba e no histórico do PSReadLine.</p></li>
+            <li><strong>Sugestão e autocomplete</strong><p>O resto do comando em cinza, e Tab com subcomandos de git, bun, npm, cargo, winget e docker.</p></li>
+            <li><strong>Workflows</strong><p>Comandos salvos com <code>{{parâmetros}}</code> que viram um formulário.</p></li>
+            <li><strong>Scripts e tarefas</strong><p>Os scripts do <code>package.json</code> e as tarefas do <code>.vscode/tasks.json</code> a um clique.</p></li>
+            <li><strong>Servidores e portas</strong><p>Barra com o estado do servidor, erros e Reiniciar; a lista das portas em escuta e quem as ocupa.</p></li>
+            <li><strong>Filtrar a saída</strong><p>Com um bloco selecionado, <code>/</code> mostra só as linhas que batem com um texto ou regex.</p></li>
+          </ul>
+        </section>
+        <section class="group" aria-label="Sistema">
+          <h3 data-reveal>Sistema</h3>
+          <ul class="cards" data-reveal-children>
+            <li><strong>Atualiza sozinho</strong><p>Procura versão nova nas releases do GitHub e instala com um clique.</p></li>
+            <li><strong>Bandeja e atalho global</strong><p>Fechar manda para a bandeja com as abas rodando; um atalho traz o Termo de qualquer programa.</p></li>
+            <li><strong>Temas</strong><p>Claros e escuros, e esquemas importados do Windows Terminal, iTerm2, Ghostty, Alacritty e kitty.</p></li>
+            <li><strong>Leve em segundo plano</strong><p>Minimizado, o Termo devolve ao Windows a memória ociosa dele e das abas.</p></li>
+            <li><strong>Várias janelas</strong><p>Ctrl+Shift+N abre outra janela, cada uma com as suas abas e painéis.</p></li>
+            <li><strong>Configurações em outra máquina</strong><p><code>termo config export</code> e <code>import</code> levam perfis, workflows e temas para outra máquina.</p></li>
+          </ul>
+        </section>
+      </div>
     </section>
 
     <section id="linha-de-comando" class="cli wrap" aria-labelledby="cli-titulo">
