@@ -74,6 +74,26 @@ Com a assinatura ligada, o instalador vai para o SignPath antes de gerar o `.sig
 
 O Termo grava o log em `%LOCALAPPDATA%\dev.termo.app\logs\termo.log` (até 2 MB, mais um arquivo antigo). Pânicos no Rust entram lá com o backtrace; anexe o arquivo ao relatar um problema.
 
+## Página de apresentação
+
+No ar em <https://n7thz.github.io/termo/> (GitHub Pages, publicado pelo GitHub Actions).
+
+- `site/public/`: a página estática (HTML, `style.css` e `app.js`, sem build e sem Tailwind). Usa as cores dos temas Termo Escuro e Termo Claro e segue o tema do sistema
+- `site/public/shots/`: prints reais do Termo. `site/public/media/`: vídeo de demonstração e capa
+- `site/video/`: projeto Remotion, com componentes do [snapcn](https://github.com/shadcn-labs/snapcn) (registry do shadcn), que gera o vídeo. O print da cena do notebook fica em `site/video/public/shots/termo.png`
+
+O botão de download busca o `Termo_<versão>_x64-setup.exe` da última release pela API do GitHub. Sem JavaScript, ou se a API falhar, ele leva à página da última release. Por isso uma release nova não exige mudar o site.
+
+```powershell
+bunx vite site/public --port 4321   # página local (ou: cd site/public && bunx vite)
+cd site/video
+bun install
+bun run render   # gera o vídeo de novo, em site/public/media
+bun run studio   # editor do Remotion
+```
+
+O workflow `.github/workflows/pages.yml` publica `site/public` a cada push na `master` que mexa em `site/public/**`. Também roda à mão (`workflow_dispatch`). O Pages já está com Source: GitHub Actions. O `site/video` fica fora do Biome (`biome.json`) porque os arquivos copiados do snapcn seguem o estilo deles.
+
 ## Estrutura
 
 ```
@@ -110,6 +130,7 @@ src/                 frontend (React + xterm.js)
   features/ports     portas em escuta: lista, quem ocupa e encerrar
   features/tasks     tarefas do `.vscode/tasks.json`: montar o comando de cada shell, menu e paleta
   features/status-items  itens próprios da barra de status e a configuração deles
+site/                página de apresentação (public/) e projeto do vídeo de demonstração (video/)
 scripts/release.ts   versão numa fonte só e conferência da tag no workflow
 scripts/updater-manifest.ts  latest.json do atualizador para o instalador assinado pelo SignPath
 src-tauri/           backend (Rust)
