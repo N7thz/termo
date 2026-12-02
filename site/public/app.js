@@ -39,9 +39,11 @@ async function loadRelease() {
       link.dataset.file = asset.name
     }
     meta.textContent = `${release.tag_name} · ${formatSize(asset.size)} · Windows 10/11 · x64`
+    meta.classList.add('is-ready')
   } catch {
     for (const link of links) link.href = RELEASES
     meta.textContent = 'Última versão no GitHub · Windows 10/11'
+    meta.classList.add('is-ready')
   }
 }
 loadRelease()
@@ -76,4 +78,105 @@ if (video) {
       { threshold: 0.4 },
     ).observe(video)
   }
+}
+
+// Topo: linha e sombra só depois que a página rola.
+const header = document.querySelector('[data-top]')
+const onScroll = () => header?.classList.toggle('is-scrolled', window.scrollY > 8)
+addEventListener('scroll', onScroll, { passive: true })
+onScroll()
+
+// Menu: destaca a seção em que você está e desliza o traço até o item dela.
+const nav = document.querySelector('[data-nav]')
+const indicator = document.querySelector('[data-nav-indicator]')
+const navLinks = [...(nav?.querySelectorAll('a[href^="#"]') ?? [])]
+const sections = navLinks.map((a) => document.querySelector(a.getAttribute('href'))).filter(Boolean)
+const visible = new Set()
+
+function setActive(id) {
+  let current = null
+  for (const a of navLinks) {
+    const on = a.getAttribute('href') === `#${id}`
+    if (on) a.setAttribute('aria-current', 'true')
+    else a.removeAttribute('aria-current')
+    if (on) current = a
+  }
+  if (!indicator) return
+  // Só com o menu à vista (no celular os itens de seção ficam escondidos).
+  if (!current || current.offsetParent === null) {
+    indicator.classList.remove('is-on')
+    return
+  }
+  indicator.style.setProperty('--x', `${current.offsetLeft}px`)
+  indicator.style.setProperty('--w', `${current.offsetWidth}px`)
+  indicator.classList.add('is-on')
+}
+
+// Depois de um clique no menu (ou de um link direto), vale a seção escolhida até a rolagem parar:
+// as duas últimas seções terminam juntas no fim da página e o observador sozinho erraria.
+let chosen = null
+let chosenTimer = 0
+function choose(id) {
+  chosen = id
+  setActive(id)
+  clearTimeout(chosenTimer)
+  chosenTimer = setTimeout(() => {
+    chosen = null
+  }, 1500)
+}
+addEventListener('scrollend', () => {
+  if (chosen) chosenTimer = setTimeout(() => (chosen = null), 150)
+})
+for (const a of navLinks) a.addEventListener('click', () => choose(a.getAttribute('href').slice(1)))
+if (sections.some((sec) => `#${sec.id}` === location.hash)) choose(location.hash.slice(1))
+
+// No fim da página a última seção não chega ao alto da tela: ela vale como a atual.
+const atBottom = () => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+const pickActive = () =>
+  chosen ?? (atBottom() ? sections.at(-1)?.id : (sections.find((s) => visible.has(s.id))?.id ?? null))
+
+if ('IntersectionObserver' in window && sections.length) {
+  // A seção "atual" é a que cruza a faixa logo abaixo do topo.
+  const spy = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) visible.add(e.target.id)
+        else visible.delete(e.target.id)
+      }
+      setActive(pickActive())
+    },
+    { rootMargin: '-35% 0px -55% 0px' },
+  )
+  for (const s of sections) spy.observe(s)
+  addEventListener('scroll', () => atBottom() && setActive(pickActive()), { passive: true })
+}
+// O traço só ganha transição depois da primeira posição, para não deslizar do canto ao abrir.
+requestAnimationFrame(() => requestAnimationFrame(() => indicator?.classList.add('is-ready')))
+addEventListener('resize', () =>
+  setActive(
+    navLinks
+      .find((a) => a.hasAttribute('aria-current'))
+      ?.getAttribute('href')
+      .slice(1),
+  ),
+)
+
+// Revelar ao rolar: cada bloco sobe e aparece uma vez; filhos de uma lista entram escalonados.
+const html = document.documentElement
+if (html.classList.contains('reveal')) {
+  for (const list of document.querySelectorAll('[data-reveal-children]')) {
+    for (const [i, child] of [...list.children].entries()) child.style.setProperty('--delay', `${i * 60}ms`)
+  }
+  const reveal = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue
+        e.target.classList.add('is-in')
+        reveal.unobserve(e.target)
+      }
+    },
+    { rootMargin: '0px 0px -10% 0px', threshold: 0.12 },
+  )
+  for (const el of document.querySelectorAll('[data-reveal], [data-reveal-children]')) reveal.observe(el)
+  html.classList.add('reveal-ready')
 }

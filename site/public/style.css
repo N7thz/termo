@@ -35,6 +35,10 @@
   --radius: 12px;
   --radius-lg: 18px;
   --spring-soft: cubic-bezier(0.2, 0.9, 0.3, 1);
+  /* Mola do app (src/tailwind.css): passa um pouco do alvo e volta. */
+  --spring: linear(0, 0.18 4%, 0.52 9%, 0.78 15%, 0.93 22%, 1.01 30%, 1.02 38%, 1.01 48%, 1 60%, 1);
+  --rise: 16px;
+  --header-h: 3.5rem;
   --shadow-card: 0 1px 0 var(--hairline) inset, 0 24px 60px -20px rgb(0 0 0 / calc(0.6 * var(--shadow-strength)));
   color-scheme: dark;
 }
@@ -67,6 +71,8 @@ html {
   font-size: 16px;
   -webkit-text-size-adjust: 100%;
   scroll-behavior: smooth;
+  /* O título da seção não fica atrás do topo fixo ao seguir um link do menu. */
+  scroll-padding-top: var(--header-h);
 }
 body {
   margin: 0;
@@ -147,7 +153,15 @@ p {
   z-index: 5;
   background: color-mix(in oklab, var(--bg) 72%, transparent);
   backdrop-filter: blur(16px) saturate(1.4);
-  border-bottom: 1px solid var(--hairline);
+  border-bottom: 1px solid transparent;
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+/* Linha e sombra só depois que a página rola. */
+.top.is-scrolled {
+  border-bottom-color: var(--hairline);
+  box-shadow: 0 8px 24px -16px rgb(0 0 0 / calc(0.5 * var(--shadow-strength)));
 }
 .top-row {
   display: flex;
@@ -169,6 +183,7 @@ p {
   border-radius: 7px;
 }
 .top nav {
+  position: relative;
   display: flex;
   gap: 1.25rem;
   flex-wrap: wrap;
@@ -177,9 +192,34 @@ p {
   color: var(--muted);
   text-decoration: none;
   font-size: 0.9rem;
+  line-height: var(--header-h);
+  transition: color 160ms ease;
 }
-.top nav a:hover {
+.top nav a:hover,
+.top nav a[aria-current="true"] {
   color: var(--text);
+}
+/* Traço da seção atual: desliza entre os itens do menu. */
+.nav-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: var(--w, 0);
+  border-radius: 2px;
+  background: var(--accent);
+  transform: translateX(var(--x, 0));
+  opacity: 0;
+  pointer-events: none;
+}
+.nav-indicator.is-on {
+  opacity: 1;
+}
+.nav-indicator.is-ready {
+  transition:
+    transform 420ms var(--spring),
+    width 420ms var(--spring),
+    opacity 200ms ease;
 }
 
 /* Hero */
@@ -238,9 +278,17 @@ p {
 }
 .btn:hover {
   background: var(--surface-hover);
+  transform: translateY(-1px);
 }
 .btn:active {
-  transform: scale(0.98);
+  transform: translateY(0) scale(0.98);
+  transition-duration: 80ms;
+}
+.btn svg {
+  transition: transform 260ms var(--spring);
+}
+.btn:hover svg {
+  transform: translateY(2px);
 }
 .btn-primary {
   background: var(--accent);
@@ -256,6 +304,9 @@ p {
   min-height: 1.5rem;
   font-size: 0.875rem;
   color: var(--muted);
+}
+.download-meta.is-ready {
+  animation: fade-in 320ms ease both;
 }
 .download-note code {
   color: var(--text);
@@ -432,6 +483,9 @@ section h2 {
 .foot a:hover {
   color: var(--text);
 }
+.foot .to-top {
+  margin-left: auto;
+}
 
 @media (max-width: 760px) {
   .top nav a:not(:last-child) {
@@ -469,5 +523,70 @@ section h2 {
   }
   .btn {
     transition: none;
+  }
+}
+
+/* Movimento: só quando a pessoa não pediu para reduzir. Tudo sutil: fade subindo, curto, uma vez. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Entrada do topo, em sequência. */
+  .hero > * {
+    animation: rise 640ms var(--spring-soft) both;
+  }
+  .hero > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+  .hero > :nth-child(3) {
+    animation-delay: 140ms;
+  }
+  .hero > :nth-child(4) {
+    animation-delay: 210ms;
+  }
+  .hero > :nth-child(5) {
+    animation-delay: 300ms;
+  }
+
+  /* Revelar ao rolar: só com a classe que o <head> põe quando o JS e o IntersectionObserver existem. */
+  .reveal [data-reveal],
+  .reveal [data-reveal-children] > * {
+    transition:
+      opacity 560ms ease,
+      transform 640ms var(--spring-soft);
+    transition-delay: var(--delay, 0ms);
+  }
+  .reveal [data-reveal]:not(.is-in),
+  .reveal [data-reveal-children]:not(.is-in) > * {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+  /* Um elemento focado pelo teclado nunca fica escondido. */
+  .reveal [data-reveal]:focus-within,
+  .reveal [data-reveal-children] > :focus-within {
+    opacity: 1;
+    transform: none;
+  }
+
+  .shot {
+    transition:
+      transform 420ms var(--spring-soft),
+      box-shadow 420ms ease;
+  }
+  .shot:hover {
+    transform: scale(1.01);
+  }
+}
+@media (max-width: 760px) {
+  :root {
+    --rise: 10px;
   }
 }
