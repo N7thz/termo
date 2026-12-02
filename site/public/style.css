@@ -74,17 +74,11 @@ body {
   color: var(--text);
   font: 400 1rem / 1.6 var(--font-sans);
   /* O "brilho do tema" do app: destaque no alto, sem animação. */
-  background-image:
-    radial-gradient(
-      60rem 30rem at 15% -10%,
-      color-mix(in oklab, var(--accent) var(--glow), transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      40rem 24rem at 100% 10%,
-      color-mix(in oklab, var(--claude) calc(var(--glow) / 2), transparent),
-      transparent 70%
-    );
+  background-image: radial-gradient(
+    70rem 32rem at 50% -12%,
+    color-mix(in oklab, var(--accent) var(--glow), transparent),
+    transparent 70%
+  );
   background-repeat: no-repeat;
 }
 img,
@@ -311,21 +305,18 @@ section h2 {
 }
 .feature {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 2.5rem;
-  align-items: center;
-  padding-block: 2rem;
+  gap: 1.5rem;
+  padding-block: 2.5rem;
 }
-.feature:nth-of-type(even) {
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-}
-.feature:nth-of-type(even) .feature-text {
-  order: 2;
+.feature-text {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 0.5rem 2.5rem;
+  align-items: baseline;
 }
 .feature h3 {
   font-size: 1.4rem;
   font-weight: 600;
-  margin-bottom: 0.75rem;
 }
 .feature p {
   color: var(--muted);
@@ -337,9 +328,6 @@ section h2 {
 }
 .shot {
   width: 100%;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  object-position: top left;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
   background: var(--surface);
@@ -350,7 +338,7 @@ section h2 {
   padding: 0;
   margin: 3rem 0 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.75rem;
 }
 .more li {
@@ -400,6 +388,8 @@ section h2 {
 /* Instalar */
 .install {
   padding-block: 4rem 5rem;
+}
+.install > * {
   max-width: 48rem;
 }
 .steps {
@@ -450,14 +440,26 @@ section h2 {
   .hero {
     padding-block: 3rem 2rem;
   }
-  .feature,
-  .feature:nth-of-type(even),
+  .feature-text,
   .cli {
     grid-template-columns: 1fr;
     gap: 1.25rem;
   }
-  .feature:nth-of-type(even) .feature-text {
-    order: 0;
+  .feature-text {
+    gap: 0.5rem;
+  }
+  .more {
+    grid-template-columns: 1fr;
+  }
+  .download-actions {
+    flex-direction: column;
+    align-items: stretch;
+    width: min(100%, 20rem);
+  }
+}
+@media (min-width: 761px) and (max-width: 1024px) {
+  .more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
