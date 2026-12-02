@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTab, TabsTabIcon } from '@ui-sdk/react/tabs'
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { Plus, Radio, X } from 'lucide-react'
 import { type CSSProperties, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { type AgentState, withAgentState } from './features/agent-status/agentState'
+import { type AgentState, afterSeen, withAgentState } from './features/agent-status/agentState'
 import { BackgroundLayer, requestNextBackground } from './features/background/BackgroundLayer'
 import { isBackgroundActive, transparentTheme, wantsTransparentTerminal } from './features/background/background'
 import { GlowLayer } from './features/background/GlowLayer'
@@ -1401,7 +1401,10 @@ export function App() {
                           onClose={() => dispatch({ type: 'close', key: tab.key })}
                           onSeverity={(severity) => onSeverity(tab.key, severity)}
                           onAgent={(s) => {
-                            setAgents((m) => withAgentState(m, tab.key, s))
+                            // Com a aba à vista, o "terminou" já entra como "pronto". Os avisos recebem o estado cru.
+                            const seen =
+                              tab.key === activeRef.current || (paneStyle(tab.key) != null && !hiddenByZoom(tab.key))
+                            setAgents((m) => withAgentState(m, tab.key, seen ? afterSeen(s) : s))
                             onClaudeState(tab, s)
                             notifier.agent(tab.key, tab.title, s)
                             inbox.agent(tab.key, tab.label ?? tab.title, workspace.info(tab.key).cwd ?? null, s)

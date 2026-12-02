@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { SkeletonBar } from '../../lib/Skeleton'
 import type { GitInfo, PathSuggestion, SessionKind, Settings, TabLaunch } from '../../shared/types'
-import type { AgentState } from '../agent-status/agentState'
+import { type AgentState, afterKey } from '../agent-status/agentState'
 import { AiPanel, type AiPanelState } from '../ai/AiPanel'
 import { AttachmentStrip } from '../attachments/AttachmentStrip'
 import { type Attachment, addAttachments, type PathTarget, pathsText } from '../attachments/attachments'
@@ -993,6 +993,13 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       }
       if (data.includes('')) serverWatch?.noteInterrupt()
       send(data)
+      // Respondeu o pedido de permissão ou interrompeu o turno: os hooks não avisam esses dois casos.
+      const keyed = afterKey(agentStateRef.current, data)
+      if (keyed) {
+        agentStateRef.current = keyed
+        setAgentState(keyed)
+        cbRef.current.onAgent?.(keyed)
+      }
       cbRef.current.onInput?.(data)
     })
     term.onWriteParsed(refresh)
@@ -1119,6 +1126,14 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     visibleRef.current = visible
     if (visible) attachWebglRef.current()
   }, [visible])
+
+  // "Terminou" à vista vira "pronto" na cena da barra, como na lateral (o App faz o mesmo no mapa das abas).
+  useEffect(() => {
+    if (visible && agentState === 'done') {
+      agentStateRef.current = 'idle'
+      setAgentState('idle')
+    }
+  }, [visible, agentState])
 
   // Configurações e cores dos destaques valem para a saída daqui em diante.
   useEffect(() => {

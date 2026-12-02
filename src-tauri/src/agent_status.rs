@@ -26,7 +26,7 @@ pub enum AgentState {
     Idle,
     Thinking,
     Working,
-    /// Terminou e espera a próxima mensagem (aviso de ociosidade do Claude Code).
+    /// Fez uma pergunta com opções (`AskUserQuestion`) e espera a resposta.
     Waiting,
     /// Pede permissão para usar uma ferramenta.
     Blocked,
@@ -86,6 +86,14 @@ fn write_cmd(state: &str) -> String {
     format!("[ -n \"${ENV_VAR}\" ] && printf {state} > \"${ENV_VAR}\"; exit 0")
 }
 
+/// `PreToolUse`: uma pergunta com opções (`AskUserQuestion`) espera a pessoa; as outras ferramentas trabalham.
+/// O nome da ferramenta vem no JSON da entrada (compacto, sem espaço depois dos dois-pontos).
+fn pre_tool_cmd() -> String {
+    format!(
+        "[ -n \"${ENV_VAR}\" ] && {{ grep -q '\"tool_name\": *\"AskUserQuestion\"' && s=waiting || s=working; printf $s > \"${ENV_VAR}\"; }}; exit 0"
+    )
+}
+
 /// Hooks do Claude Code. A notificação grava o JSON inteiro para dar para separar o pedido de
 /// permissão do aviso de ociosidade.
 pub fn hooks_json() -> String {
@@ -93,7 +101,7 @@ pub fn hooks_json() -> String {
     let events = [
         ("SessionStart", write_cmd("idle")),
         ("UserPromptSubmit", write_cmd("thinking")),
-        ("PreToolUse", write_cmd("working")),
+        ("PreToolUse", pre_tool_cmd()),
         ("PostToolUse", write_cmd("thinking")),
         ("PermissionRequest", write_cmd("blocked")),
         ("Notification", notify),
@@ -148,20 +156,28 @@ fn termo_context_cmd() -> String {
     format!("[ -n \"$TERMO_PTY\" ] && printf '%s' '{}'; exit 0", out.replace('\'', r"'\''"))
 }
 
+/// O que um hook gravou no arquivo de estado.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hook {
+    State(AgentState),
+    /// Aviso de ociosidade do Claude Code (`idle_prompt`): uns 60 s sem nada depois do fim do turno.
+    IdlePrompt,
+}
+
 /// Lê o conteúdo gravado por um hook. `None` quando não dá para entender (arquivo pela metade).
-pub fn parse(content: &str) -> Option<AgentState> {
+pub fn parse(content: &str) -> Option<Hook> {
     let text = content.trim();
     if text.starts_with('{') {
         let v: serde_json::Value = serde_json::from_str(text).ok()?;
         let kind = v.get("notification_type").and_then(|k| k.as_str()).unwrap_or("");
         let message = v.get("message").and_then(|m| m.as_str()).unwrap_or("").to_lowercase();
         return Some(if kind == "permission_prompt" || message.contains("permission") {
-            AgentState::Blocked
+            Hook::State(AgentState::Blocked)
         } else {
-            AgentState::Waiting
+            Hook::IdlePrompt
         });
     }
-    Some(match text {
+    Some(Hook::State(match text {
         "idle" => AgentState::Idle,
         "thinking" => AgentState::Thinking,
         "working" => AgentState::Working,
@@ -170,11 +186,27 @@ pub fn parse(content: &str) -> Option<AgentState> {
         "done" => AgentState::Done,
         "off" => AgentState::Off,
         _ => return None,
-    })
+    }))
 }
 
-/// Vigia o arquivo de estado da sessão até `closed()` dar verdadeiro. Chama `emit` só quando o
-/// estado muda e apaga o arquivo no fim.
+/// Estado depois do hook, sabendo o anterior. `None`: nada muda.
+///
+/// O aviso de ociosidade chega depois do `Stop`, então não apaga o "terminou" nem o "pronto". Depois de
+/// pensando, trabalhando ou pedindo permissão ele quer dizer que o turno foi interrompido (Esc ou permissão
+/// recusada, casos em que o `Stop` não roda): o Claude está parado, esperando o próximo pedido.
+pub fn next(prev: Option<AgentState>, hook: Hook) -> Option<AgentState> {
+    match hook {
+        Hook::State(state) => Some(state),
+        Hook::IdlePrompt => match prev {
+            Some(AgentState::Thinking | AgentState::Working | AgentState::Blocked) => Some(AgentState::Idle),
+            _ => None,
+        },
+    }
+}
+
+/// Vigia o arquivo de estado da sessão até `closed()` dar verdadeiro. Chama `emit` a cada hook que
+/// muda ou repete o estado (o frontend pode ter trocado o estado na tecla, e um segundo pedido de
+/// permissão seguido precisa chegar de novo) e apaga o arquivo no fim.
 pub fn watch<C, F>(id: u32, closed: C, emit: F) -> std::io::Result<()>
 where
     C: Fn() -> bool + Send + 'static,
@@ -192,9 +224,9 @@ where
                 continue;
             }
             // Sem entender (o hook ainda escrevia), tenta de novo na próxima volta.
-            let Some(state) = fs::read_to_string(&file).ok().as_deref().and_then(parse) else { continue };
+            let Some(hook) = fs::read_to_string(&file).ok().as_deref().and_then(parse) else { continue };
             seen = Some(modified);
-            if last != Some(state) {
+            if let Some(state) = next(last, hook) {
                 last = Some(state);
                 emit(state);
             }
@@ -213,9 +245,10 @@ mod tests {
 
     #[test]
     fn parses_plain_states() {
-        assert_eq!(parse("thinking\n"), Some(AgentState::Thinking));
-        assert_eq!(parse("done"), Some(AgentState::Done));
-        assert_eq!(parse("off"), Some(AgentState::Off));
+        assert_eq!(parse("thinking\n"), Some(Hook::State(AgentState::Thinking)));
+        assert_eq!(parse("done"), Some(Hook::State(AgentState::Done)));
+        assert_eq!(parse("waiting"), Some(Hook::State(AgentState::Waiting)));
+        assert_eq!(parse("off"), Some(Hook::State(AgentState::Off)));
         assert_eq!(parse(""), None);
         assert_eq!(parse("thin"), None);
     }
@@ -225,10 +258,66 @@ mod tests {
         let perm = r#"{"hook_event_name":"Notification","message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"}"#;
         let idle = r#"{"hook_event_name":"Notification","message":"Claude is waiting for your input","notification_type":"idle_prompt"}"#;
         let old = r#"{"hook_event_name":"Notification","message":"Claude needs your permission to use Edit"}"#;
-        assert_eq!(parse(perm), Some(AgentState::Blocked));
-        assert_eq!(parse(idle), Some(AgentState::Waiting));
-        assert_eq!(parse(old), Some(AgentState::Blocked));
+        assert_eq!(parse(perm), Some(Hook::State(AgentState::Blocked)));
+        assert_eq!(parse(idle), Some(Hook::IdlePrompt));
+        assert_eq!(parse(old), Some(Hook::State(AgentState::Blocked)));
         assert_eq!(parse(r#"{"message":"#), None);
+    }
+
+    #[test]
+    fn idle_prompt_keeps_done_and_ends_interrupted_turns() {
+        use AgentState::*;
+        // Depois do fim do turno, o aviso não apaga o "terminou" nem o "pronto".
+        for prev in [None, Some(Idle), Some(Done), Some(Waiting), Some(Off)] {
+            assert_eq!(next(prev, Hook::IdlePrompt), None, "{prev:?}");
+        }
+        // Turno interrompido (Esc, permissão recusada): o Stop não roda, o aviso põe o Claude parado.
+        for prev in [Thinking, Working, Blocked] {
+            assert_eq!(next(Some(prev), Hook::IdlePrompt), Some(Idle), "{prev:?}");
+        }
+        assert_eq!(next(Some(Blocked), Hook::State(Blocked)), Some(Blocked));
+    }
+
+    #[test]
+    fn pre_tool_use_tells_questions_from_work() {
+        let v: serde_json::Value = serde_json::from_str(&hooks_json()).unwrap();
+        let cmd = v["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap();
+        let dir = std::env::temp_dir();
+        let Some(bash) = git_bash() else {
+            eprintln!("sem bash: teste do PreToolUse pulado");
+            return;
+        };
+        for (input, want) in [
+            (r#"{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion","tool_input":{}}"#, "waiting"),
+            (r#"{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}}"#, "working"),
+            // O nome só no texto da ferramenta (escapado dentro do JSON) não conta.
+            (r#"{"tool_name":"Edit","tool_input":{"new_string":"\"tool_name\":\"AskUserQuestion\""}}"#, "working"),
+        ] {
+            let file = dir.join(format!("termo-pretool-{}.state", std::process::id()));
+            let mut child = std::process::Command::new(&bash)
+                .args(["-c", cmd])
+                .env(ENV_VAR, file.to_string_lossy().replace('\\', "/"))
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+                .unwrap();
+            use std::io::Write;
+            child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+            assert!(child.wait().unwrap().success());
+            assert_eq!(fs::read_to_string(&file).unwrap(), want, "{input}");
+            let _ = fs::remove_file(&file);
+        }
+    }
+
+    /// Bash para rodar os hooks no teste: o Git Bash no Windows (achado pelo `git --exec-path`, como
+    /// o Claude Code acha), o do sistema fora dele. `None`: pula o teste.
+    fn git_bash() -> Option<PathBuf> {
+        if !cfg!(windows) {
+            return Some(PathBuf::from("/bin/bash")).filter(|p| p.exists());
+        }
+        let out = std::process::Command::new("git").arg("--exec-path").output().ok()?;
+        // .../Git/mingw64/libexec/git-core -> .../Git/bin/bash.exe
+        let core = PathBuf::from(String::from_utf8(out.stdout).ok()?.trim());
+        Some(core.ancestors().nth(3)?.join("bin").join("bash.exe")).filter(|p| p.exists())
     }
 
     #[test]
@@ -270,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn watcher_reports_changes_once() {
+    fn watcher_reports_each_hook() {
         let id = 900_000 + std::process::id() % 1000;
         fs::create_dir_all(dir()).unwrap();
         let closed = Arc::new(AtomicBool::new(false));
@@ -282,6 +371,11 @@ mod tests {
         thread::sleep(Duration::from_millis(50));
         fs::write(state_file(id), "done").unwrap();
         assert_eq!(rx.recv_timeout(Duration::from_secs(3)).unwrap(), AgentState::Done);
+        // O aviso de ociosidade depois do fim não muda nada.
+        thread::sleep(Duration::from_millis(50));
+        fs::write(state_file(id), r#"{"notification_type":"idle_prompt","message":"Claude is waiting for your input"}"#)
+            .unwrap();
+        assert!(rx.recv_timeout(POLL * 4).is_err());
         closed.store(true, Ordering::Relaxed);
         thread::sleep(POLL * 2);
         assert!(!state_file(id).exists());

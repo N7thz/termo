@@ -9,9 +9,10 @@ export interface Notice {
 }
 
 /**
- * Aviso para a mudança de estado do Claude numa aba, ou `null`. Só avisa ao entrar em "terminou"
- * ou "pedindo permissão" (o "esperando você" vem logo depois do "terminou" e repetiria o aviso),
- * e só com a janela sem foco: com ela na frente, o avatar da aba já mostra.
+ * Aviso para a mudança de estado do Claude numa aba, ou `null`. Só avisa ao entrar em "terminou",
+ * "pedindo permissão" ou "esperando você" (uma pergunta com opções), e só com a janela sem foco: com ela
+ * na frente, o avatar da aba já mostra. O aviso de ociosidade que chega depois do "terminou" não muda o
+ * estado (ver `agent_status.rs`), então não repete o aviso.
  */
 export function agentNotice(
   prev: AgentState | undefined,
@@ -23,6 +24,7 @@ export function agentNotice(
   if (!settings.enabled || !settings.claude || windowFocused || prev === next) return null
   const where = tabTitle.trim() || 'Claude Code'
   if (next === 'blocked') return { title: 'Claude pedindo permissão', body: `${where}: responda para ele continuar.` }
+  if (next === 'waiting') return { title: 'Claude fez uma pergunta', body: `${where}: responda para ele continuar.` }
   if (next === 'done') return { title: 'Claude terminou', body: `${where}: a resposta está pronta.` }
   return null
 }

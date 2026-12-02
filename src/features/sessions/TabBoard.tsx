@@ -19,7 +19,7 @@ const STATUS: Record<CardStatus, { label: string; color: string; pulse?: boolean
   working: { label: 'trabalhando', color: 'var(--accent)', pulse: true },
   waiting: { label: 'esperando você', color: 'var(--tone-yellow, var(--accent))' },
   done: { label: 'terminou', color: 'var(--tone-green, var(--muted))' },
-  idle: { label: 'parada', color: 'var(--muted)' },
+  idle: { label: 'pronta', color: 'var(--muted)' },
 }
 
 const CHECK_COLOR: Record<'ok' | 'no' | 'none', string> = {

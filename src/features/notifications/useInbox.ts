@@ -120,7 +120,7 @@ export function useInbox(opts: { persist: boolean; commandSecs: number }): Inbox
         if (state === 'off') lastAgent.current.delete(tabKey)
         else lastAgent.current.set(tabKey, state)
         if (prev === state) return
-        if (prev === 'blocked') setItems((list) => resolveBlocked(list, tabKey))
+        if (prev === 'blocked' || prev === 'waiting') setItems((list) => resolveBlocked(list, tabKey))
         const where = folder(cwd)
         const name = title.trim() || 'Claude Code'
         if (state === 'blocked')
@@ -130,6 +130,9 @@ export function useInbox(opts: { persist: boolean; commandSecs: number }): Inbox
             detail: `Pede permissão para continuar${where ? ` · ${where}` : ''}`,
             tabKey,
           })
+        // A pergunta com opções também segura o Claude até a resposta: entra como pedido pendente.
+        else if (state === 'waiting')
+          add({ kind: 'claude-blocked', title: name, detail: `Fez uma pergunta${where ? ` · ${where}` : ''}`, tabKey })
         else if (state === 'done')
           add({ kind: 'claude-done', title: name, detail: `Resposta pronta${where ? ` · ${where}` : ''}`, tabKey })
       },

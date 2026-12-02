@@ -416,7 +416,8 @@ export function TabSidebar(props: Props) {
             </span>
           ) : (
             // Sem pasta (Claude Code recém-aberto): o estado no lugar, para o cartão manter as duas linhas.
-            <span className="min-w-0 truncate">{tab.kind === 'claude' && !live ? AGENT_LABEL.idle : 'Iniciando…'}</span>
+            // Antes do primeiro hook o Claude ainda está abrindo.
+            <span className="min-w-0 truncate">{live ? AGENT_LABEL[live] : 'Iniciando…'}</span>
           )}
           {git && (
             <>
