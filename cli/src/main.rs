@@ -2,8 +2,10 @@
 //!
 //! Lê a porta e o token em `%APPDATA%\dev.termo.app\control.json` (gravado pelo app ao abrir),
 //! manda `{token, cwd, args}` numa linha JSON e mostra a resposta. Os subcomandos são
-//! interpretados pelo app (`src-tauri/src/control.rs`); aqui só ficam a ajuda e a abertura do
-//! Termo quando ele está fechado.
+//! interpretados pelo app (`src-tauri/src/control.rs`); aqui só ficam a ajuda, a varredura
+//! (`find`) e a abertura do Termo quando ele está fechado.
+
+mod find;
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -57,9 +59,13 @@ Uso:
   termo edit [--wait] <arquivo>
                                 abre o arquivo no editor do Termo; com --wait (-w), só termina quando
                                 você fechar (para GIT_EDITOR e EDITOR: \"termo edit --wait\")
+  termo find <texto> [pasta] [--only pastas,arquivos,conteudo] [--max N] [--all]
+                                varre a pasta (padrão: a atual) em todos os níveis: nomes de pastas, nomes
+                                de arquivos e conteúdo. --max: resultados por grupo (padrão: 50); --all
+                                entra também em node_modules, .git, target... (termo --find é o mesmo)
   termo help | --version
 
-Se o Termo estiver fechado, ele é aberto antes.";
+Se o Termo estiver fechado, ele é aberto antes (menos no find, que não precisa dele).";
 
 #[derive(Serialize)]
 struct Request<'a> {
@@ -112,6 +118,9 @@ fn main() -> ExitCode {
 
 fn run(args: &[String]) -> Result<String, String> {
     let cwd = std::env::current_dir().map_err(|e| format!("pasta atual: {e}"))?;
+    if matches!(args.first().map(String::as_str), Some("find" | "--find")) {
+        return find::run(&args[1..], &cwd);
+    }
     let cwd = cwd.to_string_lossy();
     // Flags do app (`--claude --cwd x --title y -- <args do claude>`): repassa tudo ao Termo.exe,
     // e a instância única leva para a janela aberta.
@@ -163,7 +172,7 @@ fn is_subcommand(a: &str) -> bool {
     matches!(
         a,
         "open" | "run" | "claude" | "split" | "tabs" | "ls" | "send" | "focus" | "close" | "title" | "nota" | "note"
-            | "config" | "diff" | "edit"
+            | "config" | "diff" | "edit" | "find"
     )
 }
 

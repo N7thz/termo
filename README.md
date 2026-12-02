@@ -45,11 +45,13 @@ termo diff a.txt b.txt         compara dois arquivos no visualizador de diff do 
 termo edit [--wait] <arquivo>  editor do Termo; --wait só termina quando você fecha
                                (GIT_EDITOR="termo edit --wait", para commit e rebase)
 termo focus [N] / close N      traz o Termo para a frente (e ativa a aba) / fecha a aba
+termo find <texto> [pasta]     varre a pasta em todos os níveis: nomes de pastas, de arquivos e conteúdo
+                               (--only pastas,arquivos,conteudo / --max N / --all entra em node_modules, .git...)
 termo config export [arq|-]    grava as configurações (padrão: termo-config.json aqui; - mostra o JSON; --force troca)
 termo config import <arq>      importa como o botão da tela (--only perfis,workflows / --keep-missing / --dry-run)
 ```
 
-Como funciona: ao abrir, o app escuta em 127.0.0.1 numa porta livre e grava a porta e um token em `%APPDATA%\dev.termo.app\control.json` (`src-tauri/src/control.rs`); o cliente (`cli/`, binário de console só com std e serde_json) manda os argumentos e a pasta atual e mostra a resposta. Os mesmos subcomandos também funcionam como `Termo.exe run ...`, pela instância única, só que sem resposta. `bun run build:cli` compila o cliente (o `tauri dev`/`build` já chama).
+Como funciona: ao abrir, o app escuta em 127.0.0.1 numa porta livre e grava a porta e um token em `%APPDATA%\dev.termo.app\control.json` (`src-tauri/src/control.rs`); o cliente (`cli/`, binário de console só com std e serde_json) manda os argumentos e a pasta atual e mostra a resposta. O `find` roda no próprio cliente, sem o app. Os outros subcomandos também funcionam como `Termo.exe run ...`, pela instância única, só que sem resposta. `bun run build:cli` compila o cliente (o `tauri dev`/`build` já chama).
 
 ## Publicar uma versão
 
