@@ -47,6 +47,7 @@ import { ServerBar } from '../server/ServerBar'
 import type { ServerAction, ServerInfo } from '../server/server'
 import { ServerWatch } from '../server/serverWatch'
 import { registerSessionLinks } from '../sessions/sessionLinks'
+import { terminalFontFamily } from '../settings/fonts'
 import { terminalFontSize } from '../settings/interfaceSize'
 import { MODE_TONE, modeOf } from '../shell-profiles/modes'
 import { isAppShortcut } from '../tabs/shortcuts'
@@ -369,7 +370,7 @@ export function TerminalView({
     let exited = false
 
     const term = new Terminal({
-      fontFamily: settings.fontFamily,
+      fontFamily: terminalFontFamily(settings.fontFamily),
       fontSize: terminalFontSize(settings.fontSize, settings.interfaceSize),
       lineHeight: 1.2,
       cursorBlink: true,
@@ -1162,7 +1163,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
   useEffect(() => {
     const term = termRef.current
     if (!term) return
-    term.options.fontFamily = settings.fontFamily
+    term.options.fontFamily = terminalFontFamily(settings.fontFamily)
     term.options.fontSize = terminalFontSize(settings.fontSize, settings.interfaceSize)
     fitRef.current?.fit()
   }, [settings.fontFamily, settings.fontSize, settings.interfaceSize])

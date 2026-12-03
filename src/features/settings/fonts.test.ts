@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { BUNDLED_FONT, fontStack, isFontAvailable, primaryFont } from './fonts'
+import { BUNDLED_FONT, fontStack, isFontAvailable, primaryFont, withIconFallback } from './fonts'
 
 test('pilha começa pela escolhida e cai na embutida', () => {
   expect(fontStack('Fira Code')).toBe("'Fira Code', 'JetBrains Mono', Consolas, monospace")
@@ -30,4 +30,31 @@ test('fonte do terminal compensa o zoom da interface', async () => {
   expect(terminalFontSize(14, 'medium')).toBe(14)
   expect(terminalFontSize(14, 'large') * zoomFor('large')).toBeCloseTo(14, 1)
   expect(terminalFontSize(14, 'small') * zoomFor('small')).toBeCloseTo(14, 1)
+})
+
+/** Medida falsa: as fontes de `installed` mudam a largura; o resto cai na genérica. */
+function measureOf(...installed: string[]) {
+  return (font: string) => (installed.includes(font.split(',')[0].trim().replace(/'/g, '')) ? 100 : 80)
+}
+
+test('ícones caem numa fonte Nerd instalada, antes da genérica', () => {
+  const stack = "'Fira Code', 'JetBrains Mono', Consolas, monospace"
+  expect(withIconFallback(stack, measureOf('OpenMono Nerd'))).toBe(
+    "'Fira Code', 'JetBrains Mono', Consolas, 'OpenMono Nerd', monospace",
+  )
+  // A só de ícones e a Mono têm preferência.
+  expect(withIconFallback(stack, measureOf('Hack Nerd Font', 'Symbols Nerd Font Mono'))).toBe(
+    "'Fira Code', 'JetBrains Mono', Consolas, 'Symbols Nerd Font Mono', monospace",
+  )
+  // Sem genérica, vai para o fim.
+  expect(withIconFallback("'Fira Code'", measureOf('MesloLGS NF'))).toBe("'Fira Code', 'MesloLGS NF'")
+})
+
+test('pilha fica igual sem fonte Nerd instalada ou quando já tem uma', () => {
+  const stack = "'Fira Code', Consolas, monospace"
+  expect(withIconFallback(stack, measureOf())).toBe(stack)
+  const withNerd = "'OpenMono', 'OpenMono Nerd', monospace"
+  expect(withIconFallback(withNerd, measureOf('Symbols Nerd Font Mono'))).toBe(withNerd)
+  const withNF = "'MesloLGS NF', monospace"
+  expect(withIconFallback(withNF, measureOf('Symbols Nerd Font Mono'))).toBe(withNF)
 })
