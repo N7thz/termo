@@ -1670,6 +1670,7 @@ export function App() {
                   colors={diffColors}
                   onSearch={() => setShowPalette(true)}
                   searchKeys="Ctrl+Shift+P"
+                  onOpenReview={() => setShowReview((v) => !v)}
                   sessions={sessionBoard.board.totals}
                   onOpenSessions={() => {
                     setSessionsView('arquivos')

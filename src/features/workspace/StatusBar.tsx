@@ -37,6 +37,8 @@ interface Props {
   /** Painel de Problemas: leva à aba de um problema e manda os problemas ao Claude Code da pasta. */
   onProblemTab?: (key: number) => void
   onFixProblems?: (text: string, cwd: string | null) => void
+  /** Clique no +/−: abre (ou fecha) o painel de revisão de código. */
+  onOpenReview?: () => void
 }
 
 /** Cada item é um botão de verdade: borda fina, fundo da superfície e pressão no clique. */
@@ -65,6 +67,7 @@ export function StatusBar({
   onStatusCommand,
   onProblemTab,
   onFixProblems,
+  onOpenReview,
 }: Props) {
   const { git } = info
   const cwd = kind === 'claude' ? info.cwd : null
@@ -86,7 +89,19 @@ export function StatusBar({
         </Button>
       )}
       {git && cwd && <BranchPicker cwd={cwd} git={git} className={`${item} max-w-full flex-none`} />}
-      {git && <GitDiff git={git} colors={colors} className="flex-none px-1" />}
+      {git &&
+        (onOpenReview && (git.added > 0 || git.removed > 0 || git.untracked > 0) ? (
+          <Button
+            className={`${item} flex-none`}
+            aria-label="Abrir a revisão de código"
+            title="Revisão de código (Ctrl+Shift+G)"
+            onClick={onOpenReview}
+          >
+            <GitDiff git={git} colors={colors} />
+          </Button>
+        ) : (
+          <GitDiff git={git} colors={colors} className="flex-none px-1" />
+        ))}
       {statusItems && <StatusItems items={statusItems} cwd={info.cwd} className={item} onRun={onStatusCommand} />}
       <div className="ml-auto flex min-w-0 flex-none items-center gap-1.5">
         {onProblemTab && onFixProblems && (
