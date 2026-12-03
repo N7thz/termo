@@ -4,6 +4,7 @@ import { Input } from '@ui-sdk/react/input'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
 import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { actionButton } from '../../lib/ui'
@@ -574,7 +575,7 @@ export function ClaudeStartToggle({
           <Button
             className={`${actionButton} flex-none text-[12.5px] text-text`}
             aria-label="Copiar o comando de instalação do Claude Code"
-            onClick={() => void ipc.writeClipboard(CLAUDE_INSTALL).then(() => setCopied(true))}
+            onClick={() => void copyText(CLAUDE_INSTALL).then((ok) => ok && setCopied(true))}
           >
             {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
             {copied ? 'Copiado' : 'Copiar'}

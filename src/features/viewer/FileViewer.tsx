@@ -2,6 +2,7 @@
 import { Button } from '@ui-sdk/react/button'
 import { Code, Copy, ExternalLink, Eye, FileText, WrapText } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { SkeletonRows } from '../../lib/Skeleton'
@@ -96,7 +97,7 @@ export function FileViewer({ screen, visible, fontFamily, onClose }: Props) {
             className={iconButton}
             aria-label="Copiar o caminho"
             title={copied ? 'Caminho copiado' : 'Copiar o caminho'}
-            onClick={() => void ipc.writeClipboard(full).then(() => setCopied(true))}
+            onClick={() => void copyText(full).then((ok) => ok && setCopied(true))}
           >
             <Copy aria-hidden size={13} />
           </Button>

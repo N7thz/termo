@@ -8,6 +8,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { type ITheme, Terminal } from '@xterm/xterm'
 import { useEffect, useRef, useState } from 'react'
+import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import { SkeletonBar } from '../../lib/Skeleton'
 import type { GitInfo, PathSuggestion, SessionKind, Settings, TabLaunch } from '../../shared/types'
@@ -490,7 +491,7 @@ export function TerminalView({
     const problems = problemReporter(term, (g) => cbRef.current.onProblems?.(g))
     const blocks = new CommandBlocks(term, {
       finished: problems.finished,
-      copy: (text) => void ipc.writeClipboard(text).catch(() => undefined),
+      copy: (text) => void copyText(text),
       failColor: () => term.options.theme?.red ?? term.options.theme?.foreground ?? 'red',
       cwd: () => shell.cwd,
       filter: (b) => setBlockFilter(b),
@@ -1488,7 +1489,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
             setAi(null)
             termRef.current?.focus()
           }}
-          onCopy={(text) => void ipc.writeClipboard(text)}
+          onCopy={(text) => void copyText(text)}
           onRun={(command) => {
             setAi(null)
             runRef.current(command)
@@ -1510,7 +1511,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           command={dataView.command}
           view={dataView.view}
           docked={dataView.docked}
-          onCopy={(text) => void ipc.writeClipboard(text).catch(() => undefined)}
+          onCopy={(text) => void copyText(text)}
           onClose={() => {
             setDataView(null)
             termRef.current?.focus()
@@ -1521,7 +1522,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
         <BlockFilter
           command={blockFilter.command}
           output={blockFilter.output}
-          onCopy={(text) => void ipc.writeClipboard(text)}
+          onCopy={(text) => void copyText(text)}
           onClose={() => {
             setBlockFilter(null)
             termRef.current?.focus()

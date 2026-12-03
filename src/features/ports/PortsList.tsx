@@ -1,6 +1,6 @@
 import { Copy, ExternalLink, Square, SquareArrowOutUpRight } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
-import { ipc } from '../../lib/ipc'
+import { copyText } from '../../lib/clipboard'
 import { Scroller } from '../../lib/Scroller'
 import { SkeletonRows } from '../../lib/Skeleton'
 import { openLink } from '../browser/links'
@@ -86,7 +86,7 @@ export function PortsList({ onLeave }: { onLeave: () => void }) {
           className={ICON_BUTTON}
           aria-label={`Copiar ${url}`}
           title="Copiar o endereço"
-          onClick={() => void ipc.writeClipboard(url).then(() => setCopied(id))}
+          onClick={() => void copyText(url).then((ok) => ok && setCopied(id))}
         >
           <Copy aria-hidden size={13} />
         </button>

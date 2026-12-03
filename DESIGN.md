@@ -160,6 +160,15 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   componente: sem o Claude, o interruptor fica desligado e embaixo vem o comando do instalador oficial com Copiar,
   "Verificar de novo" e "Outras formas de instalar". O backend também procura em `~\.local\bin` e `%APPDATA%\npm`,
   para achar o Claude instalado com o Termo aberto (o PATH do processo é o de quando ele abriu).
+- 2026-12-03: avisos na janela (pedido do usuário, com o Toast da ui-sdk, a lib de componentes do projeto, no lugar do
+  sonner). Resposta imediata a uma ação: não deu para salvar a configuração (com "Tentar de novo") ou os perfis, ler as
+  configurações ao abrir, copiar, instalar o comando termo. Canto inferior direito, acima da barra de status, 340px, no
+  máximo 3 empilhados (a pilha abre no hover); material e sombra dos painéis suspensos e cor só no ícone pelo tom do
+  tema (erro vermelho, aviso amarelo, sucesso verde, informação accent). 4 s para informação/sucesso, 8 s para
+  erro/aviso; pausa com o mouse em cima; o mesmo erro atualiza o aviso em vez de empilhar. Sem atalho F6 (é dos
+  programas do terminal). O sino continua com o histórico (Claude, comandos, programas). Código: `src/lib/toast.tsx`
+  (`toast.*`, nunca a ui-sdk direto) e `src/lib/clipboard.ts` (`copyText`). Erro ao desenhar a interface mostra
+  "Algo deu errado nesta tela" + Recarregar (`src/lib/ErrorBoundary.tsx`) em vez da janela em branco.
 
 ## Open questions
 

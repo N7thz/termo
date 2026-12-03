@@ -1,6 +1,6 @@
-import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
 import { useEffect, useRef } from 'react'
+import { ipc } from '../../lib/ipc'
+import { errorText, toast } from '../../lib/toast'
 import type { Settings } from '../../shared/types'
 import { planCliImport } from '../config-io/configFile'
 import type { TerminalActions } from '../context-menu/types'
@@ -230,9 +230,11 @@ export function useCliActions(ctx: CliContext, enabled: boolean) {
     let gone = false
     const run = cliQueue(
       () => ctxRef.current,
-      (id, r) => invoke('cli_reply', { id, reply: r }).catch(() => undefined),
+      // Sem resposta, o próprio `termo` desiste por tempo e diz isso no terminal de quem chamou.
+      (id, r) => ipc.cliReply(id, r).catch(() => undefined),
     )
-    void listen<CliRequest>('cli-action', (e) => run(e.payload))
+    void ipc
+      .onCliAction(run)
       .then((fn) => {
         if (gone) fn()
         else unlisten = fn
@@ -245,17 +247,16 @@ export function useCliActions(ctx: CliContext, enabled: boolean) {
   }, [enabled])
 }
 
-/** "Instalar o comando termo no PATH" (paleta): avisa o resultado pelo aviso do Windows. */
+/** "Instalar o comando termo no PATH" (paleta): o resultado aparece como aviso na janela. */
 export async function installCliOnPath() {
-  const notify = (body: string) => invoke('notify', { title: 'Comando termo', body }).catch(() => undefined)
   try {
-    const added = await invoke<boolean>('cli_install_path')
-    await notify(
-      added
-        ? 'Pronto: abra um terminal novo e use termo . / termo run / termo tabs (termo help mostra tudo).'
-        : 'O termo já está no PATH. Rode termo help num terminal.',
-    )
+    const added = await ipc.cliInstallPath()
+    if (added)
+      toast.success('Comando termo instalado', {
+        description: 'Abra um terminal novo e use termo . / termo run / termo tabs (termo help mostra tudo).',
+      })
+    else toast.info('O termo já está no PATH', { description: 'Rode termo help num terminal.' })
   } catch (err) {
-    await notify(`Não deu para instalar: ${String(err)}`)
+    toast.error('Não deu para instalar o comando termo', { description: errorText(err) })
   }
 }

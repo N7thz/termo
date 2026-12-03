@@ -1,0 +1,154 @@
+/* Avisos na janela (Toast da ui-sdk): pilha no canto inferior direito, acima da barra de status.
+   O material e as sombras são os dos painéis suspensos; a cor fica só no ícone, pelo tom do tema. */
+
+[data-slot="toast-region"] {
+  position: fixed;
+  inset: auto 16px 56px auto;
+  z-index: 80;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  height: var(--toast-front-height);
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  transition: height 400ms var(--spring-soft);
+}
+
+[data-slot="toast-region"][data-expanded] {
+  height: calc(var(--toast-stack-height) + (var(--toast-count) - 1) * 8px);
+}
+
+[data-slot="toast-region"] > ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-slot="toast"] {
+  --y: calc(var(--toast-index) * -8px);
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: calc(100 - var(--toast-index));
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  column-gap: 10px;
+  align-items: start;
+  height: var(--toast-height);
+  overflow: hidden;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--material-thick);
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 13px;
+  user-select: none;
+  translate: var(--toast-swipe-x, 0px) calc(var(--y) + var(--toast-swipe-y, 0px));
+  scale: calc(1 - var(--toast-index) * 0.04);
+  transition-property: translate, scale, opacity, height;
+  transition-duration: 400ms;
+  transition-timing-function: var(--spring-soft);
+}
+
+/* Na pilha fechada, os de trás aparecem só pela borda de cima. */
+[data-slot="toast"]:not([data-front], [data-expanded]) {
+  height: var(--toast-front-height);
+}
+
+[data-slot="toast"][data-expanded] {
+  --y: calc(-1 * (var(--toast-offset) + var(--toast-index) * 8px));
+  scale: 1;
+}
+
+[data-slot="toast"][data-starting-style],
+[data-slot="toast"][data-swiping] {
+  transition: none;
+}
+
+[data-slot="toast"][data-starting-style][data-front] {
+  --y: 8px;
+  opacity: 0;
+}
+
+[data-slot="toast"]:is([data-starting-style]:not([data-front]), [data-ending-style]) {
+  opacity: 0;
+}
+
+[data-slot="toast"][data-ending-style]:not([data-swipe-direction]) {
+  --y: 8px;
+}
+
+[data-slot="toast"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+[data-slot="toast"] > [data-icon] {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+[data-slot="toast"][data-type="error"] > [data-icon] {
+  color: var(--tone-red, var(--claude));
+}
+[data-slot="toast"][data-type="warning"] > [data-icon] {
+  color: var(--tone-yellow, var(--accent));
+}
+[data-slot="toast"][data-type="success"] > [data-icon] {
+  color: var(--tone-green, var(--accent));
+}
+[data-slot="toast"]:is([data-type="info"], [data-type="default"], [data-type="loading"]) > [data-icon] {
+  color: var(--accent);
+}
+
+[data-slot="toast-title"] {
+  margin: 0;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+[data-slot="toast-description"] {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+[data-slot="toast"] [data-slot="toast-action"] {
+  justify-self: end;
+  margin-top: 8px;
+}
+
+/* O ✕ só aparece com o mouse em cima ou com o foco dentro do aviso. */
+[data-slot="toast"] [data-slot="toast-close"] {
+  opacity: 0;
+  transition: opacity 120ms ease-out;
+}
+[data-slot="toast"]:is(:hover, :focus-within) [data-slot="toast-close"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="toast-region"],
+  [data-slot="toast"] {
+    transition-property: opacity;
+  }
+  [data-slot="toast"][data-starting-style][data-front],
+  [data-slot="toast"][data-ending-style]:not([data-swipe-direction]) {
+    --y: 0px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot="toast"] {
+    background: var(--surface);
+    backdrop-filter: none;
+  }
+}

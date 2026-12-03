@@ -1,4 +1,5 @@
 import type { IDecoration, IDisposable, ILink, IMarker, Terminal } from '@xterm/xterm'
+import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import type { HighlightSettings } from '../../shared/types'
 import { openLink } from '../browser/links'
@@ -127,7 +128,7 @@ export class TerminalHighlights implements IDisposable {
         return
       case 'hash':
       case 'ip':
-        void ipc.writeClipboard(m.text)
+        void copyText(m.text)
         return
     }
   }

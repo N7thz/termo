@@ -114,8 +114,10 @@ import { useWorkspace } from './features/workspace/useWorkspace'
 import { WorktreeContext } from './features/worktree/WorktreeContext'
 import { WorktreeDialog } from './features/worktree/WorktreeDialog'
 import { isInside } from './features/worktree/worktree'
+import { copyText } from './lib/clipboard'
 import { ipc } from './lib/ipc'
 import { cdCommand } from './lib/shell'
+import { errorText, toast } from './lib/toast'
 import { actionButton, tooltip, tooltipKbd } from './lib/ui'
 import { clampFontSize, DEFAULT_SETTINGS } from './shared/settings'
 import type { ClaudeLaunch, Profile, SavedLayout, SessionKind, Settings, Workflow } from './shared/types'
@@ -350,6 +352,10 @@ export function App() {
       })
       .catch((err) => {
         console.error('[termo] falha ao iniciar', err)
+        toast.error('Não deu para ler as configurações', {
+          id: 'boot',
+          description: `Abrindo com o padrão. ${errorText(err)}`,
+        })
         openTab('shell')
       })
       .finally(() => {
@@ -391,7 +397,10 @@ export function App() {
       ipc
         .setSettings({ profiles: next })
         .then(setSettings)
-        .catch((err) => console.error('[termo] falha ao salvar os perfis', err)),
+        .catch((err) => {
+          console.error('[termo] falha ao salvar os perfis', err)
+          toast.error('Não deu para salvar os perfis', { id: 'save-profiles', description: errorText(err) })
+        }),
     [],
   )
   const editProfile = (patch: Partial<Profile>) =>
@@ -1003,8 +1012,19 @@ export function App() {
       document.querySelector<HTMLElement>('[data-terminal-active] .xterm-helper-textarea')?.focus(),
     )
   }
+  /** Grava sem tela por trás (atalhos, paleta, menus): a falha vira aviso com "Tentar de novo". */
   const updateSettings = useCallback(
-    (patch: Partial<Settings>) => void saveSettings(patch).catch(() => undefined),
+    (patch: Partial<Settings>) => {
+      const attempt = (): Promise<void> =>
+        saveSettings(patch).catch((err) => {
+          toast.error('Não deu para salvar a configuração', {
+            id: 'save-settings',
+            description: errorText(err),
+            action: { label: 'Tentar de novo', onAction: () => void attempt() },
+          })
+        })
+      void attempt()
+    },
     [saveSettings],
   )
   // Tamanho da interface (zoom do webview): vale com a tela de configurações aberta ou não.
@@ -1925,7 +1945,7 @@ export function App() {
               onActivateTab={(key) => dispatch({ type: 'activate', key })}
               workflows={settings.workflows}
               onWorkflow={(w) => setWorkflowDialog({ open: true, initial: w })}
-              onGoToFolder={(dir) => void ipc.writeClipboard(cdCommand(dir) ?? dir)}
+              onGoToFolder={(dir) => void copyText(cdCommand(dir) ?? dir)}
             />
             {/* Imagem sobre a janela inteira, translúcida e sem pegar cliques. */}
             <BackgroundLayer settings={settings.background} target="window" />

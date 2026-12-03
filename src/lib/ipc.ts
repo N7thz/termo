@@ -6,6 +6,7 @@ import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { BrowserBounds } from '../features/browser/types'
 import type { ClaudeLine } from '../features/claude-bar/claude'
+import type { CliReply, CliRequest } from '../features/cli/cli'
 import type { FileDiff, ReviewStatus } from '../features/code-review/diff'
 import type { CommitDetail, LogPage, Stash } from '../features/code-review/history'
 import type { ImportFile } from '../features/config-io/configFile'
@@ -201,6 +202,12 @@ export const ipc = {
   configImportRead: () => invoke<ImportFile | null>('config_import_read'),
   /** Escolhe e lê um esquema de cores de outro terminal (o formato é lido no frontend); `null` se cancelou. */
   themeImportRead: () => invoke<{ fileName: string; text: string } | null>('theme_import_read'),
+
+  /** Pedidos do comando `termo` (control.rs) e a resposta a cada um. */
+  onCliAction: (handler: (req: CliRequest) => void) => listen<CliRequest>('cli-action', (e) => handler(e.payload)),
+  cliReply: (id: number, reply: CliReply & { hold?: boolean }) => invoke<void>('cli_reply', { id, reply }),
+  /** Põe a pasta do `termo` no PATH do usuário; `false` = já estava. */
+  cliInstallPath: () => invoke<boolean>('cli_install_path'),
 
   /** Aviso do Windows e piscar na barra de tarefas (respeita `notifications.enabled` no Rust). */
   notify: (title: string, body: string) => invoke<void>('notify', { title, body }),

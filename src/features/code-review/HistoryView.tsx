@@ -5,6 +5,7 @@
 import { Button } from '@ui-sdk/react/button'
 import { ArrowLeft, ChevronRight, Copy, LoaderCircle, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { SkeletonRows } from '../../lib/Skeleton'
@@ -464,7 +465,7 @@ function Detail({
           className={`${textButton} font-mono`}
           title="Copiar o hash"
           onClick={() => {
-            void ipc.writeClipboard(item.hash).then(() => setCopied(true))
+            void copyText(item.hash).then((ok) => ok && setCopied(true))
           }}
         >
           <Copy aria-hidden size={12} /> {copied ? 'copiado' : item.hash.slice(0, 7)}
