@@ -2,7 +2,8 @@ name: Release
 
 # Uma tag `v0.2.0` (do auto-release.yml, a cada push no master com feat/fix, ou de um
 # `bun run release 0.2.0` à mão) gera o instalador e o `latest.json` que a
-# atualização automática do Termo lê. A release sai como rascunho: confira e publique no GitHub.
+# atualização automática do Termo lê. A release é montada como rascunho e só é publicada (e vira a
+# Latest) no último passo, com todos os arquivos já enviados: o atualizador nunca vê release incompleta.
 # Enquanto não for publicada, o atualizador não a enxerga (ele lê a release mais recente publicada).
 #
 # Segredos do repositório: TAURI_SIGNING_PRIVATE_KEY (conteúdo de ~/.tauri/termo.key) e, se a chave
@@ -120,3 +121,10 @@ jobs:
         run: |
           gh release create "${{ env.TAG }}" signed/*.exe signed/*.exe.sig signed/latest.json \
             --draft --generate-notes --title "Termo ${{ env.TAG }}"
+
+      # Publica só agora, com o instalador, o .sig e o latest.json já anexados, e marca como Latest.
+      - name: Publicar a release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ env.TAG }}" --draft=false --latest
