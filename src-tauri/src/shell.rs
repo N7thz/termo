@@ -38,11 +38,22 @@ pub fn is_powershell(shell: &Path) -> bool {
 /// Acha o Claude Code no PATH. O `which` segue o PATHEXT (.exe/.cmd antes de qualquer .ps1),
 /// o que evita o `claude.ps1` que a ExecutionPolicy pode bloquear.
 pub fn find_claude() -> Result<PathBuf, String> {
-    which::which("claude").map_err(|_| {
-        "Claude Code não encontrado no PATH. Instale com `npm i -g @anthropic-ai/claude-code` \
-         ou pelo instalador oficial e abra a aba de novo."
+    which::which("claude").ok().or_else(installed_claude).ok_or_else(|| {
+        "Claude Code não encontrado. Instale pelo PowerShell com `irm https://claude.ai/install.ps1 | iex` \
+         e abra a aba de novo."
             .to_string()
     })
+}
+
+/// Recém-instalado com o Termo aberto: o PATH deste processo ainda não tem a pasta. Procura onde o
+/// instalador oficial (`~\.local\bin`) e o `npm i -g` (`%APPDATA%\npm`) põem o executável.
+fn installed_claude() -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let native = dirs::home_dir().map(|h| h.join(r".local\bin\claude.exe"));
+    let npm = std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join(r"npm\claude.cmd"));
+    [native, npm].into_iter().flatten().find(|p| p.is_file())
 }
 
 /// Pasta válida ou a pasta do usuário, com o aviso do motivo quando cai no padrão.

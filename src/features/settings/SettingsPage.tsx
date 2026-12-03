@@ -2,8 +2,9 @@ import { Button } from '@ui-sdk/react/button'
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
-import { ArrowLeft, Check, ChevronRight } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, RefreshCw } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { actionButton } from '../../lib/ui'
 import { CONTRAST_LEVELS } from '../../shared/settings'
@@ -247,7 +248,7 @@ export function SettingsPage({
                   <ChevronRight size={13} className="flex-none" />
                 </Button>
               </Field>
-              <Toggle
+              <ClaudeStartToggle
                 label="Abrir o terminal já no Claude Code"
                 checked={settings.startWithClaude}
                 onChange={(startWithClaude) => save({ startWithClaude })}
@@ -495,6 +496,101 @@ export function Toggle({
     <Field className={COLUMN}>
       <span className={ROW}>{row}</span>
       <FieldDescription className={DESCRIPTION}>{description}</FieldDescription>
+    </Field>
+  )
+}
+
+const CLAUDE_INSTALL = 'irm https://claude.ai/install.ps1 | iex'
+const CLAUDE_DOCS = 'https://code.claude.com/docs/pt/setup'
+
+/**
+ * "Abrir já no Claude Code". Sem o Claude instalado, o interruptor fica desligado e, no lugar da
+ * descrição, vem o comando de instalação (com copiar), o link das instruções e "Verificar de novo".
+ */
+export function ClaudeStartToggle({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  // null enquanto procura o executável; `again` marca que a última busca foi pedida pelo botão.
+  const [found, setFound] = useState<boolean | null>(null)
+  const [again, setAgain] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const check = useCallback((manual: boolean) => {
+    setFound(null)
+    setAgain(manual)
+    ipc
+      .claudeInstalled()
+      .then(setFound)
+      .catch(() => setFound(true))
+  }, [])
+  useEffect(() => check(false), [check])
+  useEffect(() => {
+    if (!copied) return
+    const t = setTimeout(() => setCopied(false), 1600)
+    return () => clearTimeout(t)
+  }, [copied])
+
+  if (found !== false) {
+    return (
+      <Toggle
+        label={label}
+        description={
+          found === null
+            ? 'Procurando o Claude Code…'
+            : again
+              ? 'Claude Code encontrado. Pode ligar.'
+              : 'A primeira aba roda o Claude Code em vez do shell.'
+        }
+        checked={checked && found === true}
+        disabled={found !== true}
+        onChange={onChange}
+      />
+    )
+  }
+
+  return (
+    <Field className={COLUMN}>
+      <span className={ROW}>
+        <FieldLabel className="opacity-50">{label}</FieldLabel>
+        <Switch className={SWITCH} checked={false} disabled>
+          <SwitchThumb className={THUMB} />
+        </Switch>
+      </span>
+      <div className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-field p-3">
+        <p className="m-0 text-[12.5px]/normal text-text">
+          {again
+            ? 'Ainda não encontrado. Confira se a instalação terminou sem erro e tente de novo.'
+            : 'O Claude Code não está instalado neste computador. Para instalar, rode no PowerShell:'}
+        </p>
+        <div className="flex items-center gap-2">
+          <code className="min-w-0 flex-1 truncate rounded-md border border-hairline bg-surface px-2 py-1 font-mono text-[12px] text-text">
+            {CLAUDE_INSTALL}
+          </code>
+          <Button
+            className={`${actionButton} flex-none text-[12.5px] text-text`}
+            aria-label="Copiar o comando de instalação do Claude Code"
+            onClick={() => void ipc.writeClipboard(CLAUDE_INSTALL).then(() => setCopied(true))}
+          >
+            {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+            {copied ? 'Copiado' : 'Copiar'}
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button className={`${actionButton} text-[12.5px] text-text`} onClick={() => check(true)}>
+            <RefreshCw size={13} aria-hidden />
+            Verificar de novo
+          </Button>
+          <Button className={`${actionButton} text-[12.5px] text-muted`} onClick={() => void ipc.openUrl(CLAUDE_DOCS)}>
+            <ExternalLink size={13} aria-hidden />
+            Outras formas de instalar
+          </Button>
+        </div>
+      </div>
     </Field>
   )
 }

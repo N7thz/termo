@@ -28,6 +28,7 @@ import { createProfile, PROFILE_COLORS, profileColorCss, TONE_LABELS } from '../
 import { FontSettingsSection, segmented, segmentIndicator, segmentItem } from '../settings/FontSettingsSection'
 import {
   CARD,
+  ClaudeStartToggle,
   DESCRIPTION,
   HEADING,
   INPUT,
@@ -622,28 +623,12 @@ function ProfileRow({
 // ---- 5. Claude e sistema ----
 
 function SystemStep({ settings, save }: { settings: Settings; save: (patch: Partial<Settings>) => void }) {
-  // null enquanto procura o executável do Claude Code.
-  const [claude, setClaude] = useState<boolean | null>(null)
-  useEffect(() => {
-    ipc
-      .claudeInstalled()
-      .then(setClaude)
-      .catch(() => setClaude(true))
-  }, [])
-  const missing = claude === false
-
   return (
     <>
       <Card title="Ao abrir">
-        <Toggle
+        <ClaudeStartToggle
           label="Abrir já no Claude Code"
-          description={
-            missing
-              ? 'Claude Code não encontrado neste computador. Instale e ligue depois em Configurações › Geral.'
-              : 'A primeira aba roda o Claude Code em vez do shell.'
-          }
-          checked={settings.startWithClaude && !missing}
-          disabled={claude !== true}
+          checked={settings.startWithClaude}
           onChange={(startWithClaude) => save({ startWithClaude })}
         />
         <Toggle

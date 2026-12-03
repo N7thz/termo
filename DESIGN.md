@@ -156,6 +156,10 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   mãe, no grupo dela. Na lateral, a mãe ganha um chevron na calha à esquerda da segunda linha do cartão, alinhado
   ao fio das filhas; recolhida, as filhas e netas somem e a mãe mostra "+N" (no tom do Claude se alguma pede
   você). O ramo com a aba ativa nunca recolhe. O fio acende no hover. Recolher fica só na lateral, sem salvar.
+- 2026-12-03: Claude Code ausente. "Abrir já no Claude Code" (primeiro acesso e Configurações › Geral) é um só
+  componente: sem o Claude, o interruptor fica desligado e embaixo vem o comando do instalador oficial com Copiar,
+  "Verificar de novo" e "Outras formas de instalar". O backend também procura em `~\.local\bin` e `%APPDATA%\npm`,
+  para achar o Claude instalado com o Termo aberto (o PATH do processo é o de quando ele abriu).
 
 ## Open questions
 

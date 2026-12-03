@@ -174,7 +174,7 @@ src-tauri/           backend (Rust)
 ## O que já tem
 
 - Abas: Ctrl+Shift+T abre, Ctrl+Shift+W fecha, Ctrl+Tab troca, clique do meio fecha. Fechar a última aba não fecha a janela: ela fica na tela vazia, com "Nova aba" e "Claude Code"
-- Aba do Claude Code: botão ✦ Claude, Ctrl+Shift+K ou a opção "Abrir o terminal já no Claude Code". O executável do Claude é procurado no PATH (`.exe`/`.cmd`, nunca o `.ps1`). Sem Claude instalado, a aba vira shell e mostra um aviso
+- Aba do Claude Code: botão ✦ Claude, Ctrl+Shift+K ou a opção "Abrir o terminal já no Claude Code". O executável do Claude é procurado no PATH (`.exe`/`.cmd`, nunca o `.ps1`) e, se não estiver lá, em `~\.local\bin` e `%APPDATA%\npm` (instalado com o Termo aberto). Sem Claude instalado, as configurações mostram o comando de instalação e "Verificar de novo"; sem ele, a aba vira shell e mostra um aviso
 - Ligaduras com a JetBrains Mono embutida. Ela é webfont, então o addon usa o conjunto padrão de ligaduras comuns (`=> != === <= ->` etc.)
 - Imagens via Sixel (`chafa -f sixel`) e protocolo do iTerm2 (`imgcat`), com ConPTY moderno embutido
 - Links abrem no navegador (só http/https, validado no Rust)
