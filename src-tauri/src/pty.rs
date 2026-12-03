@@ -395,4 +395,111 @@ mod tests {
         assert!(start.elapsed() < ACK_TIMEOUT);
         t.join().unwrap();
     }
+
+    /// Ciclo de vida com o ConPTY de verdade; o `spawn` só precisa de um destino para os eventos.
+    #[cfg(windows)]
+    mod ciclo_de_vida {
+        use super::*;
+        use std::sync::mpsc::Receiver;
+
+        /// Folga para máquina de CI lenta; os testes terminam bem antes.
+        const DEADLINE: Duration = Duration::from_secs(30);
+
+        struct Tab {
+            id: u32,
+            events: Receiver<PtyEvent>,
+            output: String,
+        }
+
+        fn open(mgr: &Arc<PtyManager>, owner: &str, args: &[&str]) -> Tab {
+            let (tx, events) = mpsc::channel();
+            let spec = SpawnSpec {
+                shell: Path::new("cmd.exe"),
+                // `/d`: sem o AutoRun de quem roda os testes (o Clink, por exemplo, muda o prompt e a edição).
+                args: ["/d"].iter().chain(args).map(|a| a.to_string()).collect(),
+                cwd: std::env::temp_dir(),
+                cols: 80,
+                rows: 24,
+            };
+            let id = mgr.spawn(owner, spec, move |ev| tx.send(ev).is_ok()).unwrap();
+            Tab { id, events, output: String::new() }
+        }
+
+        impl Tab {
+            /// Faz o papel do frontend (confirma a saída e responde a posição do cursor, que o
+            /// ConPTY pergunta ao abrir) até `stop` aceitar o que chegou ou a sessão sair.
+            /// Devolve o código quando saiu.
+            fn pump(&mut self, mgr: &PtyManager, stop: impl Fn(&str) -> bool) -> Option<Option<u32>> {
+                let end = Instant::now() + DEADLINE;
+                while !stop(&self.output) {
+                    let left = end.saturating_duration_since(Instant::now());
+                    match self.events.recv_timeout(left) {
+                        Ok(PtyEvent::Data { data, bytes }) => {
+                            assert_eq!(bytes, data.len());
+                            mgr.ack(self.id, bytes);
+                            if data.contains("\x1b[6n") {
+                                let _ = mgr.write(self.id, "\x1b[1;1R");
+                            }
+                            self.output.push_str(&data);
+                        }
+                        Ok(PtyEvent::Exit { code }) => return Some(code),
+                        Ok(PtyEvent::Agent { .. }) => {}
+                        Err(e) => panic!("sessão {} sem resposta ({e}); saída: {:?}", self.id, self.output),
+                    }
+                }
+                None
+            }
+
+            fn wait_exit(&mut self, mgr: &PtyManager) -> Option<u32> {
+                self.pump(mgr, |_| false).expect("a sessão devia ter saído")
+            }
+        }
+
+        #[test]
+        fn echo_manda_a_saida_e_sai_com_codigo_zero() {
+            let mgr = Arc::new(PtyManager::default());
+            let mut tab = open(&mgr, "main", &["/c", "echo oi"]);
+            assert_eq!(tab.wait_exit(&mgr), Some(0));
+            assert!(tab.output.contains("oi"), "{:?}", tab.output);
+            assert!(mgr.get(tab.id).is_none());
+            assert!(mgr.write(tab.id, "x").is_err());
+        }
+
+        #[test]
+        fn codigo_de_saida_chega_no_evento() {
+            let mgr = Arc::new(PtyManager::default());
+            let mut tab = open(&mgr, "main", &["/c", "exit 3"]);
+            assert_eq!(tab.wait_exit(&mgr), Some(3));
+        }
+
+        #[test]
+        fn kill_encerra_o_shell_e_remove_a_sessao() {
+            let mgr = Arc::new(PtyManager::default());
+            let mut tab = open(&mgr, "main", &["/k", "echo pronto"]);
+            assert_eq!(tab.pump(&mgr, |out| out.contains("pronto")), None);
+            assert!(mgr.get(tab.id).is_some());
+            mgr.kill(tab.id);
+            tab.wait_exit(&mgr);
+            assert!(mgr.get(tab.id).is_none());
+        }
+
+        #[test]
+        fn kill_owner_so_mata_as_sessoes_da_janela() {
+            let mgr = Arc::new(PtyManager::default());
+            let mut mine = [open(&mgr, "a", &["/k", "echo pronto"]), open(&mgr, "a", &["/k", "echo pronto"])];
+            let mut other = open(&mgr, "b", &["/k", "echo pronto"]);
+            for tab in mine.iter_mut().chain([&mut other]) {
+                assert_eq!(tab.pump(&mgr, |out| out.contains("pronto")), None);
+            }
+            mgr.kill_owner("a");
+            for tab in &mut mine {
+                tab.wait_exit(&mgr);
+                assert!(mgr.get(tab.id).is_none());
+            }
+            // A da outra janela continua viva e respondendo.
+            assert!(mgr.get(other.id).is_some());
+            mgr.write(other.id, "exit 7\r").unwrap();
+            assert_eq!(other.wait_exit(&mgr), Some(7));
+        }
+    }
 }

@@ -193,6 +193,31 @@ async function perform(ctx: CliContext, a: CliAction): Promise<CliReply | Deferr
 }
 
 /**
+ * Fila dos pedidos: um de cada vez, na ordem em que chegam. A resposta que fica para depois (`later`)
+ * avisa o Rust com `hold` e não prende a fila.
+ */
+export function cliQueue(
+  ctx: () => CliContext,
+  reply: (id: number, r: CliReply & { hold?: boolean }) => Promise<unknown>,
+) {
+  let queue = Promise.resolve()
+  return ({ id, ...action }: CliRequest) => {
+    queue = queue.then(async () => {
+      try {
+        const result = await perform(ctx(), action as CliAction)
+        if ('later' in result) {
+          await reply(id, { ...ok(), hold: true })
+          void result.later.then((r) => reply(id, r))
+        } else await reply(id, result)
+      } catch (err) {
+        await reply(id, fail(String(err)))
+      }
+    })
+    return queue
+  }
+}
+
+/**
  * Executa os pedidos do `termo` (evento `cli-action`, só na janela principal) um de cada vez e
  * devolve a resposta ao Rust pelo `cli_reply`.
  */
@@ -201,25 +226,13 @@ export function useCliActions(ctx: CliContext, enabled: boolean) {
   ctxRef.current = ctx
   useEffect(() => {
     if (!enabled) return
-    let queue = Promise.resolve()
     let unlisten: (() => void) | undefined
     let gone = false
-    const reply = (id: number, r: CliReply & { hold?: boolean }) =>
-      invoke('cli_reply', { id, reply: r }).catch(() => undefined)
-    void listen<CliRequest>('cli-action', (e) => {
-      const { id, ...action } = e.payload
-      queue = queue.then(async () => {
-        try {
-          const result = await perform(ctxRef.current, action as CliAction)
-          if ('later' in result) {
-            await reply(id, { ...ok(), hold: true })
-            void result.later.then((r) => reply(id, r))
-          } else await reply(id, result)
-        } catch (err) {
-          await reply(id, fail(String(err)))
-        }
-      })
-    })
+    const run = cliQueue(
+      () => ctxRef.current,
+      (id, r) => invoke('cli_reply', { id, reply: r }).catch(() => undefined),
+    )
+    void listen<CliRequest>('cli-action', (e) => run(e.payload))
       .then((fn) => {
         if (gone) fn()
         else unlisten = fn

@@ -16,7 +16,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -499,20 +499,43 @@ pub struct Pending {
     waiting: Mutex<HashMap<u64, Sender<Reply>>>,
 }
 
+impl Pending {
+    /// Registra um pedido novo: o número dele e por onde a resposta chega.
+    fn register(&self) -> (u64, Receiver<Reply>) {
+        let id = self.next.fetch_add(1, Ordering::Relaxed) + 1;
+        let (tx, rx) = channel();
+        self.waiting.lock().unwrap().insert(id, tx);
+        (id, rx)
+    }
+
+    /// Entrega a resposta a quem espera. Com `hold` o pedido continua na fila, para a resposta final.
+    fn reply(&self, id: u64, reply: Reply) {
+        let mut waiting = self.waiting.lock().unwrap();
+        let tx = if reply.hold { waiting.get(&id).cloned() } else { waiting.remove(&id) };
+        if let Some(tx) = tx {
+            let _ = tx.send(reply);
+        }
+    }
+
+    fn forget(&self, id: u64) {
+        self.waiting.lock().unwrap().remove(&id);
+    }
+
+    fn clear(&self) {
+        self.waiting.lock().unwrap().clear();
+    }
+}
+
 /// Resposta da interface a um `cli-action`.
 #[tauri::command]
 pub fn cli_reply(pending: tauri::State<'_, Arc<Pending>>, id: u64, reply: Reply) {
-    let mut waiting = pending.waiting.lock().unwrap();
-    let tx = if reply.hold { waiting.get(&id).cloned() } else { waiting.remove(&id) };
-    if let Some(tx) = tx {
-        let _ = tx.send(reply);
-    }
+    pending.reply(id, reply);
 }
 
 /// A janela principal recarregou: quem esperava (um `edit --wait`) não vai mais ter resposta.
 pub fn reset(app: &AppHandle) {
     if let Some(pending) = app.try_state::<Arc<Pending>>() {
-        pending.waiting.lock().unwrap().clear();
+        pending.clear();
     }
 }
 
@@ -550,19 +573,23 @@ fn dispatch(app: &AppHandle, action: &Action) -> Reply {
     if action.shows_window() {
         crate::tray::show_main(app);
     }
-    let id = pending.next.fetch_add(1, Ordering::Relaxed) + 1;
-    let (tx, rx) = channel();
-    pending.waiting.lock().unwrap().insert(id, tx);
+    let (id, rx) = pending.register();
     if let Err(e) = app.emit_to("main", EVENT, Envelope { id, action }) {
-        pending.waiting.lock().unwrap().remove(&id);
+        pending.forget(id);
         return Reply::err(format!("não foi possível falar com a janela: {e}"));
     }
-    let mut reply = rx.recv_timeout(REPLY_TIMEOUT).map_err(|_| "a janela do Termo não respondeu");
+    let reply = wait_reply(&rx, REPLY_TIMEOUT);
+    pending.forget(id);
+    reply
+}
+
+/// Espera a resposta da interface por até `timeout`; depois de um `hold`, sem prazo.
+fn wait_reply(rx: &Receiver<Reply>, timeout: Duration) -> Reply {
+    let mut reply = rx.recv_timeout(timeout).map_err(|_| "a janela do Termo não respondeu");
     if reply.as_ref().is_ok_and(|r| r.hold) {
         // Sem prazo: quem decide é a pessoa, fechando o editor.
         reply = rx.recv().map_err(|_| "o Termo recarregou antes de o editor ser fechado");
     }
-    pending.waiting.lock().unwrap().remove(&id);
     reply.unwrap_or_else(Reply::err)
 }
 
@@ -759,6 +786,11 @@ fn write_atomic(path: &Path, data: &[u8]) -> std::io::Result<()> {
 }
 
 fn handle(app: &AppHandle, stream: TcpStream, token: &str) -> std::io::Result<()> {
+    serve_request(stream, token, |action| dispatch(app, action))
+}
+
+/// Lê um pedido da conexão, confere o token e o comando e responde; `run` executa a ação aceita.
+fn serve_request(stream: TcpStream, token: &str, run: impl FnOnce(&Action) -> Reply) -> std::io::Result<()> {
     stream.set_read_timeout(Some(Duration::from_secs(5)))?;
     let mut line = String::new();
     BufReader::new((&stream).take_limited()).read_line(&mut line)?;
@@ -766,7 +798,7 @@ fn handle(app: &AppHandle, stream: TcpStream, token: &str) -> std::io::Result<()
         Err(_) => Reply::err("pedido inválido"),
         Ok(req) if !constant_eq(req.token.as_bytes(), token.as_bytes()) => Reply::err("token inválido"),
         Ok(req) => match parse(&req.args, Path::new(&req.cwd)) {
-            Ok(action) => dispatch(app, &action),
+            Ok(action) => run(&action),
             Err(e) => Reply::err(e),
         },
     };
@@ -1015,6 +1047,143 @@ mod tests {
         let a = Action::Send { tab: None, text: "x".into(), enter: true };
         let v = serde_json::to_value(Envelope { id: 7, action: &a }).unwrap();
         assert_eq!(v, serde_json::json!({ "id": 7, "type": "send", "tab": null, "text": "x", "enter": true }));
+    }
+
+    fn done(output: &str) -> Reply {
+        Reply { ok: true, output: output.into(), ..Reply::default() }
+    }
+
+    fn hold() -> Reply {
+        Reply { ok: true, hold: true, ..Reply::default() }
+    }
+
+    fn waiting(pending: &Pending) -> usize {
+        pending.waiting.lock().unwrap().len()
+    }
+
+    #[test]
+    fn resposta_normal_entrega_e_remove_o_pedido() {
+        let pending = Pending::default();
+        let (a, rx_a) = pending.register();
+        let (b, rx_b) = pending.register();
+        assert_ne!(a, b);
+        pending.reply(b, done("b"));
+        assert_eq!(rx_b.try_recv().unwrap(), done("b"));
+        assert!(rx_a.try_recv().is_err());
+        assert_eq!(waiting(&pending), 1);
+        // Repetida ou de um pedido que não existe: ignorada.
+        pending.reply(b, done("de novo"));
+        pending.reply(999, done("ninguém"));
+        assert!(rx_b.try_recv().is_err());
+        assert_eq!(waiting(&pending), 1);
+    }
+
+    #[test]
+    fn hold_mantem_o_pedido_ate_a_resposta_final() {
+        let pending = Pending::default();
+        let (id, rx) = pending.register();
+        pending.reply(id, hold());
+        assert!(rx.try_recv().unwrap().hold);
+        assert_eq!(waiting(&pending), 1);
+        pending.reply(id, done("fim"));
+        assert_eq!(rx.try_recv().unwrap(), done("fim"));
+        assert_eq!(waiting(&pending), 0);
+    }
+
+    #[test]
+    fn reset_solta_quem_esperava() {
+        let pending = Pending::default();
+        let (id, rx) = pending.register();
+        pending.reply(id, hold());
+        pending.clear();
+        assert_eq!(waiting(&pending), 0);
+        assert_eq!(wait_reply(&rx, Duration::from_secs(5)), Reply::err("o Termo recarregou antes de o editor ser fechado"));
+    }
+
+    #[test]
+    fn espera_devolve_a_resposta_ou_desiste_no_prazo() {
+        let (tx, rx) = channel();
+        tx.send(done("ok")).unwrap();
+        assert_eq!(wait_reply(&rx, Duration::from_secs(5)), done("ok"));
+        let silence = Reply::err("a janela do Termo não respondeu");
+        assert_eq!(wait_reply(&rx, Duration::from_millis(20)), silence);
+        // Canal fechado sem resposta é o mesmo erro, sem esperar o prazo.
+        drop(tx);
+        assert_eq!(wait_reply(&rx, Duration::from_secs(600)), silence);
+    }
+
+    #[test]
+    fn espera_com_hold_nao_tem_prazo() {
+        let (tx, rx) = channel();
+        tx.send(hold()).unwrap();
+        let timeout = Duration::from_millis(20);
+        let ui = std::thread::spawn(move || {
+            std::thread::sleep(timeout * 10);
+            tx.send(done("editor fechado")).unwrap();
+        });
+        assert_eq!(wait_reply(&rx, timeout), done("editor fechado"));
+        ui.join().unwrap();
+    }
+
+    #[test]
+    fn espera_com_hold_e_canal_fechado_e_erro() {
+        let (tx, rx) = channel();
+        tx.send(hold()).unwrap();
+        drop(tx);
+        assert_eq!(wait_reply(&rx, Duration::from_secs(5)), Reply::err("o Termo recarregou antes de o editor ser fechado"));
+    }
+
+    /// Manda `request` a um `serve_request` de verdade em 127.0.0.1 e devolve a resposta e a ação executada.
+    fn ask(request: &[u8]) -> (Reply, Option<Action>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut ran = None;
+            serve_request(stream, "segredo", |action| {
+                ran = Some(action.clone());
+                done("feito")
+            })
+            .unwrap();
+            ran
+        });
+        let mut client = TcpStream::connect(addr).unwrap();
+        client.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        client.write_all(request).unwrap();
+        let mut line = String::new();
+        BufReader::new(&client).read_line(&mut line).unwrap();
+        assert!(line.ends_with('\n'));
+        (serde_json::from_str(&line).unwrap(), server.join().unwrap())
+    }
+
+    fn request(token: &str, args: &[&str]) -> Vec<u8> {
+        let mut line = serde_json::to_vec(&serde_json::json!({ "token": token, "cwd": here(), "args": args })).unwrap();
+        line.push(b'\n');
+        line
+    }
+
+    #[test]
+    fn conexao_recusa_pedido_invalido() {
+        for raw in ["isto não é json\n", "{\"token\":\"segredo\"}\n", "\n"] {
+            assert_eq!(ask(raw.as_bytes()), (Reply::err("pedido inválido"), None), "{raw:?}");
+        }
+        // Maior que o teto: a leitura para em MAX_REQUEST.
+        assert_eq!(ask(&vec![b'x'; MAX_REQUEST as usize]), (Reply::err("pedido inválido"), None));
+    }
+
+    #[test]
+    fn conexao_recusa_token_errado() {
+        for token in ["errado", "", "segredo2"] {
+            assert_eq!(ask(&request(token, &["tabs"])), (Reply::err("token inválido"), None), "{token:?}");
+        }
+    }
+
+    #[test]
+    fn conexao_executa_so_comando_valido() {
+        assert_eq!(ask(&request("segredo", &["tabs", "--json"])), (done("feito"), Some(Action::Tabs { json: true })));
+        let (reply, ran) = ask(&request("segredo", &["voar"]));
+        assert!(!reply.ok && reply.error.contains("desconhecido"));
+        assert_eq!(ran, None);
     }
 
     #[test]
