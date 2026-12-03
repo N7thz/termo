@@ -2,7 +2,8 @@
 //! interface reserva para ele. O React mede essa área e manda as coordenadas (em pixels lógicos).
 //!
 //! Segurança: a página é remota, e capabilities só valem para a origem local, então ela não
-//! alcança nenhum comando do Termo. Além disso, só navega em http/https.
+//! alcança nenhum comando do Termo. Por isso o painel só navega em http/https e recusa os hosts
+//! dos protocolos do Tauri (`tauri.localhost`...), que carregariam a interface com o IPC inteiro.
 
 use serde::{Deserialize, Serialize};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
@@ -39,10 +40,28 @@ pub enum BrowserEvent {
     Title { title: String },
 }
 
-/// Aceita só endereços http/https, como o `open_url`.
+/// Hosts dos protocolos do próprio Tauri no WebView2 (`http://tauri.localhost` é a interface do Termo):
+/// carregada no painel, essa origem é local e teria o IPC inteiro.
+const APP_HOSTS: [&str; 3] = ["tauri.localhost", "ipc.localhost", "asset.localhost"];
+
+fn is_app_origin(url: &Url) -> bool {
+    url.host_str().is_some_and(|h| APP_HOSTS.iter().any(|a| h.eq_ignore_ascii_case(a)))
+}
+
+/// O que o painel pode carregar: páginas http/https de fora (e `about:` para as páginas em branco).
+fn allowed_in_panel(url: &Url) -> bool {
+    match url.scheme() {
+        "http" | "https" => !is_app_origin(url),
+        "about" => true,
+        _ => false,
+    }
+}
+
+/// Aceita só endereços http/https, como o `open_url`, e nunca a origem do próprio Termo.
 pub fn parse_web_url(raw: &str) -> Result<Url, String> {
     let url = Url::parse(raw.trim()).map_err(|_| format!("endereço inválido: {raw}"))?;
     match url.scheme() {
+        "http" | "https" if is_app_origin(&url) => Err("o painel não abre a interface do Termo".into()),
         "http" | "https" => Ok(url),
         other => Err(format!("o painel só abre http/https, não {other}:")),
     }
@@ -65,7 +84,7 @@ pub fn open(app: &AppHandle, owner: &str, url: Url, bounds: Bounds) -> Result<()
     let (on_load, on_title, on_popup) = (app.clone(), app.clone(), app.clone());
     let (load_owner, title_owner, popup_label) = (owner.to_string(), owner.to_string(), me.clone());
     let builder = WebviewBuilder::new(&me, WebviewUrl::External(url))
-        .on_navigation(|url| matches!(url.scheme(), "http" | "https" | "about"))
+        .on_navigation(allowed_in_panel)
         .on_page_load(move |_, payload| {
             let loading = matches!(payload.event(), PageLoadEvent::Started);
             emit(&on_load, &load_owner, BrowserEvent::Nav { url: payload.url().to_string(), loading });
@@ -73,7 +92,7 @@ pub fn open(app: &AppHandle, owner: &str, url: Url, bounds: Bounds) -> Result<()
         .on_document_title_changed(move |_, title| emit(&on_title, &title_owner, BrowserEvent::Title { title }))
         // Links com target=_blank e window.open: abrem no próprio painel, sem janelas soltas.
         .on_new_window(move |url, _| {
-            if matches!(url.scheme(), "http" | "https") {
+            if matches!(url.scheme(), "http" | "https") && allowed_in_panel(&url) {
                 let app = on_popup.clone();
                 let popup_label = popup_label.clone();
                 tauri::async_runtime::spawn(async move {
@@ -135,6 +154,17 @@ mod tests {
         assert!(parse_web_url("file:///C:/Windows/win.ini").is_err());
         assert!(parse_web_url("javascript:alert(1)").is_err());
         assert!(parse_web_url("não é url").is_err());
+    }
+
+    #[test]
+    fn never_loads_the_app_itself() {
+        assert!(parse_web_url("http://tauri.localhost/").is_err());
+        assert!(parse_web_url("https://TAURI.localhost/index.html").is_err());
+        assert!(parse_web_url("http://ipc.localhost/plugin").is_err());
+        assert!(parse_web_url("http://localhost:1420/").is_ok());
+        assert!(!allowed_in_panel(&Url::parse("http://asset.localhost/x").unwrap()));
+        assert!(allowed_in_panel(&Url::parse("about:blank").unwrap()));
+        assert!(allowed_in_panel(&Url::parse("https://example.com/").unwrap()));
     }
 
     #[test]

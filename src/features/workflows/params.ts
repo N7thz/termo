@@ -5,6 +5,14 @@
  * e aspas digitados num campo nunca virarem código.
  */
 
+/**
+ * O escape dos valores segue as regras do PowerShell: no bash, WSL ou cmd uma aspa ou crase num campo
+ * viraria código. Workflow com parâmetros só vai para abas desses dois shells.
+ */
+export function paramsSupported(family: string | null): boolean {
+  return family === 'pwsh' || family === 'powershell'
+}
+
 const NAME = String.raw`[\p{L}_][\p{L}\p{N}_-]*`
 const PLACEHOLDER = new RegExp(String.raw`\{\{\s*(${NAME})\s*\}\}`, 'uy')
 const PLACEHOLDER_ALL = new RegExp(String.raw`\{\{\s*(${NAME})\s*\}\}`, 'gu')

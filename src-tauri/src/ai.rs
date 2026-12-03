@@ -7,8 +7,9 @@
 //!
 //! O prompt vai pela entrada padrão (o `claude` pode ser um `.cmd`, e argumentos com quebra de linha não
 //! passam bem pelo `cmd.exe`). Roda sem ferramentas (`--tools ""`), sem salvar sessão e sem as
-//! configurações do usuário (`--setting-sources project,local`) e com `disableAllHooks`, para nem os hooks
-//! dele nem os de um repositório clonado dispararem.
+//! configurações do usuário (`--setting-sources project,local`), sem servidores MCP (`--strict-mcp-config`),
+//! com `disableAllHooks` e numa pasta vazia do Termo, para nada do usuário nem de um repositório clonado
+//! (hooks, env, MCP, CLAUDE.md) entrar.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -115,6 +116,13 @@ fn no_hooks_settings() -> Result<std::path::PathBuf, String> {
 
 const NO_HOOKS: &str = r#"{"disableAllHooks":true}"#;
 
+/// Pasta vazia, só do Termo, onde o `claude -p` roda: sem configurações, MCP nem CLAUDE.md de projeto.
+fn neutral_dir() -> Result<std::path::PathBuf, String> {
+    let dir = std::env::temp_dir().join("termo-ai");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("não foi possível preparar o Claude Code: {e}"))?;
+    Ok(dir)
+}
+
 /// Roda `claude -p` com o prompt na entrada padrão e devolve a resposta limpa.
 pub fn ask(claude: &Path, mode: Mode, input: &str, cwd: Option<&str>, shell: &str) -> Result<String, String> {
     if input.trim().is_empty() {
@@ -122,13 +130,22 @@ pub fn ask(claude: &Path, mode: Mode, input: &str, cwd: Option<&str>, shell: &st
     }
     let prompt = build_prompt(mode, input, cwd, shell);
     let mut cmd = Command::new(claude);
-    cmd.args(["-p", "--model", "haiku", "--tools", "", "--no-session-persistence", "--setting-sources", "project,local"]);
-    // As configurações do projeto ainda valem, e um repositório clonado pode trazer hooks no
-    // `.claude/settings.json`: com `-p` não há a pergunta de confiança na pasta, então eles rodariam.
+    cmd.args([
+        "-p",
+        "--model",
+        "haiku",
+        "--tools",
+        "",
+        "--no-session-persistence",
+        "--setting-sources",
+        "project,local",
+        "--strict-mcp-config",
+    ]);
     cmd.arg("--settings").arg(no_hooks_settings()?);
-    if let Some(dir) = cwd.filter(|d| Path::new(d).is_dir()) {
-        cmd.current_dir(dir);
-    }
+    // Nunca na pasta da aba ou do repositório: com `-p` não há a pergunta de confiança, e um repositório
+    // clonado mandaria no `.claude/settings.json` (env, apiKeyHelper), no `.mcp.json` e no CLAUDE.md.
+    // A pasta só entra no prompt, como texto.
+    cmd.current_dir(neutral_dir()?);
     cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     {

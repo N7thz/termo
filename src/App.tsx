@@ -95,6 +95,7 @@ import { requestUpdateCheck, UpdateButton } from './features/updater/UpdateButto
 import { UsageBattery } from './features/usage-battery/UsageBattery'
 import { ViewerHost } from './features/viewer/ViewerHost'
 import { WindowControls } from './features/window/WindowControls'
+import { paramsSupported } from './features/workflows/params'
 import { WorkflowDialog } from './features/workflows/WorkflowDialog'
 import { WorkflowManager } from './features/workflows/WorkflowManager'
 import { tabLabel } from './features/workspace/format'
@@ -1680,6 +1681,10 @@ export function App() {
               workflows={settings.workflows}
               initial={workflowDialog.initial}
               canRun={tabs.find((t) => t.key === state.active)?.kind === 'shell'}
+              paramsAllowed={(() => {
+                const t = tabs.find((x) => x.key === state.active)
+                return t?.kind === 'shell' && paramsSupported(familyOfShell(t.shell ?? settings.defaultShell))
+              })()}
               onSubmit={sendWorkflow}
               onAdd={(w) => saveWorkflows([...settings.workflows, w])}
               onManage={() => {

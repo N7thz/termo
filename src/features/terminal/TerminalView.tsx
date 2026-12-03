@@ -382,13 +382,32 @@ export function TerminalView({
       // Régua da direita: marcas de erro/aviso e resultados da busca.
       overviewRuler: { width: 8 },
       minimumContrastRatio: settings.minimumContrast,
+      // Hiperlinks OSC 8 mandados pelos programas: sem isto o xterm abriria um popup do próprio webview
+      // (com `window.open`), fora do painel e do `open_url` validado no Rust. Só http/https.
+      linkHandler: {
+        activate: (e, uri) => {
+          if (/^https?:\/\//i.test(uri)) openLink(uri, e.ctrlKey || e.metaKey)
+        },
+        allowNonHttpProtocols: false,
+      },
     })
     termRef.current = term
     // Progresso, avisos e copiar mandados pelos programas (OSC 9;4, 9, 777 e 52).
     const programOsc = attachProgramOsc(term, {
       onProgress: (p) => cbRef.current.onProgress?.(p),
       onNotice: (title, body) => cbRef.current.onProgramNotice?.(title, body),
-      onCopy: (text) => void ipc.writeClipboard(text).catch(() => undefined),
+      // Só a aba ativa, com a janela em foco, troca a área de transferência, e sempre com um aviso: um
+      // `cat` ou uma aba em segundo plano não podem pôr um comando ali sem a pessoa ver (o Ctrl+V seguinte o rodaria).
+      onCopy: (text) => {
+        if (!activeRef.current || !document.hasFocus()) return
+        void ipc.writeClipboard(text).then(
+          () => {
+            const lines = text.split('\n').length
+            setQuickNote(lines > 1 ? `Programa copiou ${lines} linhas` : `Programa copiou ${text.length} caracteres`)
+          },
+          () => undefined,
+        )
+      },
       allow: () => ({
         clipboard: settingsRef.current.oscClipboard,
         notifications: settingsRef.current.oscNotifications,

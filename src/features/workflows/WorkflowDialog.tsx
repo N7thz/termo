@@ -15,6 +15,8 @@ interface Props {
   initial: Workflow | null
   /** A aba ativa é um shell: só nela dá para pôr o comando na linha. */
   canRun: boolean
+  /** A aba ativa é PowerShell: só nela os valores dos `{{parâmetros}}` são escapados com segurança. */
+  paramsAllowed: boolean
   /** Enter põe o comando na linha do shell; Ctrl+Enter roda. */
   onSubmit: (command: string, run: boolean) => void
   /** "Adicionar" numa sugestão da tela vazia: é o único jeito de um exemplo ser gravado. */
@@ -30,7 +32,17 @@ const GHOST =
   'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[12px] text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-muted'
 
 /** Lista dos workflows (busca aproximada) e, ao escolher um, o formulário com um campo por `{{parâmetro}}`. */
-export function WorkflowDialog({ open, onOpenChange, workflows, initial, canRun, onSubmit, onAdd, onManage }: Props) {
+export function WorkflowDialog({
+  open,
+  onOpenChange,
+  workflows,
+  initial,
+  canRun,
+  paramsAllowed,
+  onSubmit,
+  onAdd,
+  onManage,
+}: Props) {
   const [chosen, setChosen] = useState<Workflow | null>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
@@ -54,7 +66,8 @@ export function WorkflowDialog({ open, onOpenChange, workflows, initial, canRun,
   const params = useMemo(() => (chosen ? extractParams(chosen.command) : []), [chosen])
   const missing = chosen ? missingParams(chosen.command, values) : []
   const filled = chosen ? fillTemplate(chosen.command, values) : ''
-  const blocked = missing.length > 0 || !canRun
+  const shellBlocked = canRun && params.length > 0 && !paramsAllowed
+  const blocked = missing.length > 0 || !canRun || shellBlocked
 
   const shown = useMemo(
     () => rank(workflows, query, (w) => `${w.name} ${w.description}`, 50).map((r) => r.item),
@@ -67,7 +80,7 @@ export function WorkflowDialog({ open, onOpenChange, workflows, initial, canRun,
       formRef.current?.querySelector<HTMLInputElement>(`[data-param="${CSS.escape(missing[0])}"]`)?.focus()
       return
     }
-    if (!canRun) return
+    if (!canRun || shellBlocked) return
     onOpenChange(false)
     onSubmit(fillTemplate(chosen.command, values), run)
   }
@@ -153,6 +166,12 @@ export function WorkflowDialog({ open, onOpenChange, workflows, initial, canRun,
                   </pre>
                 </div>
                 {!canRun && <p className="m-0 text-[12px] text-muted">Abra uma aba de shell para usar este comando.</p>}
+                {shellBlocked && (
+                  <p className="m-0 text-[12px] text-muted">
+                    Workflows com parâmetros rodam só em abas do PowerShell: em outro shell, uma aspa num campo poderia
+                    virar comando.
+                  </p>
+                )}
               </div>
             </Scroller>
             <footer className="flex items-center gap-2 border-t border-hairline px-3 py-2 text-[11.5px] text-muted">

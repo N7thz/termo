@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { escapeValue, extractParams, fillTemplate, missingParams } from './params'
+import { escapeValue, extractParams, fillTemplate, missingParams, paramsSupported } from './params'
+
+describe('paramsSupported', () => {
+  test('só os shells cujo escape o fillTemplate conhece', () => {
+    expect(paramsSupported('pwsh')).toBe(true)
+    expect(paramsSupported('powershell')).toBe(true)
+    for (const f of ['bash', 'wsl', 'cmd', null]) expect(paramsSupported(f)).toBe(false)
+  })
+})
 
 describe('extractParams', () => {
   test('nomes na ordem, sem repetição', () => {
