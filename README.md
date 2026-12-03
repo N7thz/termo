@@ -55,6 +55,10 @@ Como funciona: ao abrir, o app escuta em 127.0.0.1 numa porta livre e grava a po
 
 ## Publicar uma versão
 
+Automático: todo push no `master` passa pelo workflow `auto-release.yml`, que lê os commits desde a última tag `v*` (`bun run release --next`). `feat:` sobe a minor, `fix:` sobe o patch, `!` ou `BREAKING CHANGE` sobe a major; `docs:`, `chore:`, `test:`, `refactor:` e o resto não geram versão. Quando há versão nova, ele faz o passo 1 abaixo, envia o commit e a tag e chama o `release.yml` (passos 3 e 4). Um push por vez; o commit `chore: versão` não dispara outra rodada.
+
+À mão:
+
 1. `bun run release 0.2.0`: a versão fica igual em `package.json`, `Cargo.toml`, `Cargo.lock` e `tauri.conf.json`; o script commita (`chore: versão 0.2.0`) e cria a tag `v0.2.0`. Recusa se houver mudança não commitada ou se a tag já existir
 2. `git push && git push origin v0.2.0`
 3. O workflow `release.yml` confere se a tag bate com a versão (`bun run release --check`), roda `bun run check`, compila o instalador e cria a release como **rascunho**, com as notas geradas pelos commits
@@ -134,7 +138,7 @@ src/                 frontend (React + xterm.js)
   features/tasks     tarefas do `.vscode/tasks.json`: montar o comando de cada shell, menu e paleta
   features/status-items  itens próprios da barra de status e a configuração deles
 site/                página de apresentação (public/) e projeto do vídeo de demonstração (video/)
-scripts/release.ts   versão numa fonte só e conferência da tag no workflow
+scripts/release.ts   versão numa fonte só, próxima versão pelos commits e conferência da tag no workflow
 scripts/updater-manifest.ts  latest.json do atualizador para o instalador assinado pelo SignPath
 src-tauri/           backend (Rust)
   src/pty.rs         sessões ConPTY, saída em lotes, controle de vazão por ack

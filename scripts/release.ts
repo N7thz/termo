@@ -5,9 +5,13 @@
  *   bun run release 0.2.0        atualiza package.json, Cargo.toml, Cargo.lock e tauri.conf.json,
  *                                commita ("chore: versão 0.2.0") e cria a tag v0.2.0 (sem push)
  *   bun run release --check v0.2.0   só confere se a tag bate com as três versões (usado pelo release.yml)
+ *   bun run release --next      imprime a próxima versão pelos commits desde a última tag v* (feat: minor,
+ *                               fix: patch, "!"/BREAKING CHANGE: major) ou nada, se não há o que lançar
+ *                               (usado pelo auto-release.yml)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { nextVersion } from './next-version'
 
 const root = join(import.meta.dir, '..')
 const files = {
@@ -94,8 +98,41 @@ function bump(version: string): void {
   console.log(`Para publicar: git push && git push origin ${tag}`)
 }
 
+/** Commits desde a última tag v* e a versão dela (sem tag: a do package.json e todo o histórico). */
+function next(): void {
+  const described = Bun.spawnSync(['git', 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*'], {
+    cwd: root,
+    stderr: 'pipe',
+  })
+  const tag = described.exitCode === 0 ? described.stdout.toString().trim() : ''
+  const base = tag || currentVersions()['package.json'] || '0.0.0'
+
+  // O próprio commit de versão nunca gera outra (evita laço se ele chegar ao workflow).
+  if (git('log', '-1', '--format=%s').startsWith('chore: versão ')) {
+    console.error('release: o último commit já é de versão; nada a lançar.')
+    return
+  }
+
+  const range = tag ? [`${tag}..HEAD`] : ['HEAD']
+  const messages = git('log', ...range, '--format=%B%x00')
+    .split('\0')
+    .map((m) => m.trim())
+    .filter(Boolean)
+  const version = nextVersion(base, messages)
+  if (!version) {
+    console.error(
+      `release: ${messages.length} commit(s) desde ${tag || 'o início'}, nenhum feat/fix/breaking; nada a lançar.`,
+    )
+    return
+  }
+  console.error(`release: ${messages.length} commit(s) desde ${tag || 'o início'}; próxima versão ${version}.`)
+  console.log(version)
+}
+
 const args = process.argv.slice(2)
-if (args[0] === '--check') {
+if (args[0] === '--next') {
+  next()
+} else if (args[0] === '--check') {
   if (!args[1]) fail('uso: bun run release --check <tag>')
   check(args[1])
 } else if (args.length === 1) {
