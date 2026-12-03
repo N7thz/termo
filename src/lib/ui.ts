@@ -9,12 +9,12 @@ export const tooltip =
 export const tooltipKbd = 'font-mono text-[11px] text-muted'
 
 export const menuContent =
-  'm-0 flex min-w-56 origin-(--transform-origin) flex-col rounded-[10px] border border-hairline bg-material-thick p-1 text-[13px] text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] outline-none data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+  'm-0 flex max-h-(--available-height) min-w-56 origin-(--transform-origin) flex-col rounded-[10px] border border-hairline bg-material-thick p-1 text-[13px] text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] outline-none data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
 
 export const menuItem =
   'flex cursor-default items-center gap-3 rounded-md px-2.5 py-[5px] outline-none select-none data-destructive:text-claude data-disabled:opacity-50 data-highlighted:bg-surface-hover [&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:font-mono [&_[data-slot=menu-shortcut]]:text-[11px] [&_[data-slot=menu-shortcut]]:text-muted'
 
-export const menuSeparator = 'mx-1 my-1 h-px bg-hairline'
+export const menuSeparator = 'mx-1 my-1 h-px flex-none bg-hairline'
 
 /** Diálogo central de material (Workflows, Layouts, Nota...): cada uso põe o `top-*`, a largura e o `max-h-*`. */
 export const dialogPanel =

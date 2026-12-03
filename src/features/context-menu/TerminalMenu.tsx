@@ -1,5 +1,6 @@
 import { Menu, MenuContent, MenuContextTrigger, MenuItem, MenuSeparator } from '@ui-sdk/react/menu'
 import { type ReactNode, useRef, useState } from 'react'
+import { Scroller } from '../../lib/Scroller'
 import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import { keysFor } from '../tabs/shortcuts'
 import type { TerminalActions, TerminalMenuAction } from './types'
@@ -44,62 +45,64 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
         aria-label="Ações do terminal"
         finalFocus={() => areaRef.current?.querySelector<HTMLElement>('.xterm-helper-textarea') ?? null}
       >
-        <MenuItem className={menuItem} value="copy" shortcut="mod+shift+c" disabled={!hasSelection}>
-          Copiar
-        </MenuItem>
-        <MenuItem className={menuItem} value="paste" shortcut="mod+v" disabled={!ready}>
-          Colar
-        </MenuItem>
-        <MenuItem className={menuItem} value="select-all" disabled={!ready}>
-          Selecionar tudo
-        </MenuItem>
-        <MenuItem className={menuItem} value="clear" disabled={!ready}>
-          Limpar a tela
-        </MenuItem>
-        <MenuSeparator className={menuSeparator} />
-        <MenuItem className={menuItem} value="find" shortcut="mod+shift+f" disabled={!ready}>
-          Buscar na saída…
-        </MenuItem>
-        <MenuItem className={menuItem} value="quick-select" shortcut="mod+shift+space" disabled={!ready}>
-          Seleção rápida…
-        </MenuItem>
-        <MenuItem className={menuItem} value="copy-mode" shortcut="mod+shift+x" disabled={!ready}>
-          Modo de cópia…
-        </MenuItem>
-        <MenuItem className={menuItem} value="bookmark" shortcut="mod+alt+k" disabled={!ready}>
-          Marcar ou desmarcar esta linha
-        </MenuItem>
-        {bookmarks > 0 && (
-          <MenuItem className={menuItem} value="bookmarks-clear">
-            Limpar {bookmarks === 1 ? 'o marcador' : `os ${bookmarks} marcadores`}
+        <Scroller className="min-h-0" viewportClassName="min-h-0">
+          <MenuItem className={menuItem} value="copy" shortcut="mod+shift+c" disabled={!hasSelection}>
+            Copiar
           </MenuItem>
-        )}
-        {hasFailure && (
-          <>
-            <MenuSeparator className={menuSeparator} />
-            <MenuItem className={menuItem} value="fix-last-error">
-              Corrigir o último erro com o Claude Code
+          <MenuItem className={menuItem} value="paste" shortcut="mod+v" disabled={!ready}>
+            Colar
+          </MenuItem>
+          <MenuItem className={menuItem} value="select-all" disabled={!ready}>
+            Selecionar tudo
+          </MenuItem>
+          <MenuItem className={menuItem} value="clear" disabled={!ready}>
+            Limpar a tela
+          </MenuItem>
+          <MenuSeparator className={menuSeparator} />
+          <MenuItem className={menuItem} value="find" shortcut="mod+shift+f" disabled={!ready}>
+            Buscar na saída…
+          </MenuItem>
+          <MenuItem className={menuItem} value="quick-select" shortcut="mod+shift+space" disabled={!ready}>
+            Seleção rápida…
+          </MenuItem>
+          <MenuItem className={menuItem} value="copy-mode" shortcut="mod+shift+x" disabled={!ready}>
+            Modo de cópia…
+          </MenuItem>
+          <MenuItem className={menuItem} value="bookmark" shortcut="mod+alt+k" disabled={!ready}>
+            Marcar ou desmarcar esta linha
+          </MenuItem>
+          {bookmarks > 0 && (
+            <MenuItem className={menuItem} value="bookmarks-clear">
+              Limpar {bookmarks === 1 ? 'o marcador' : `os ${bookmarks} marcadores`}
             </MenuItem>
-          </>
-        )}
-        <MenuSeparator className={menuSeparator} />
-        <MenuItem className={menuItem} value="new-shell" shortcut={keysFor('new-shell')}>
-          Nova aba
-        </MenuItem>
-        <MenuItem className={menuItem} value="new-claude" shortcut={keysFor('new-claude')}>
-          Nova aba com Claude Code
-        </MenuItem>
-        <MenuSeparator className={menuSeparator} />
-        <MenuItem className={menuItem} value="themes" shortcut={keysFor('themes')}>
-          Temas…
-        </MenuItem>
-        <MenuItem className={menuItem} value="settings" shortcut={keysFor('settings')}>
-          Configurações…
-        </MenuItem>
-        <MenuSeparator className={menuSeparator} />
-        <MenuItem className={menuItem} value="close" shortcut={keysFor('close-tab')}>
-          Fechar aba
-        </MenuItem>
+          )}
+          {hasFailure && (
+            <>
+              <MenuSeparator className={menuSeparator} />
+              <MenuItem className={menuItem} value="fix-last-error">
+                Corrigir o último erro com o Claude Code
+              </MenuItem>
+            </>
+          )}
+          <MenuSeparator className={menuSeparator} />
+          <MenuItem className={menuItem} value="new-shell" shortcut={keysFor('new-shell')}>
+            Nova aba
+          </MenuItem>
+          <MenuItem className={menuItem} value="new-claude" shortcut={keysFor('new-claude')}>
+            Nova aba com Claude Code
+          </MenuItem>
+          <MenuSeparator className={menuSeparator} />
+          <MenuItem className={menuItem} value="themes" shortcut={keysFor('themes')}>
+            Temas…
+          </MenuItem>
+          <MenuItem className={menuItem} value="settings" shortcut={keysFor('settings')}>
+            Configurações…
+          </MenuItem>
+          <MenuSeparator className={menuSeparator} />
+          <MenuItem className={menuItem} value="close" shortcut={keysFor('close-tab')}>
+            Fechar aba
+          </MenuItem>
+        </Scroller>
       </MenuContent>
     </Menu>
   )
