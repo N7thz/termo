@@ -140,7 +140,9 @@ src-tauri/           backend (Rust)
   src/pty.rs         sessões ConPTY, saída em lotes, controle de vazão por ack
   src/shell.rs       shell, Claude Code, pasta inicial e linha de comando
   src/shells.rs      perfis de shell: detecção (pwsh, cmd, Git Bash, distros do WSL) e integração OSC por shell
-  src/settings.rs    configurações validadas, com gravação atômica
+  src/lib.rs         setup do app e registro dos comandos (`generate_handler!`)
+  src/commands/      comandos chamados pelo frontend, um arquivo por área (pty, settings, git, review...)
+  src/settings/      configurações validadas, com gravação atômica: `mod.rs` (Settings, SettingsPatch, store) e um arquivo por seção
   src/ai.rs          `claude -p` sem ferramentas, prompt pela entrada padrão
   src/usage.rs       limites do Claude e a linha de status de cada aba (modelo, esforço, contexto, custo)
   src/gitlog.rs      histórico em páginas, arquivos e diff de um commit e stashes

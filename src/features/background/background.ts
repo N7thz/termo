@@ -8,7 +8,7 @@
 import type { CSSProperties } from 'react'
 import type { BackgroundSettings } from '../../shared/types'
 
-/** Mesmos limites do Rust (src-tauri/src/settings.rs). */
+/** Mesmos limites do Rust (src-tauri/src/settings/). */
 export const MAX_BACKGROUNDS = 50
 export const BG_OPACITY_MIN = 5
 export const BG_BLUR_MAX = 40

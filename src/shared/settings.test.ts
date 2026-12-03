@@ -19,7 +19,7 @@ test('clampFontSize limita e arredonda', () => {
   expect(clampFontSize(Number.NaN)).toBe(DEFAULT_SETTINGS.fontSize)
 })
 
-// O contrato é gravado pelo teste `settings_contract_matches_the_frontend` do Rust (src-tauri/src/settings.rs):
+// O contrato é gravado pelo teste `settings_contract_matches_the_frontend` do Rust (src-tauri/src/settings/):
 // padrão ou limite mudado só de um lado quebra este teste ou aquele.
 test('padrões e limites iguais aos do Rust', () => {
   expect(DEFAULT_SETTINGS).toEqual(contract.defaults as unknown as typeof DEFAULT_SETTINGS)

@@ -1,6 +1,6 @@
 import type { Workflow } from '../../shared/types'
 
-/** Mesmos limites do Rust (`sanitize_workflows` e MAX_WORKFLOWS em src-tauri/src/settings.rs). */
+/** Mesmos limites do Rust (`sanitize_workflows` e MAX_WORKFLOWS em src-tauri/src/settings/). */
 export const MAX_WORKFLOWS = 50
 export const NAME_MAX = 60
 export const COMMAND_MAX = 2000

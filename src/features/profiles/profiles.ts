@@ -4,7 +4,7 @@ import type { Profile, TabLaunch } from '../../shared/types'
 /**
  * Cores dos perfis: tons do tema escolhido, nunca cores fixas. O perfil guarda o nome do tom e a cor
  * real vem do tema ativo (as ANSI do terminal, o acento e o laranja do Claude), então a moldura acompanha
- * qualquer tema. Mesma lista do Rust (PROFILE_TONES em src-tauri/src/settings.rs).
+ * qualquer tema. Mesma lista do Rust (PROFILE_TONES em src-tauri/src/settings/).
  */
 export const PROFILE_COLORS = ['green', 'yellow', 'accent', 'magenta', 'cyan', 'red', 'blue', 'claude'] as const
 export type ProfileTone = (typeof PROFILE_COLORS)[number]

@@ -3,7 +3,7 @@ import type { SavedLayout } from '../../shared/types'
 import { toOps } from '../tabs/splitTree'
 import { type Tab, type TabsAction, type TabsState, visibleGroups, visibleTabs } from '../tabs/tabs'
 
-/** Mesmos limites do Rust (MAX_LAYOUTS e companhia em src-tauri/src/settings.rs). */
+/** Mesmos limites do Rust (MAX_LAYOUTS e companhia em src-tauri/src/settings/). */
 export const MAX_LAYOUTS = 20
 export const MAX_LAYOUT_TABS = 16
 export const MAX_LAYOUT_NAME = 60

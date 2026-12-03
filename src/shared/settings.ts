@@ -1,6 +1,6 @@
 import type { Settings } from './types'
 
-/** Mesmos limites do Rust (src-tauri/src/settings.rs). */
+/** Mesmos limites do Rust (src-tauri/src/settings/). */
 export const FONT_MIN = 9
 export const FONT_MAX = 32
 
@@ -72,7 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   setupDone: false,
 }
 
-/** Mesmos níveis do Rust (CONTRAST_LEVELS em src-tauri/src/settings.rs). */
+/** Mesmos níveis do Rust (CONTRAST_LEVELS em src-tauri/src/settings/). */
 export const CONTRAST_LEVELS = [
   { value: 1, label: 'Desligado' },
   { value: 3, label: 'Leve' },
@@ -80,11 +80,11 @@ export const CONTRAST_LEVELS = [
   { value: 7, label: 'Máximo (WCAG AAA)' },
 ] as const
 
-/** Mesmos limites do Rust (MAX_PROFILES / MAX_PINNED em src-tauri/src/settings.rs). */
+/** Mesmos limites do Rust (MAX_PROFILES / MAX_PINNED em src-tauri/src/settings/). */
 export const MAX_PROFILES = 9
 export const MAX_PINNED = 12
 
-/** Mesmos limites do Rust (MAX_RULES / MAX_PATTERN em src-tauri/src/settings.rs). */
+/** Mesmos limites do Rust (MAX_RULES / MAX_PATTERN em src-tauri/src/settings/). */
 export const MAX_RULES = 20
 export const MAX_PATTERN = 200
 

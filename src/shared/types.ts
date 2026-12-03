@@ -47,9 +47,9 @@ export interface Settings {
   historySearch: boolean
   /** Ícone na bandeja do Windows e o que fechar/minimizar fazem. */
   tray: TraySettings
-  /** Imagem de fundo (uma ou várias, em slideshow); limites em src-tauri/src/settings.rs. */
+  /** Imagem de fundo (uma ou várias, em slideshow); limites em src-tauri/src/settings/. */
   background: BackgroundSettings
-  /** Layouts salvos (abas, grupos e divisões); limites em src-tauri/src/settings.rs. */
+  /** Layouts salvos (abas, grupos e divisões); limites em src-tauri/src/settings/. */
   layouts: SavedLayout[]
   /** Na tela dividida, o painel sem o foco fica mais apagado. */
   dimInactivePane: boolean
@@ -73,7 +73,7 @@ export interface Settings {
   setupDone: boolean
 }
 
-/** `settings.json` ilegível ao abrir (src-tauri/src/settings.rs): a cópia do original e se algo foi salvo. */
+/** `settings.json` ilegível ao abrir (src-tauri/src/settings/): a cópia do original e se algo foi salvo. */
 export interface SettingsReset {
   /** Cópia do arquivo como estava (`settings.json.bad-<segundos>`); `null` se a cópia falhou. */
   backup: string | null

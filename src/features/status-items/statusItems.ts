@@ -1,6 +1,6 @@
 /** Itens próprios da barra de status: quais valem na pasta da aba e os limites (os mesmos do Rust). */
 
-/** Como está nas configurações (`StatusItem` em src-tauri/src/settings.rs). */
+/** Como está nas configurações (`StatusItem` em src-tauri/src/settings/). */
 export interface StatusItem {
   id: string
   label: string

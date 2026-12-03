@@ -1,5 +1,5 @@
 /**
- * Contrato tipado com o backend Rust (src-tauri/src/lib.rs). Toda chamada ao Tauri passa por aqui:
+ * Contrato tipado com o backend Rust (comandos em src-tauri/src/commands/, registrados no lib.rs). Toda chamada ao Tauri passa por aqui:
  * se um comando mudar de nome ou de formato, só este arquivo muda.
  */
 import { Channel, invoke } from '@tauri-apps/api/core'
