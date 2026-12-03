@@ -2,6 +2,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/r
 import { CircleX, ExternalLink, Plug, RotateCcw, Square, Zap } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Scroller } from '../../lib/Scroller'
+import { popoverPanel } from '../../lib/ui'
 import { openLink } from '../browser/links'
 import { PortOwner } from '../ports/PortOwner'
 import { PortsList } from '../ports/PortsList'
@@ -27,8 +28,7 @@ interface Props {
 }
 
 // O mesmo painel suspenso do sino (InboxPanel): material grosso, cantos de 12px, mola ao abrir.
-const PANEL =
-  'm-0 flex max-h-[min(460px,70vh)] w-[min(400px,calc(100vw-24px))] origin-(--transform-origin) flex-col overflow-hidden rounded-[12px] border border-hairline bg-material-thick p-0 text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 outline-none [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${popoverPanel} max-h-[min(460px,70vh)] w-[min(400px,calc(100vw-24px))]`
 const VIEW_TAB =
   'h-6 cursor-pointer rounded-md px-2 text-[12.5px] text-muted hover:text-text focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-surface-hover aria-pressed:font-semibold aria-pressed:text-text'
 const ICON_BUTTON =

@@ -19,6 +19,7 @@ import {
 import { type CSSProperties, useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { menuContent, menuItem } from '../../lib/ui'
+import { useDocumentVisible } from '../../lib/useDocumentVisible'
 import type { GitInfo } from '../../shared/types'
 import { ClawdStage, hasScene } from '../agent-status/ClawdStage'
 import { GitBranch } from '../workspace/GitDiff'
@@ -89,8 +90,9 @@ export function ClaudeBar({
   const [line, setLine] = useState<ClaudeLine | null>(null)
   const [collapsed, setCollapsed] = useBarCollapsed()
 
+  const windowShown = useDocumentVisible()
   useEffect(() => {
-    if (ptyId == null || !visible) return
+    if (ptyId == null || !visible || !windowShown) return
     let alive = true
     const load = () =>
       ipc
@@ -103,7 +105,7 @@ export function ClaudeBar({
       alive = false
       window.clearInterval(timer)
     }
-  }, [ptyId, visible])
+  }, [ptyId, visible, windowShown])
 
   // Um pouco depois de cada mudança de estado (resposta terminou), relê para pegar o modelo/uso novos.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `agentState` só dispara a releitura

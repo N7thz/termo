@@ -4,7 +4,17 @@ import { Button } from '@ui-sdk/react/button'
 import { Tabs, TabsList, TabsTab, TabsTabIcon } from '@ui-sdk/react/tabs'
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { Plus, Radio, X } from 'lucide-react'
-import { type CSSProperties, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import {
+  type CSSProperties,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react'
 import { type AgentState, afterSeen, withAgentState } from './features/agent-status/agentState'
 import { BackgroundLayer, requestNextBackground } from './features/background/BackgroundLayer'
 import { isBackgroundActive, transparentTheme, wantsTransparentTerminal } from './features/background/background'
@@ -14,7 +24,6 @@ import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
 import { installCliOnPath, useCliActions } from './features/cli/useCliActions'
-import { CodeReviewPanel } from './features/code-review/CodeReviewPanel'
 import { TabMenu } from './features/context-menu/TabMenu'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
 import type { TabMenuAction, TerminalActions, TerminalMenuAction } from './features/context-menu/types'
@@ -31,7 +40,6 @@ import { type FinishedCommand, tabFinished } from './features/notifications/noti
 import { TabAlert, type TabAlertState } from './features/notifications/TabAlert'
 import { useInbox } from './features/notifications/useInbox'
 import { useNotifier } from './features/notifications/useNotifier'
-import { SetupWizard } from './features/onboarding/SetupWizard'
 import { CommandPalette } from './features/palette/CommandPalette'
 import { connectPortTabs, OPEN_PORTS_EVENT } from './features/ports/tabs'
 import { OPEN_PROBLEMS_EVENT } from './features/problems/ProblemsPanel'
@@ -54,11 +62,11 @@ import {
 } from './features/server/server'
 import type { TabSummary } from './features/sessions/board'
 import { SessionsIndicator } from './features/sessions/SessionsIndicator'
-import { SessionsPage, type SessionsView } from './features/sessions/SessionsPage'
+import type { SessionsView } from './features/sessions/SessionsPage'
 import { FOCUS_TAB_EVENT, type SessionEntry, setSessionDirectory } from './features/sessions/sessionLinks'
 import { useBoard } from './features/sessions/useBoard'
 import { useInterfaceZoom } from './features/settings/interfaceSize'
-import { SettingsButton, SettingsPage } from './features/settings/SettingsPage'
+import { SettingsButton } from './features/settings/SettingsButton'
 import { ModeChoices } from './features/shell-profiles/ModeChoices'
 import { NewShellMenu } from './features/shell-profiles/NewShellMenu'
 import { useShells } from './features/shell-profiles/useShells'
@@ -87,7 +95,6 @@ import {
 import { familyOfShell } from './features/tasks/tasks'
 import { type Progress, taskbarProgress } from './features/terminal/programOsc'
 import { TerminalView } from './features/terminal/TerminalView'
-import { ThemesPage } from './features/theme/ThemesPage'
 import { setCustomThemes } from './features/theme/themes'
 import { useTheme } from './features/theme/useTheme'
 import { useTrayActions } from './features/tray/useTrayActions'
@@ -108,6 +115,7 @@ import { WorktreeContext } from './features/worktree/WorktreeContext'
 import { WorktreeDialog } from './features/worktree/WorktreeDialog'
 import { isInside } from './features/worktree/worktree'
 import { ipc } from './lib/ipc'
+import { cdCommand } from './lib/shell'
 import { actionButton, tooltip, tooltipKbd } from './lib/ui'
 import { clampFontSize, DEFAULT_SETTINGS } from './shared/settings'
 import type { ClaudeLaunch, Profile, SavedLayout, SessionKind, Settings, Workflow } from './shared/types'
@@ -145,6 +153,16 @@ const SESSIONS_AGENT = 'sessoes'
 /** A aba abriu o Claude com o agente gerente (`--agent sessoes`). */
 const isManagerLaunch = (l: { args: readonly string[] } | undefined) =>
   !!l && l.args.some((a, i) => a === '--agent' && l.args[i + 1] === SESSIONS_AGENT)
+
+// Telas abertas de vez em quando: cada uma vira um arquivo próprio, carregado na primeira vez que abre,
+// e fica fora do JS que toda janela nova precisa ler ao abrir.
+const SettingsPage = lazy(() => import('./features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const SetupWizard = lazy(() => import('./features/onboarding/SetupWizard').then((m) => ({ default: m.SetupWizard })))
+const SessionsPage = lazy(() => import('./features/sessions/SessionsPage').then((m) => ({ default: m.SessionsPage })))
+const ThemesPage = lazy(() => import('./features/theme/ThemesPage').then((m) => ({ default: m.ThemesPage })))
+const CodeReviewPanel = lazy(() =>
+  import('./features/code-review/CodeReviewPanel').then((m) => ({ default: m.CodeReviewPanel })),
+)
 
 export function App() {
   const [state, dispatch] = useReducer(tabsReducer, initialTabs)
@@ -781,6 +799,10 @@ export function App() {
 
   // ---- Code review: painel ao lado do terminal e envio dos comentários ao Claude Code ----
   const [showReview, setShowReview] = useState(false)
+  // O painel de revisão fica montado depois da primeira vez (a animação de fechar depende disso), mas o
+  // código dele só é carregado quando ele abre.
+  const reviewOpened = useRef(false)
+  if (showReview) reviewOpened.current = true
   const reviewCwd = state.active != null ? (workspace.info(state.active).cwd ?? null) : (cwd ?? null)
   const reviewVersion = activeInfo.git
     ? `${activeInfo.git.added}:${activeInfo.git.removed}:${activeInfo.git.changed}:${activeInfo.git.untracked}`
@@ -1549,51 +1571,55 @@ export function App() {
                       </div>
                     </div>
                   )}
-                  {showSettings && !showSetup && (
-                    <SettingsPage
-                      settings={settings}
-                      onChange={saveSettings}
-                      onClose={() => {
-                        setShowSettings(false)
-                        requestAnimationFrame(() =>
-                          document.querySelector<HTMLElement>('[data-terminal-active] .xterm-helper-textarea')?.focus(),
-                        )
-                      }}
-                      // Temas abre por cima e, ao fechar, volta para cá.
-                      onOpenThemes={() => setShowThemes(true)}
-                      onOpenShortcuts={() => setShowShortcuts(true)}
-                      onOpenWorkflows={() => setWorkflowManager({ open: true, draft: null })}
-                      onRestartSetup={() => setShowSetup(true)}
-                    />
-                  )}
-                  {showSetup && (
-                    <SetupWizard
-                      settings={settings}
-                      onChange={saveSettings}
-                      terminal={theme.terminal}
-                      onOpenThemes={() => setShowThemes(true)}
-                      onFinish={finishSetup}
-                    />
-                  )}
-                  {showSessions && (
-                    <SessionsPage
-                      active
-                      cwd={state.active != null ? workspace.info(state.active).cwd : null}
-                      onClose={() => setShowSessions(false)}
-                      onOpen={openTabWithCommand}
-                      onManager={openSessionsManager}
-                      tabs={sessionTabs}
-                      onGoTo={(key) => {
-                        if (!state.tabs.some((t) => t.key === key)) return
-                        setShowSessions(false)
-                        dispatch({ type: 'activate', key })
-                      }}
-                      onRecado={sendRecado}
-                      data={sessionBoard}
-                      view={sessionsView}
-                      onView={setSessionsView}
-                    />
-                  )}
+                  <Suspense fallback={null}>
+                    {showSettings && !showSetup && (
+                      <SettingsPage
+                        settings={settings}
+                        onChange={saveSettings}
+                        onClose={() => {
+                          setShowSettings(false)
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector<HTMLElement>('[data-terminal-active] .xterm-helper-textarea')
+                              ?.focus(),
+                          )
+                        }}
+                        // Temas abre por cima e, ao fechar, volta para cá.
+                        onOpenThemes={() => setShowThemes(true)}
+                        onOpenShortcuts={() => setShowShortcuts(true)}
+                        onOpenWorkflows={() => setWorkflowManager({ open: true, draft: null })}
+                        onRestartSetup={() => setShowSetup(true)}
+                      />
+                    )}
+                    {showSetup && (
+                      <SetupWizard
+                        settings={settings}
+                        onChange={saveSettings}
+                        terminal={theme.terminal}
+                        onOpenThemes={() => setShowThemes(true)}
+                        onFinish={finishSetup}
+                      />
+                    )}
+                    {showSessions && (
+                      <SessionsPage
+                        active
+                        cwd={state.active != null ? workspace.info(state.active).cwd : null}
+                        onClose={() => setShowSessions(false)}
+                        onOpen={openTabWithCommand}
+                        onManager={openSessionsManager}
+                        tabs={sessionTabs}
+                        onGoTo={(key) => {
+                          if (!state.tabs.some((t) => t.key === key)) return
+                          setShowSessions(false)
+                          dispatch({ type: 'activate', key })
+                        }}
+                        onRecado={sendRecado}
+                        data={sessionBoard}
+                        view={sessionsView}
+                        onView={setSessionsView}
+                      />
+                    )}
+                  </Suspense>
                   {/* Visualizador, editor e termo diff, sobre o terminal da aba que abriu. */}
                   <ViewerHost
                     tabs={state.tabs}
@@ -1601,27 +1627,33 @@ export function App() {
                     fontFamily={settings.fontFamily}
                     colors={diffColors}
                   />
-                  {showThemes && (
-                    <ThemesPage
-                      value={settings.theme}
-                      onChange={(id) => updateSettings({ theme: id })}
-                      onPreview={setPreviewTheme}
-                      onClose={showSetup ? () => setShowThemes(false) : closeThemes}
-                      customThemes={settings.customThemes ?? []}
-                      onCustomThemesChange={(customThemes) => updateSettings({ customThemes })}
-                    />
-                  )}
+                  <Suspense fallback={null}>
+                    {showThemes && (
+                      <ThemesPage
+                        value={settings.theme}
+                        onChange={(id) => updateSettings({ theme: id })}
+                        onPreview={setPreviewTheme}
+                        onClose={showSetup ? () => setShowThemes(false) : closeThemes}
+                        customThemes={settings.customThemes ?? []}
+                        onCustomThemesChange={(customThemes) => updateSettings({ customThemes })}
+                      />
+                    )}
+                  </Suspense>
                 </main>
                 <BrowserPanel linkTarget={settings.linkTarget} />
-                <CodeReviewPanel
-                  open={showReview}
-                  cwd={reviewCwd}
-                  version={reviewVersion}
-                  colors={diffColors}
-                  fontFamily={settings.fontFamily}
-                  onClose={() => setShowReview(false)}
-                  onSendToClaude={sendToClaude}
-                />
+                {reviewOpened.current && (
+                  <Suspense fallback={null}>
+                    <CodeReviewPanel
+                      open={showReview}
+                      cwd={reviewCwd}
+                      version={reviewVersion}
+                      colors={diffColors}
+                      fontFamily={settings.fontFamily}
+                      onClose={() => setShowReview(false)}
+                      onSendToClaude={sendToClaude}
+                    />
+                  </Suspense>
+                )}
               </div>
               {layout.statusBar && (
                 <StatusBar
@@ -1886,7 +1918,7 @@ export function App() {
               onActivateTab={(key) => dispatch({ type: 'activate', key })}
               workflows={settings.workflows}
               onWorkflow={(w) => setWorkflowDialog({ open: true, initial: w })}
-              onGoToFolder={(dir) => void ipc.writeClipboard(`cd '${dir.replace(/'/g, "''")}'`)}
+              onGoToFolder={(dir) => void ipc.writeClipboard(cdCommand(dir) ?? dir)}
             />
             {/* Imagem sobre a janela inteira, translúcida e sem pegar cliques. */}
             <BackgroundLayer settings={settings.background} target="window" />

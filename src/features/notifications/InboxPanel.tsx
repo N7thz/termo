@@ -15,7 +15,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
-import { actionButton } from '../../lib/ui'
+import { actionButton, popoverPanel } from '../../lib/ui'
 import { ClaudeIcon } from '../tabs/ClaudeIcon'
 import { badgeText, groupByDay, type InboxItem, type InboxKind, pending, relativeTime, unreadCount } from './inbox'
 import type { Inbox } from './useInbox'
@@ -31,8 +31,7 @@ interface Props {
   onOpenSessions: () => void
 }
 
-const PANEL =
-  'm-0 flex max-h-[min(560px,75vh)] w-[min(380px,calc(100vw-24px))] origin-(--transform-origin) flex-col overflow-hidden rounded-[12px] border border-hairline bg-material-thick p-0 text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 outline-none [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${popoverPanel} max-h-[min(560px,75vh)] w-[min(380px,calc(100vw-24px))]`
 const HEAD_BUTTON =
   'inline-flex h-6 cursor-pointer items-center gap-1 rounded-md px-1.5 text-[11.5px] text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted'
 const ROW =

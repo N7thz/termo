@@ -1,5 +1,6 @@
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
 import { useEffect, useState } from 'react'
+import { dialogPanel } from '../../lib/ui'
 import { MAX_TAB_NOTE } from '../tabs/tabs'
 
 interface Props {
@@ -10,8 +11,7 @@ interface Props {
   onSave: (key: number, note: string | null) => void
 }
 
-const PANEL =
-  'fixed inset-x-0 top-[12vh] bottom-auto mx-auto my-0 flex h-fit w-[min(520px,calc(100vw-48px))] origin-top flex-col overflow-hidden rounded-[14px] border border-hairline bg-material-thick p-0 text-text shadow-panel backdrop-blur-[28px] backdrop-saturate-180 [transition:opacity_140ms_ease-out,scale_220ms_var(--spring-soft)] data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${dialogPanel} top-[12vh] w-[min(520px,calc(100vw-48px))]`
 const FIELD =
   'w-full resize-y rounded-[7px] border border-border bg-field px-[9px] py-[7px] font-mono text-[12.5px] leading-[1.5] text-text [transition:border-color_140ms_ease-out,box-shadow_200ms_ease-out] placeholder:text-muted focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] focus-visible:outline-none'
 const BUTTON =

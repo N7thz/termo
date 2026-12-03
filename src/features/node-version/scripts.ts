@@ -1,19 +1,11 @@
+import { quoteArg, type ShellFamily } from '../../lib/shell'
 import type { PackageManager } from './types'
 
-/** Família do shell da aba (a mesma da ContextBar): muda só como o nome do script é citado. */
-export type ShellFamily = 'pwsh' | 'powershell' | 'cmd' | 'bash' | 'wsl'
-
-/** Nomes comuns (`dev`, `test:web`, `build-prod`, `@scope/x`) vão sem aspas. */
-const PLAIN = /^[\w:.@/+=-]+$/
+export type { ShellFamily } from '../../lib/shell'
 
 /** O nome do script pronto para a linha de comando do shell; `null` se não dá para citar com segurança. */
 export function quoteScript(name: string, family: ShellFamily = 'pwsh'): string | null {
-  if (PLAIN.test(name)) return name
-  if (/[\r\n\0]/.test(name)) return null
-  if (family === 'pwsh' || family === 'powershell') return `'${name.replace(/'/g, "''")}'`
-  if (family === 'bash' || family === 'wsl') return `'${name.replace(/'/g, `'\\''`)}'`
-  // cmd: sem como escapar aspas nem % de forma confiável.
-  return /["%^&|<>!]/.test(name) ? null : `"${name}"`
+  return quoteArg(name, family)
 }
 
 /** Comando que roda o script, como o "Run" do NPM Scripts do VS Code (`npm run dev`, `bun run dev`...). */

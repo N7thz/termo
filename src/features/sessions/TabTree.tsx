@@ -2,6 +2,7 @@ import { Button } from '@ui-sdk/react/button'
 import { Bot, ChevronRight, Cpu, RefreshCw } from 'lucide-react'
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
+import { useDocumentVisible } from '../../lib/useDocumentVisible'
 import { TabKindIcon } from '../tabs/TabKindIcon'
 import { type CardStatus, statusOf, type TabSummary } from './board'
 import {
@@ -299,13 +300,14 @@ export function TabTree({
       setLoading(false)
     }
   }
+  const shown = useDocumentVisible()
   // biome-ignore lint/correctness/useExhaustiveDependencies: `load` só usa setters
   useEffect(() => {
-    if (!active) return
+    if (!active || !shown) return
     void load()
     const timer = window.setInterval(() => void load(), 4000)
     return () => window.clearInterval(timer)
-  }, [active])
+  }, [active, shown])
 
   const tree = buildTabTree(tabs)
   const toggle = (key: number, open: boolean) =>

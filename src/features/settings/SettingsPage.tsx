@@ -2,11 +2,10 @@ import { Button } from '@ui-sdk/react/button'
 import { Field, FieldDescription, FieldLabel } from '@ui-sdk/react/field'
 import { Input } from '@ui-sdk/react/input'
 import { Switch, SwitchThumb } from '@ui-sdk/react/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
-import { ArrowLeft, Check, ChevronRight, Settings2 } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Scroller } from '../../lib/Scroller'
-import { actionButton, tooltip } from '../../lib/ui'
+import { actionButton } from '../../lib/ui'
 import { CONTRAST_LEVELS } from '../../shared/settings'
 import type { Settings } from '../../shared/types'
 import { BackgroundSettingsSection } from '../background/BackgroundSettingsSection'
@@ -61,30 +60,6 @@ interface Props {
   onOpenWorkflows: () => void
   /** Abre de novo o assistente de primeiro acesso. */
   onRestartSetup: () => void
-}
-
-/** Botão da barra de título que abre e fecha a tela de configurações. */
-export function SettingsButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            className={actionButton}
-            aria-label="Configurações"
-            aria-pressed={open}
-            data-open={open ? '' : undefined}
-            onClick={onToggle}
-          />
-        }
-      >
-        <Settings2 size={15} />
-      </TooltipTrigger>
-      <TooltipContent className={tooltip} sideOffset={6}>
-        Configurações
-      </TooltipContent>
-    </Tooltip>
-  )
 }
 
 /**
@@ -284,6 +259,7 @@ export function SettingsPage({
               />
               <Toggle
                 label="…com o texto que estava em cada aba"
+                description="As últimas 1000 linhas de cada aba ficam gravadas em texto na pasta de configurações do Termo, inclusive senhas ou tokens que tenham aparecido na tela."
                 checked={settings.restoreOutput}
                 disabled={!settings.restoreSession}
                 onChange={(restoreOutput) => save({ restoreOutput })}

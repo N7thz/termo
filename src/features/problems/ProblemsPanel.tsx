@@ -3,6 +3,7 @@ import { CircleX, ScrollText, Sparkles, Trash2, TriangleAlert } from 'lucide-rea
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { popoverPanel } from '../../lib/ui'
 import { problemsSummary } from './parse'
 import { clearProblems, countProblems, type Problem, type TabProblems, useProblems } from './store'
 
@@ -18,8 +19,7 @@ interface Props {
   onFix: (text: string, cwd: string | null) => void
 }
 
-const PANEL =
-  'm-0 flex max-h-[min(520px,75vh)] w-[min(520px,calc(100vw-24px))] origin-(--transform-origin) flex-col overflow-hidden rounded-[12px] border border-hairline bg-material-thick p-0 text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 outline-none [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${popoverPanel} max-h-[min(520px,75vh)] w-[min(520px,calc(100vw-24px))]`
 const ICON_BUTTON =
   'inline-flex size-7 flex-none cursor-pointer items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent'
 

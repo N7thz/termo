@@ -1,3 +1,5 @@
+import { singleQuotePosix, singleQuotePwsh, unixPath } from '../../lib/shell'
+
 /** Arquivo que entrou na linha de comando (colado ou arrastado), para a faixa de miniaturas. */
 export interface Attachment {
   path: string
@@ -15,15 +17,6 @@ export function isImagePath(path: string): boolean {
 /** Onde o caminho vai: shell de cada família ou o Claude Code. */
 export type PathTarget = 'pwsh' | 'powershell' | 'cmd' | 'bash' | 'wsl' | 'claude'
 
-/** `C:\a\b` → `/<prefixo>c/a/b` (WSL: `/mnt/`, Git Bash: `/`). Caminho sem letra de unidade fica igual. */
-function unixPath(path: string, prefix: string): string {
-  const m = /^([A-Za-z]):[\\/](.*)$/.exec(path)
-  if (!m) return path.replaceAll('\\', '/')
-  return `${prefix}${m[1].toLowerCase()}/${m[2].replaceAll('\\', '/')}`
-}
-
-const singleQuotePosix = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`
-
 /**
  * O caminho escrito do jeito que aquele shell lê como um argumento só, literal: aspas simples no
  * PowerShell (sem expandir `$`), aspas duplas no cmd (nomes de arquivo não têm `"`), aspas simples
@@ -40,7 +33,7 @@ export function quotePath(path: string, target: PathTarget): string {
     case 'claude':
       return /\s/.test(path) ? `"${path}"` : path
     default:
-      return `'${path.replaceAll("'", "''")}'`
+      return singleQuotePwsh(path)
   }
 }
 

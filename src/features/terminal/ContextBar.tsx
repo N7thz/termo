@@ -17,7 +17,7 @@ interface Props {
   fontSize: number
   /** Prompt ocioso: dá para mandar um comando ao shell (trocar o Node ou a pasta). */
   idle: boolean
-  /** Família do shell da aba: no cmd e no WSL a pasta é só um texto (o seletor roda `Set-Location`) e no WSL o git e o node do Windows não valem. */
+  /** Família do shell da aba: no bash e no WSL a pasta é só um texto (o seletor só sabe o `cd` do PowerShell e do cmd) e no WSL o git e o node do Windows não valem. */
   family?: 'pwsh' | 'powershell' | 'cmd' | 'bash' | 'wsl'
   onRun: (command: string) => void
 }
@@ -65,8 +65,14 @@ export function ContextBar({ cwd, git, node, theme, fontFamily, fontSize, idle, 
           onRun={onRun}
         />
       )}
-      {powershell ? (
-        <FolderPicker cwd={cwd} className={`${chip} max-w-[50%] text-text`} canRun={idle} onRun={onRun} />
+      {powershell || family === 'cmd' ? (
+        <FolderPicker
+          cwd={cwd}
+          family={family}
+          className={`${chip} max-w-[50%] text-text`}
+          canRun={idle}
+          onRun={onRun}
+        />
       ) : (
         <span className={`${chip} max-w-[50%] truncate text-text`} title={cwd}>
           {cwd}

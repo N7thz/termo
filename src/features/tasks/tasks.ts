@@ -2,7 +2,9 @@
  * Monta o comando de uma tarefa do `.vscode/tasks.json` para o shell da aba: variáveis (`${workspaceFolder}`,
  * `${env:X}`...), citação dos argumentos, `options.cwd` e `dependsOn` em sequência. Só lógica pura.
  */
-import type { ShellFamily } from '../node-version/scripts'
+import { quoteArg, type ShellFamily } from '../../lib/shell'
+
+export { familyOfShell } from '../../lib/shell'
 
 export interface TaskArg {
   value: string
@@ -55,23 +57,15 @@ export function substitute(text: string, file: Pick<TasksFile, 'root' | 'env' | 
   })
 }
 
-/** O que cada shell aceita sem aspas. */
-const PLAIN: Record<Exclude<ShellFamily, 'wsl'>, RegExp> = {
-  pwsh: /^(?!@)[\w.\-/\\:=+@]+$/,
-  powershell: /^(?!@)[\w.\-/\\:=+@]+$/,
-  bash: /^[\w.\-/:=+@]+$/,
-  cmd: /^[\w.\-/\\:=+@]+$/,
-}
-
 export function quote(value: string, family: ShellFamily, always = false): string {
   if (family === 'wsl') throw new Unsupported('as tarefas não rodam no WSL')
-  if (!always && PLAIN[family].test(value)) return value
-  if (family === 'bash') return `'${value.replace(/'/g, `'\\''`)}'`
-  if (family === 'cmd') {
-    if (/["%]/.test(value)) throw new Unsupported('tem aspas ou % que o cmd não deixa citar com segurança')
-    return `"${value}"`
+  const quoted = quoteArg(value, family, always)
+  if (quoted == null) {
+    throw new Unsupported(
+      family === 'cmd' ? 'tem aspas ou % que o cmd não deixa citar com segurança' : 'tem quebra de linha num argumento',
+    )
   }
-  return `'${value.replace(/'/g, "''")}'`
+  return quoted
 }
 
 const powershell = (family: ShellFamily) => family === 'pwsh' || family === 'powershell'
@@ -207,11 +201,4 @@ export function sortTasks(tasks: readonly VsTask[]): VsTask[] {
 
 export function groupLabel(t: Pick<VsTask, 'group'>): string | null {
   return t.group === 'build' ? 'build' : t.group === 'test' ? 'teste' : null
-}
-
-/** Família do shell pelo perfil da aba (`pwsh`, `cmd`, `wsl:Ubuntu`...); `null` em aba SSH. */
-export function familyOfShell(shell: string): ShellFamily | null {
-  if (shell.startsWith('ssh:')) return null
-  if (shell.startsWith('wsl')) return 'wsl'
-  return shell === 'cmd' || shell === 'bash' || shell === 'powershell' ? shell : 'pwsh'
 }

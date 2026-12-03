@@ -6,6 +6,7 @@ import { Download, LoaderCircle, Upload } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
+import { dialogPanel } from '../../lib/ui'
 import type { Settings } from '../../shared/types'
 import { formatExportedAt, type ImportFile, isEmptyPatch, patchFor, previewImport, type SectionId } from './configFile'
 
@@ -23,8 +24,7 @@ const ROW = 'flex items-center justify-between gap-4 text-[13px] tracking-[0.005
 const DESCRIPTION = 'm-0 text-[11.5px]/normal text-muted'
 const SMALL_BUTTON =
   'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12.5px] text-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40'
-const PANEL =
-  'fixed inset-x-0 top-[10vh] bottom-auto mx-auto my-0 flex max-h-[80vh] h-fit w-[min(520px,calc(100vw-48px))] origin-top flex-col overflow-hidden rounded-[14px] border border-hairline bg-material-thick p-0 text-text shadow-panel backdrop-blur-[28px] backdrop-saturate-180 [transition:opacity_140ms_ease-out,scale_220ms_var(--spring-soft)] data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${dialogPanel} top-[10vh] max-h-[80vh] w-[min(520px,calc(100vw-48px))]`
 const BUTTON =
   'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[12px] text-muted hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted'
 const PRIMARY = `${BUTTON} bg-accent text-on-accent hover:bg-accent hover:text-on-accent`

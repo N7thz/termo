@@ -2,6 +2,7 @@ import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/reac
 import { ArrowLeft, Play, Plus, Settings2, Workflow as WorkflowIcon } from 'lucide-react'
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Scroller } from '../../lib/Scroller'
+import { dialogPanel } from '../../lib/ui'
 import type { Workflow } from '../../shared/types'
 import { rank } from '../history-search/fuzzy'
 import { EXAMPLE_WORKFLOWS, MAX_WORKFLOWS } from './model'
@@ -24,8 +25,7 @@ interface Props {
   onManage: () => void
 }
 
-const PANEL =
-  'fixed inset-x-0 top-[12vh] bottom-auto mx-auto my-0 flex h-fit max-h-[min(560px,76vh)] w-[min(640px,calc(100vw-48px))] origin-top flex-col overflow-hidden rounded-[14px] border border-hairline bg-material-thick p-0 text-text shadow-panel backdrop-blur-[28px] backdrop-saturate-180 [transition:opacity_140ms_ease-out,scale_220ms_var(--spring-soft)] data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${dialogPanel} top-[12vh] max-h-[min(560px,76vh)] w-[min(640px,calc(100vw-48px))]`
 const FIELD =
   'w-full rounded-[7px] border border-border bg-field px-[9px] py-[6px] font-mono text-[12.5px] text-text [transition:border-color_140ms_ease-out,box-shadow_200ms_ease-out] placeholder:text-muted focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] focus-visible:outline-none'
 const GHOST =

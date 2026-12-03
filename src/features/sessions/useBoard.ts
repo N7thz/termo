@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { ipc } from '../../lib/ipc'
+import { useDocumentVisible } from '../../lib/useDocumentVisible'
 import type { ReviewStatus } from '../code-review/diff'
 import { type Board, buildBoard, type Check, type Overrides, type SessionPeek, type TabSummary } from './board'
 import type { CoordSession, StateResponse } from './sessions'
@@ -29,11 +30,12 @@ function saveOverrides(o: Overrides) {
   } catch {}
 }
 
-/** Repete `load` a cada `ms` e para quando a chave muda ou o componente sai. */
+/** Repete `load` a cada `ms` e para quando a chave muda, o componente sai ou a janela fica oculta. */
 function usePoll(load: (alive: () => boolean) => void, ms: number, key: string, enabled: boolean) {
+  const visible = useDocumentVisible()
   // biome-ignore lint/correctness/useExhaustiveDependencies: a chave em texto evita reler a cada render
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !visible) return
     let alive = true
     const run = () => load(() => alive)
     run()
@@ -42,7 +44,7 @@ function usePoll(load: (alive: () => boolean) => void, ms: number, key: string, 
       alive = false
       window.clearInterval(t)
     }
-  }, [ms, key, enabled])
+  }, [ms, key, enabled, visible])
 }
 
 const same = <T>(a: T, b: T) => JSON.stringify(a) === JSON.stringify(b)

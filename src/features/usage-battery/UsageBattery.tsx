@@ -2,6 +2,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/r
 import { Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
+import { popoverPanel } from '../../lib/ui'
 import type { UsageSettings } from '../../shared/types'
 import { type ClaudeLine, formatCost } from '../claude-bar/claude'
 import {
@@ -38,8 +39,7 @@ const MOOD_COLOR: Record<Mood, string> = {
   unknown: 'var(--muted)',
 }
 
-const PANEL =
-  'm-0 flex w-[min(320px,calc(100vw-24px))] origin-(--transform-origin) flex-col overflow-hidden rounded-[12px] border border-hairline bg-material-thick p-0 text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 outline-none [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+const PANEL = `${popoverPanel} w-[min(320px,calc(100vw-24px))]`
 
 /** Rosto do mascote em pixel art (7×6), um por humor. `x` acende o pixel. */
 const FACES: Record<Mood, string[]> = {

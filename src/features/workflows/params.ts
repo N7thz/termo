@@ -1,3 +1,5 @@
+import { isPowerShell, type ShellFamily } from '../../lib/shell'
+
 /**
  * Parâmetros dos workflows: `{{nome}}` no comando vira um campo para preencher. O mesmo nome repetido
  * é um campo só. Os valores entram no comando de forma literal: o escape depende de onde o parâmetro
@@ -9,8 +11,8 @@
  * O escape dos valores segue as regras do PowerShell: no bash, WSL ou cmd uma aspa ou crase num campo
  * viraria código. Workflow com parâmetros só vai para abas desses dois shells.
  */
-export function paramsSupported(family: string | null): boolean {
-  return family === 'pwsh' || family === 'powershell'
+export function paramsSupported(family: ShellFamily | null): boolean {
+  return isPowerShell(family)
 }
 
 const NAME = String.raw`[\p{L}_][\p{L}\p{N}_-]*`

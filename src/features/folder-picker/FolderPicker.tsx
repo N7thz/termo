@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { SkeletonRows } from '../../lib/Skeleton'
+import type { ShellFamily } from '../../lib/shell'
 import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import { cdCommand, folderName, otherRecent, parentDir } from './commands'
 
@@ -17,13 +18,19 @@ interface Props {
   canRun: boolean
   /** Manda o comando ao shell da aba, como se fosse digitado. */
   onRun: (command: string) => void
+  /** Shell da aba: muda o comando de `cd`. */
+  family?: ShellFamily
 }
 
 /**
  * Pasta atual da aba, com um menu para trocar: escolher no seletor do Windows, subir uma pasta, ir para uma
  * pasta recente ou abrir a atual no Explorador. A troca é um `cd` no próprio shell (fica no histórico).
  */
-export function FolderPicker({ cwd, className = '', canRun, onRun }: Props) {
+export function FolderPicker({ cwd, className = '', canRun, onRun, family = 'pwsh' }: Props) {
+  const run = (dir: string) => {
+    const command = cdCommand(dir, family)
+    if (command) onRun(command)
+  }
   const [open, setOpen] = useState(false)
   const [recent, setRecent] = useState<string[] | null>(null)
   const parent = parentDir(cwd)
@@ -39,13 +46,13 @@ export function FolderPicker({ cwd, className = '', canRun, onRun }: Props) {
 
   const go = (dir: string) => {
     setOpen(false)
-    onRun(cdCommand(dir))
+    run(dir)
   }
 
   const choose = async () => {
     setOpen(false)
     const picked = await openDialog({ directory: true, multiple: false, defaultPath: cwd, title: 'Trocar de pasta' })
-    if (typeof picked === 'string' && picked) onRun(cdCommand(picked))
+    if (typeof picked === 'string' && picked) run(picked)
   }
 
   return (

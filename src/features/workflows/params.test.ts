@@ -5,7 +5,7 @@ describe('paramsSupported', () => {
   test('só os shells cujo escape o fillTemplate conhece', () => {
     expect(paramsSupported('pwsh')).toBe(true)
     expect(paramsSupported('powershell')).toBe(true)
-    for (const f of ['bash', 'wsl', 'cmd', null]) expect(paramsSupported(f)).toBe(false)
+    for (const f of ['bash', 'wsl', 'cmd', null] as const) expect(paramsSupported(f)).toBe(false)
   })
 })
 

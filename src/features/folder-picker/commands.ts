@@ -1,7 +1,4 @@
-/** `cd` do PowerShell para uma pasta qualquer: `-LiteralPath` (colchetes não viram curinga) e aspas simples escapadas. */
-export function cdCommand(dir: string): string {
-  return `Set-Location -LiteralPath '${dir.replace(/'/g, "''")}'`
-}
+export { cdCommand } from '../../lib/shell'
 
 /** Pasta acima (`null` na raiz do disco ou de um compartilhamento). */
 export function parentDir(dir: string): string | null {
