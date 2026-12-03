@@ -23,7 +23,7 @@ import { SAVE_WORKFLOW_EVENT } from './features/blocks/commandBlocks'
 import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
-import { installCliOnPath, useCliActions } from './features/cli/useCliActions'
+import { installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
 import { TabMenu } from './features/context-menu/TabMenu'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
 import type { TabMenuAction, TerminalActions, TerminalMenuAction } from './features/context-menu/types'
@@ -550,7 +550,13 @@ export function App() {
   const openLaunch = (l: ClaudeLaunch) => {
     launches.current.set(state.nextKey, l)
     setShowSessions(false)
-    openTab('claude', { cwd: l.cwd ?? undefined, title: l.title ?? undefined })
+    // Pedida de dentro de uma aba (`--parent-pty`, o coord e o `termo --claude`): entra logo abaixo dela, como filha.
+    const place = placeFor(
+      { state: () => stateRef.current, actions: (key) => terminalActions.current.get(key) },
+      l.parentPty ?? null,
+      null,
+    )
+    openTab('claude', { cwd: l.cwd ?? undefined, title: l.title ?? undefined, ...place })
   }
   /**
    * Botão "Gerente" da página de Sessões: aba do Claude com o agente `sessoes` (~/.claude/agents/sessoes.md),

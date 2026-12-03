@@ -282,6 +282,8 @@ export interface TabLaunch {
 export interface ClaudeLaunch extends TabLaunch {
   cwd: string | null
   title: string | null
+  /** Terminal de quem pediu (`--parent-pty`): a aba nova entra logo abaixo dele, como filha. */
+  parentPty?: number | null
 }
 
 export interface CreateSessionResult {

@@ -25,6 +25,8 @@ pub struct ClaudeLaunch {
     pub prompt_file: Option<String>,
     pub close_on_exit: bool,
     pub args: Vec<String>,
+    /// Terminal (`TERMO_PTY`) de quem pediu (`--parent-pty`): a aba nova entra sob a dele, como filha.
+    pub parent_pty: Option<u32>,
 }
 
 /// A aba pedida no argv, ou `None` quando ele não pede uma aba específica (só `--claude`, ou nada).
@@ -41,6 +43,7 @@ pub fn parse_launch(argv: &[String]) -> Option<ClaudeLaunch> {
         prompt_file: value("--prompt-file"),
         close_on_exit: own.contains(&"--close-on-exit"),
         args: rest,
+        parent_pty: value("--parent-pty").and_then(|v| v.trim().parse().ok()),
     };
     let specific = launch.title.is_some() || launch.prompt_file.is_some() || launch.close_on_exit || !launch.args.is_empty();
     (own.contains(&"--claude") && specific).then_some(launch)
@@ -154,6 +157,15 @@ mod tests {
         assert_eq!(l.prompt_file.as_deref(), Some(r"C:\t\p.txt"));
         assert!(l.close_on_exit);
         assert_eq!(l.args, vec!["--model", "sonnet", "-n", "rotas"]);
+        assert_eq!(l.parent_pty, None);
+    }
+
+    #[test]
+    fn parses_parent_pty() {
+        let l = parse_launch(&argv(&["--claude", "--title", "x", "--parent-pty", "7"])).unwrap();
+        assert_eq!(l.parent_pty, Some(7));
+        let l = parse_launch(&argv(&["--claude", "--title", "x", "--parent-pty", "abc"])).unwrap();
+        assert_eq!(l.parent_pty, None);
     }
 
     #[test]

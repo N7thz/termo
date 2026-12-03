@@ -126,8 +126,16 @@ fn run(args: &[String]) -> Result<String, String> {
     // e a instância única leva para a janela aberta.
     if args.first().is_some_and(|a| a.starts_with('-')) {
         let exe = app_exe().ok_or("não achei o Termo.exe (defina TERMO_APP)")?;
+        // De dentro de uma aba do Termo, a aba nova entra como filha dela (a instância única só repassa o argv).
+        let mut args = args.to_vec();
+        if let Ok(pty) = std::env::var("TERMO_PTY") {
+            let own = args.iter().take_while(|a| *a != "--").count();
+            if !args[..own].iter().any(|a| a == "--parent-pty") {
+                args.splice(own..own, ["--parent-pty".to_string(), pty]);
+            }
+        }
         Command::new(&exe)
-            .args(args)
+            .args(&args)
             .current_dir(cwd.as_ref())
             .spawn()
             .map_err(|e| format!("não foi possível abrir o Termo ({}): {e}", exe.display()))?;

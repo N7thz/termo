@@ -36,7 +36,7 @@ import { TabKindIcon } from '../tabs/TabKindIcon'
 import { lastLine, MAX_GROUP_NAME, MAX_TAB_LABEL, type Tab, type TabGroup } from '../tabs/tabs'
 import { folderName, tabLabel } from './format'
 import { GitBranch } from './GitDiff'
-import { indentLevels } from './indent'
+import { type TreeRow, treeRows } from './indent'
 import { type DropTarget, useFlip, useTabDrag } from './useTabDrag'
 import type { TabInfo } from './useWorkspace'
 
@@ -284,6 +284,14 @@ export function TabSidebar(props: Props) {
   const { closing } = props
   // Aba com o nome em edição (duplo clique no nome ou "Renomear aba…" no menu).
   const [renaming, setRenaming] = useState<number | null>(null)
+  // Abas com as filhas recolhidas (só na lateral; não entra na sessão salva).
+  const [shut, setShut] = useState<ReadonlySet<number>>(() => new Set())
+  const toggleShut = (key: number) =>
+    setShut((cur) => {
+      const next = new Set(cur)
+      if (!next.delete(key)) next.add(key)
+      return next
+    })
   const runTabAction = (tab: Tab, action: TabMenuAction) => {
     if (action !== 'rename') return onTabAction(tab, action)
     if (props.collapsed) props.onToggleCollapsed()
@@ -325,25 +333,25 @@ export function TabSidebar(props: Props) {
     props.onReorder(key, next?.key ?? null, group)
   }
 
-  /** Abas de uma lista (grupo ou soltas): a aberta por outra fica recuada sob a mãe, com um fio até ela. */
-  const renderIndented = (list: readonly Tab[]) => {
-    const levels = indentLevels(list)
-    return list.map((tab) => {
-      const level = levels.get(tab.key) ?? 0
-      if (level === 0) return renderTab(tab)
+  /**
+   * Abas de uma lista (grupo ou soltas), no jeito de file tree: a aberta por outra fica recuada sob a mãe, com um
+   * fio até ela que acende no hover; a mãe tem o chevron que recolhe as filhas.
+   */
+  const renderIndented = (list: readonly Tab[]) =>
+    treeRows(list, shut, active).map((row) => {
+      if (row.level === 0) return renderTab(row.tab, row)
       return (
-        <div key={tab.key} className="relative" style={{ marginLeft: level * 12 }}>
+        <div key={row.tab.key} className="group/branch relative" style={{ marginLeft: row.level * 12 }}>
           <span
             aria-hidden
-            className="pointer-events-none absolute -top-1.5 bottom-2 -left-1.5 border-l border-hairline"
+            className="pointer-events-none absolute -top-1.5 bottom-2 -left-1 border-l border-hairline transition-colors duration-150 group-hover/branch:border-muted motion-reduce:transition-none"
           />
-          {renderTab(tab)}
+          {renderTab(row.tab, row)}
         </div>
       )
     })
-  }
 
-  const renderTab = (tab: Tab) => {
+  const renderTab = (tab: Tab, row?: TreeRow<Tab>) => {
     const index = tabs.indexOf(tab)
     const { cwd, git } = info(tab.key)
     const folder = cwd ?? tab.cwd
@@ -416,6 +424,21 @@ export function TabSidebar(props: Props) {
             />
           ) : (
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{label}</span>
+          )}
+          {row?.collapsed && (
+            // Filhas recolhidas: quantas são e, se alguma pede você, no tom do Claude.
+            <span
+              className={`flex-none rounded-full bg-surface-hover px-1.5 text-[10.5px] leading-4 tabular-nums ${
+                row.hidden.some((t) => {
+                  const a = props.agents?.get(t.key)
+                  return a != null && a !== 'off' && needsAttention(a)
+                })
+                  ? 'font-semibold text-claude'
+                  : ''
+              }`}
+            >
+              +{row.descendants}
+            </span>
           )}
           {props.broadcasting?.has(tab.key) && (
             <Radio size={13} className="flex-none text-accent" aria-label="Recebendo o que é digitado" role="img" />
@@ -511,6 +534,31 @@ Agora: ${task.atual}`
             <StickyNote aria-hidden size={11} className="flex-none opacity-70" />
             <span className="min-w-0 truncate">{lastLine(tab.note)}</span>
           </span>
+        )}
+        {row != null && row.descendants > 0 && (
+          // Chevron da mãe, na calha sob o ícone (onde o fio das filhas começa), como no File Tree.
+          <button
+            type="button"
+            data-no-drag
+            className="absolute top-[33px] left-0 grid size-4 place-items-center rounded text-muted outline-none transition-colors duration-150 hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none"
+            aria-expanded={!row.collapsed}
+            aria-label={`${row.collapsed ? 'Mostrar' : 'Recolher'} ${
+              row.descendants === 1 ? 'a aba aberta' : `as ${row.descendants} abas abertas`
+            } por ${label}`}
+            title={row.collapsed ? 'Mostrar as abas abertas por esta' : 'Recolher as abas abertas por esta'}
+            onClick={(e) => {
+              e.stopPropagation()
+              toggleShut(tab.key)
+            }}
+          >
+            <ChevronRight
+              aria-hidden
+              size={12}
+              className={`transition-transform duration-200 [transition-timing-function:var(--spring-soft)] motion-reduce:transition-none ${
+                row.collapsed ? '' : 'rotate-90'
+              }`}
+            />
+          </button>
         )}
         <Button
           className={CARD_CLOSE}

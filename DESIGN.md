@@ -150,6 +150,12 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   fio vertical por ramo aberto que acende no hover, abrir/fechar com a altura animada, "Expandir tudo/Recolher tudo" no
   canto de baixo do painel. Diferenças: chevron em vez do ícone de pasta (aba não é pasta; o ícone continua o do modo
   da aba) e o pid e a memória na própria linha do processo, sem colunas.
+- 2026-12-02: árvore também na lateral (escolhido pelo usuário: vínculo + visual da Árvore, sem processos). As abas
+  que o coord abre (`termo.exe --claude`, pela instância única) não tinham mãe: o `--claude` ganhou `--parent-pty`
+  (o `termo --claude` e o `nova-sessao.ps1` mandam o `TERMO_PTY` de quem chamou) e a aba nova entra logo abaixo da
+  mãe, no grupo dela. Na lateral, a mãe ganha um chevron na calha à esquerda da segunda linha do cartão, alinhado
+  ao fio das filhas; recolhida, as filhas e netas somem e a mãe mostra "+N" (no tom do Claude se alguma pede
+  você). O ramo com a aba ativa nunca recolhe. O fio acende no hover. Recolher fica só na lateral, sem salvar.
 
 ## Open questions
 
