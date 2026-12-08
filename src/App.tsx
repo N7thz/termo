@@ -23,6 +23,7 @@ import { SAVE_WORKFLOW_EVENT } from './features/blocks/commandBlocks'
 import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
+import { ClaudeAccountMenu } from './features/claude-account/ClaudeAccountMenu'
 import { installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
 import { TabMenu } from './features/context-menu/TabMenu'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
@@ -1340,6 +1341,13 @@ export function App() {
                     onOpenSessions={() => setShowSessions(true)}
                   />
                   <SessionsIndicator onOpen={() => setShowSessions((v) => !v)} />
+                  <ClaudeAccountMenu
+                    activeKey={state.active}
+                    activePtyId={() => {
+                      const key = stateRef.current.active
+                      return key == null ? null : terminalActions.current.get(key)?.ptyId?.()
+                    }}
+                  />
                   <UsageBattery
                     settings={settings.usage}
                     activePtyId={() => {

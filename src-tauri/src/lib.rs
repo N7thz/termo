@@ -1,6 +1,7 @@
 mod agent_status;
 mod agents;
 mod ai;
+mod claude_account;
 mod boot_color;
 mod browser;
 mod cli;
@@ -211,6 +212,9 @@ pub fn run() {
             control::cli_install_path,
             commands::coord::coord_act,
             commands::claude::claude_usage,
+            commands::claude::claude_accounts,
+            commands::claude::set_claude_account,
+            commands::claude::claude_tab_account,
             commands::claude::claude_line,
             commands::claude::claude_session,
             commands::pty::pty_kill_children,

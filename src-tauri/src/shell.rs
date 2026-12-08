@@ -101,7 +101,11 @@ pub const CLAUDE_SETTINGS_ENV: &str = "TERMO_CLAUDE_SETTINGS";
 /// `claude` digitado no PowerShell passa a receber os hooks do Termo (`--settings`), como na aba do Claude Code:
 /// assim a aba mostra o estado e a barra do Claude. Não mexe num `claude` que o $PROFILE já definiu (função ou
 /// alias) nem quando a pessoa passa o próprio `--settings`.
-pub const PWSH_CLAUDE_HOOKS: &str = r#"try { if ($env:TERMO_CLAUDE_SETTINGS -and -not (Get-Command claude -CommandType Function,Alias -ErrorAction Ignore)) { function global:claude { $c = Get-Command claude -CommandType Application -ErrorAction Ignore | Select-Object -First 1; if (-not $c) { Write-Error 'claude não encontrado no PATH'; return }; if ($args -contains '--settings') { & $c.Source @args } else { & $c.Source --settings $env:TERMO_CLAUDE_SETTINGS @args } } } } catch {}"#;
+///
+/// `__termoClaude <exe> <args>` roda o Claude na conta escolhida no Termo (`termo conta`, claude_account.rs): lê a
+/// pasta do arquivo de `TERMO_CLAUDE_ACCOUNT` a cada chamada e a passa em `CLAUDE_CONFIG_DIR` só para esse
+/// processo. Um `CLAUDE_CONFIG_DIR` que a pessoa já pôs (uma função `claude2` do $PROFILE) fica valendo.
+pub const PWSH_CLAUDE_HOOKS: &str = r#"try { function global:__termoClaude { $c, $r = $args; $p = $env:CLAUDE_CONFIG_DIR; if (-not $p -and $env:TERMO_CLAUDE_ACCOUNT) { $a = "$(Get-Content -LiteralPath $env:TERMO_CLAUDE_ACCOUNT -Raw -ErrorAction Ignore)".Trim(); if ($a) { $env:CLAUDE_CONFIG_DIR = $a } }; try { & $c @r } finally { if (-not $p) { Remove-Item Env:CLAUDE_CONFIG_DIR -ErrorAction Ignore } } }; if ($env:TERMO_CLAUDE_SETTINGS -and -not (Get-Command claude -CommandType Function,Alias -ErrorAction Ignore)) { function global:claude { $c = Get-Command claude -CommandType Application -ErrorAction Ignore | Select-Object -First 1; if (-not $c) { Write-Error 'claude não encontrado no PATH'; return }; if ($args -contains '--settings') { __termoClaude $c.Source @args } else { __termoClaude $c.Source --settings $env:TERMO_CLAUDE_SETTINGS @args } } } } catch {}"#;
 
 /// Início de cada comando para os blocos da interface: envolve o `PSConsoleHostReadLine` do PSReadLine (como faz o
 /// VS Code) e, quando a linha é aceita, emite `OSC 633;E;<comando>` e `OSC 133;C`. O comando vai escapado
@@ -127,8 +131,8 @@ pub fn shell_args(shell: &Path, claude: Option<&Path>, hooks: Option<&Path>, pre
             PSREADLINE_COLORS.to_string(),
         ];
         // O `claude` digitado ganha os hooks. Vale também na aba do Claude: depois que o primeiro sai, ela vira
-        // um shell, e rodar `claude` de novo traz a barra de volta. A chamada abaixo (`& '<exe>'`) vai direto ao
-        // executável, sem passar por esta função.
+        // um shell, e rodar `claude` de novo traz a barra de volta. A chamada abaixo vai direto ao executável, sem
+        // passar por esta função, mas pelo `__termoClaude`, para usar a conta escolhida.
         script.push(PWSH_CLAUDE_HOOKS.to_string());
         if predictions {
             script.push(PSREADLINE_PREDICTIONS.to_string());
@@ -136,7 +140,7 @@ pub fn shell_args(shell: &Path, claude: Option<&Path>, hooks: Option<&Path>, pre
         if let Some(c) = claude {
             let quote = |p: &Path| format!("'{}'", p.to_string_lossy().replace('\'', "''"));
             let settings = hooks.map(|h| format!(" --settings {}", quote(h))).unwrap_or_default();
-            script.push(format!("& {}{settings}", quote(c)));
+            script.push(format!("__termoClaude {}{settings}", quote(c)));
         }
         vec!["-NoLogo".into(), "-NoExit".into(), "-Command".into(), script.join("; ")]
     } else if let Some(c) = claude {
@@ -176,7 +180,7 @@ mod tests {
     #[test]
     fn claude_gets_hooks_settings() {
         let args = shell_args(Path::new("pwsh.exe"), Some(Path::new(r"C:\c\claude.exe")), Some(Path::new(r"C:	\hooks.json")), false);
-        assert!(args[3].ends_with(r"& 'C:\c\claude.exe' --settings 'C:	\hooks.json'"), "{}", args[3]);
+        assert!(args[3].ends_with(r"__termoClaude 'C:\c\claude.exe' --settings 'C:	\hooks.json'"), "{}", args[3]);
         let bash = shell_args(Path::new("/bin/bash"), Some(Path::new("/usr/bin/claude")), Some(Path::new("/tmp/h.json")), false);
         assert_eq!(bash[1], "'/usr/bin/claude' --settings '/tmp/h.json'; exec \"$SHELL\"");
     }
@@ -190,7 +194,7 @@ mod tests {
                 "-NoLogo".to_string(),
                 "-NoExit".into(),
                 "-Command".into(),
-                format!(r"{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}; & 'C:\Program Files\it''s\claude.exe'")
+                format!(r"{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}; __termoClaude 'C:\Program Files\it''s\claude.exe'")
             ]
         );
     }
@@ -211,7 +215,7 @@ mod tests {
     #[test]
     fn order_is_integration_predictions_claude() {
         let args = shell_args(Path::new("pwsh.exe"), Some(Path::new(r"C:\c\claude.exe")), None, true);
-        assert_eq!(args[3], format!("{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}; {PSREADLINE_PREDICTIONS}; & 'C:\\c\\claude.exe'"));
+        assert_eq!(args[3], format!("{FNM_ENV}; {PWSH_INTEGRATION}; {PWSH_COMMAND_MARKS}; {PSREADLINE_COLORS}; {PWSH_CLAUDE_HOOKS}; {PSREADLINE_PREDICTIONS}; __termoClaude 'C:\\c\\claude.exe'"));
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! Agentes, situação e uso do Claude Code (agents.rs, agent_status.rs, usage.rs).
 
-use crate::{agent_status, agents, usage};
+use crate::{agent_status, agents, claude_account, usage};
 
 /// Agentes (`.claude/agents`) do projeto da pasta e do usuário, para abrir o Claude com um papel.
 #[tauri::command]
@@ -25,4 +25,23 @@ pub async fn claude_session(id: u32) -> Option<String> {
 #[tauri::command]
 pub async fn claude_usage() -> usage::Usage {
     usage::read()
+}
+
+/// Contas do Claude Code (pastas de configuração) e a escolhida para o `claude` das abas.
+#[tauri::command]
+pub async fn claude_accounts() -> claude_account::Accounts {
+    claude_account::read()
+}
+
+/// Troca a conta usada pelo próximo `claude` aberto nas abas.
+#[tauri::command]
+pub async fn set_claude_account(dir: String) -> Result<claude_account::Accounts, String> {
+    claude_account::set(&dir)
+}
+
+/// Pasta da conta do Claude Code que roda na aba `id`, tirada do `transcript_path` do `SessionStart`;
+/// `None` antes de ele começar.
+#[tauri::command]
+pub async fn claude_tab_account(id: u32) -> Option<String> {
+    agent_status::session_transcript(id).as_deref().and_then(claude_account::dir_of_transcript)
 }

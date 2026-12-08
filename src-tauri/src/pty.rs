@@ -130,6 +130,10 @@ impl PtyManager {
         if let Some(hooks) = agent_status::settings_file() {
             cmd.env(crate::shell::CLAUDE_SETTINGS_ENV, hooks);
         }
+        // A conta do Claude escolhida no Termo: o `claude` das abas lê este arquivo ao abrir (claude_account.rs).
+        if let Some(account) = crate::claude_account::env_file() {
+            cmd.env(crate::claude_account::ENV_VAR, account);
+        }
         for (key, value) in crate::control::pty_env(id) {
             cmd.env(key, value);
         }

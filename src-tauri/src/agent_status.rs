@@ -61,6 +61,13 @@ pub fn session_id(id: u32) -> Option<String> {
     parse_session(&fs::read_to_string(session_file(id)).ok()?)
 }
 
+/// `transcript_path` do `SessionStart` da aba `id` (diz em que pasta de configuração, ou seja, em que conta, o
+/// Claude roda).
+pub fn session_transcript(id: u32) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(fs::read_to_string(session_file(id)).ok()?.trim()).ok()?;
+    Some(v.get("transcript_path")?.as_str()?.to_string())
+}
+
 fn parse_session(text: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
     let sid = v.get("session_id")?.as_str()?.trim();

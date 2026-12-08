@@ -207,15 +207,23 @@ elif [ -f ~/.bashrc ]; then . ~/.bashrc
 fi
 # `claude` digitado ganha os hooks do Termo (`--settings`), como no PowerShell: a aba mostra o estado e a barra
 # do Claude. Não mexe num `claude` que a configuração do usuário já definiu (função ou alias) nem quando a pessoa
-# passa o próprio `--settings`.
+# passa o próprio `--settings`. A conta escolhida no Termo (`termo conta`) vai em `CLAUDE_CONFIG_DIR`, salvo se a
+# pessoa já pôs um.
+__termo_claude() {
+  local a=""
+  if [ -z "$CLAUDE_CONFIG_DIR" ] && [ -n "$TERMO_CLAUDE_ACCOUNT" ] && [ -s "$TERMO_CLAUDE_ACCOUNT" ]; then
+    a="$(tr -d '\r\n' < "$TERMO_CLAUDE_ACCOUNT")"
+  fi
+  if [ -n "$a" ]; then CLAUDE_CONFIG_DIR="$a" "$@"; else "$@"; fi
+}
 if [ -n "$TERMO_CLAUDE_SETTINGS" ] && ! declare -F claude >/dev/null && ! alias claude >/dev/null 2>&1; then
   claude() {
     local c a
     c="$(type -P claude)" || { echo 'claude não encontrado no PATH' >&2; return 127; }
     for a in "$@"; do
-      case "$a" in --settings|--settings=*) "$c" "$@"; return ;; esac
+      case "$a" in --settings|--settings=*) __termo_claude "$c" "$@"; return ;; esac
     done
-    "$c" --settings "$TERMO_CLAUDE_SETTINGS" "$@"
+    __termo_claude "$c" --settings "$TERMO_CLAUDE_SETTINGS" "$@"
   }
 fi
 __termo_cwd() {
@@ -593,7 +601,7 @@ mod tests {
         assert!(cmd.lines().all(|l| l.starts_with('@')));
 
         let git = bash_integration(true);
-        assert!(git.contains(r#""$c" --settings "$TERMO_CLAUDE_SETTINGS" "$@""#));
+        assert!(git.contains(r#"__termo_claude "$c" --settings "$TERMO_CLAUDE_SETTINGS" "$@""#));
         // Depois da configuração do usuário, para respeitar um `claude` que ela já defina.
         assert!(git.find("~/.bashrc").unwrap() < git.find("claude()").unwrap());
         // O WSL não recebe a variável nem enxerga o arquivo de hooks do Windows.

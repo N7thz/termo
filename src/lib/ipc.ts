@@ -5,6 +5,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import type { BrowserBounds } from '../features/browser/types'
+import type { ClaudeAccounts } from '../features/claude-account/account'
 import type { ClaudeLine } from '../features/claude-bar/claude'
 import type { CliReply, CliRequest } from '../features/cli/cli'
 import type { FileDiff, ReviewStatus } from '../features/code-review/diff'
@@ -161,6 +162,14 @@ export const ipc = {
   coordAct: (action: 'release-claim' | 'release', file: string) => invoke<unknown>('coord_act', { action, file }),
   /** Uso do plano do Claude (5 h e semana), do último `statusLine` das abas do Claude Code. */
   claudeUsage: () => invoke<ClaudeUsage>('claude_usage'),
+  /** Contas do Claude Code (pastas de configuração) e a escolhida para o `claude` das abas. */
+  claudeAccounts: () => invoke<ClaudeAccounts>('claude_accounts'),
+  /** Troca a conta usada pelo próximo `claude` aberto nas abas. */
+  setClaudeAccount: (dir: string) => invoke<ClaudeAccounts>('set_claude_account', { dir }),
+  /** Pasta da conta em que roda o Claude da aba (`id` do pty); `null` sem Claude. */
+  claudeTabAccount: (id: number) => invoke<string | null>('claude_tab_account', { id }),
+  /** A conta foi trocada pelo `termo conta`. */
+  onClaudeAccount: (handler: () => void) => listen('claude-account', () => handler()),
   /** Linha de status do Claude Code da aba (`id` do pty): modelo, esforço, contexto e custo. */
   claudeLine: (id: number) => invoke<ClaudeLine | null>('claude_line', { id }),
   /** Id da conversa do Claude Code da aba (o mesmo do coord); `null` antes de ela começar. */

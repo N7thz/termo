@@ -77,6 +77,9 @@ pub enum Action {
     Diff { left: String, right: String, pty: Option<u32> },
     /// `termo edit [--wait] arquivo`: o editor do Termo. Com `wait`, a resposta só sai quando ele fecha.
     Edit { path: String, wait: bool, pty: Option<u32> },
+    /// `termo conta [conta]`: lista as contas do Claude ou troca a usada pelo `claude` das abas. Feito aqui no
+    /// Rust (claude_account.rs); a interface só é avisada para atualizar o indicador.
+    Account { query: Option<String> },
 }
 
 impl Action {
@@ -90,13 +93,14 @@ impl Action {
                 | Action::Note { .. }
                 | Action::ConfigExport { .. }
                 | Action::ConfigImport { .. }
+                | Action::Account { .. }
         )
     }
 }
 
 /// Subcomandos que o argv do `Termo.exe` (instância única) reconhece.
 const SUBCOMMANDS: &[&str] =
-    &["open", "run", "claude", "split", "tabs", "send", "focus", "close", "title", "nota", "note", "config", "diff", "edit"];
+    &["open", "run", "claude", "split", "tabs", "send", "focus", "close", "title", "nota", "note", "config", "diff", "edit", "conta", "account"];
 
 /// Seções do `termo config import --only`: o nome em português ou o id da interface (`configFile.ts`).
 const CONFIG_SECTIONS: &[(&str, &str)] = &[
@@ -423,6 +427,10 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
             }
         }
         "config" => parse_config(rest, cwd),
+        "conta" | "account" => match rest {
+            [] => Ok(Action::Account { query: None }),
+            words => Ok(Action::Account { query: Some(words.join(" ")) }),
+        },
         "diff" | "edit" => parse_file(first, rest, cwd),
         // `termo .`, `termo D:\projeto`: abre aba na pasta, como o `code .`.
         a if !a.starts_with('-') && rest.is_empty() && cwd.join(a).is_dir() => {
@@ -544,6 +552,7 @@ pub fn reset(app: &AppHandle) {
 fn dispatch(app: &AppHandle, action: &Action) -> Reply {
     match action {
         Action::ConfigExport { path, force } => return config_export(app, path.as_deref(), *force),
+        Action::Account { query } => return account(app, query.as_deref()),
         Action::ConfigImport { path, sections, keep_missing, dry_run, file: None } => {
             return match crate::config_io::read_file(Path::new(path)) {
                 Ok(file) => dispatch(
@@ -632,6 +641,42 @@ fn config_export(app: &AppHandle, path: Option<&str>, force: bool) -> Reply {
     }
 }
 
+/// Evento para a interface reler as contas depois do `termo conta`.
+pub const ACCOUNT_EVENT: &str = "claude-account";
+
+/// `termo conta`: sem argumento lista as contas (a escolhida com `*`); com um, troca para ela.
+fn account(app: &AppHandle, query: Option<&str>) -> Reply {
+    use crate::claude_account as acc;
+    let list = |a: &acc::Accounts| {
+        a.accounts
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let mark = if c.dir == a.active { "*" } else { " " };
+                let email = if c.email.is_empty() { "sem login".to_string() } else { c.email.clone() };
+                format!("{mark} {}  {}  {email}  ({})", i + 1, c.name, c.dir)
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let current = acc::read();
+    let Some(query) = query else {
+        return Reply { ok: true, output: list(&current), ..Reply::default() };
+    };
+    let Some(target) = acc::pick(&current.accounts, query) else {
+        return Reply::err(format!("conta não encontrada: {query}\n{}", list(&current)));
+    };
+    match acc::set(&target.dir) {
+        Ok(_) => {
+            let _ = app.emit_to("main", ACCOUNT_EVENT, ());
+            let email = if target.email.is_empty() { String::new() } else { format!(" ({})", target.email) };
+            let output = format!("conta do Claude: {}{email}. Vale para o próximo `claude` aberto nas abas.", target.name);
+            Reply { ok: true, output, ..Reply::default() }
+        }
+        Err(e) => Reply::err(e),
+    }
+}
+
 fn action_name(a: &Action) -> &'static str {
     match a {
         Action::Open { .. } => "open",
@@ -647,6 +692,7 @@ fn action_name(a: &Action) -> &'static str {
         Action::ConfigImport { .. } => "config import",
         Action::Diff { .. } => "diff",
         Action::Edit { .. } => "edit",
+        Action::Account { .. } => "conta",
     }
 }
 
@@ -965,6 +1011,12 @@ mod tests {
             Action::Title { tab: Some("api".into()), pty: None, label: None }
         );
         assert!(parse(&args(&["title"]), &here()).is_err());
+        assert_eq!(parse(&args(&["conta"]), &here()).unwrap(), Action::Account { query: None });
+        assert_eq!(parse(&args(&["conta", "2"]), &here()).unwrap(), Action::Account { query: Some("2".into()) });
+        assert_eq!(
+            parse(&args(&["account", "Fulano", "Silva"]), &here()).unwrap(),
+            Action::Account { query: Some("Fulano Silva".into()) }
+        );
         assert!(parse(&args(&["title", "--clear", "x"]), &here()).is_err());
         assert!(parse(&args(&["title", "--pty", "x", "y"]), &here()).is_err());
     }
