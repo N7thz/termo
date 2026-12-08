@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { ipc } from '../../lib/ipc'
 import { errorText, toast } from '../../lib/toast'
 import type { Settings } from '../../shared/types'
+import { continueInAccount } from '../claude-account/handoff'
 import { planCliImport } from '../config-io/configFile'
 import type { TerminalActions } from '../context-menu/types'
 import type { TabsState } from '../tabs/tabs'
@@ -160,6 +161,23 @@ async function perform(ctx: CliContext, a: CliAction): Promise<CliReply | Deferr
       if (a.text == null && !a.clear) return ok(s.tabs.find((x) => x.key === t.key)?.note ?? '')
       ctx.setNote(t.key, a.clear ? null : a.text, a.append)
       return ok()
+    }
+    case 'accountContinue': {
+      const t = target(ctx, a.tab, a.pty)
+      if ('error' in t) return fail(t.error)
+      // Com o resumo da conta atual a resposta demoraria minutos: o resultado aparece no aviso da janela.
+      if (a.here) {
+        continueInAccount(ctx, t.key, a.dir, 'here').then(
+          (msg) => toast.success('Sessão continuando na outra conta', { description: msg }),
+          (e) => toast.error('Não foi possível continuar a sessão', { description: errorText(e) }),
+        )
+        return ok('pedindo o resumo ao Claude da aba; a aba nova abre quando ele chegar (ou em até 3 min)')
+      }
+      try {
+        return ok(await continueInAccount(ctx, t.key, a.dir, 'new'))
+      } catch (e) {
+        return fail(errorText(e))
+      }
     }
     case 'diff':
     case 'edit': {

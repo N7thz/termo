@@ -215,6 +215,7 @@ pub fn run() {
             commands::claude::claude_accounts,
             commands::claude::set_claude_account,
             commands::claude::claude_tab_account,
+            commands::claude::claude_handoff,
             commands::claude::claude_line,
             commands::claude::claude_session,
             commands::pty::pty_kill_children,

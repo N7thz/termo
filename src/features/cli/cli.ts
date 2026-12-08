@@ -14,6 +14,8 @@ export type CliAction =
   /** Visualizador de diff e editor dentro do Termo (caminhos absolutos); `pty` é o terminal de quem chamou. */
   | { type: 'diff'; left: string; right: string; pty?: number | null }
   | { type: 'edit'; path: string; wait: boolean; pty?: number | null }
+  /** `termo conta <conta> --continuar`: continua a sessão do Claude da aba numa aba nova na conta `dir`. */
+  | { type: 'accountContinue'; dir: string; tab: string | null; pty: number | null; here: boolean }
   /** Nome da aba (`label: null` volta ao automático). Sem `tab`: a aba do terminal `pty`, ou a ativa. */
   | { type: 'title'; tab: string | null; pty: number | null; label: string | null }
   /** Nota da aba: `text` troca (ou, com `append`, junta uma linha); sem texto, mostra (ou apaga, com `clear`). */

@@ -24,7 +24,8 @@ import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
 import { ClaudeAccountMenu } from './features/claude-account/ClaudeAccountMenu'
-import { installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
+import { continueWithToast } from './features/claude-account/handoff'
+import { type CliContext, installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
 import { TabMenu } from './features/context-menu/TabMenu'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
 import type { TabMenuAction, TerminalActions, TerminalMenuAction } from './features/context-menu/types'
@@ -856,39 +857,36 @@ export function App() {
   // ---- Linha de comando (`termo open/run/claude/tabs/send...`): pedidos vindos do control.rs ----
   const stateRef = useRef(state)
   stateRef.current = state
-  useCliActions(
-    {
-      state: () => stateRef.current,
-      tabCwd: (key) => workspace.info(key).cwd,
-      openShell: ({ cwd: dir, shellId, command, splitWith, place }) => {
-        if (command) initialCommands.current.set(stateRef.current.nextKey, command)
-        setShowSessions(false)
-        openTab('shell', { cwd: dir, shellId, splitWith, ...place })
-      },
-      openClaude: (dir, prompt, place) => {
-        if (prompt)
-          pendingClaude.current = { text: prompt, key: stateRef.current.nextKey, at: Date.now(), submit: true }
-        setShowSessions(false)
-        openTab('claude', { cwd: dir, ...place })
-      },
-      activate: (key) => dispatch({ type: 'activate', key }),
-      sessionOf: (key) => {
-        const e = sessionEntriesRef.current.find((x) => x.key === key)
-        return e ? { id: e.sessionId, name: e.name } : null
-      },
-      close: closeTab,
-      actions: (key) => terminalActions.current.get(key),
-      tabName: (key) => {
-        const tab = stateRef.current.tabs.find((t) => t.key === key)
-        return tab ? tabLabel(tab, shellName, isClaudeTab(tab)) : ''
-      },
-      rename: (key, label) => dispatch({ type: 'rename', key, label }),
-      setNote: (key, note, append) => dispatch({ type: 'note', key, note, append }),
-      settings: () => settingsRef.current,
-      applySettings: (patch) => ipc.setSettings(patch).then(setSettings),
+  const cliContext: CliContext = {
+    state: () => stateRef.current,
+    tabCwd: (key) => workspace.info(key).cwd,
+    openShell: ({ cwd: dir, shellId, command, splitWith, place }) => {
+      if (command) initialCommands.current.set(stateRef.current.nextKey, command)
+      setShowSessions(false)
+      openTab('shell', { cwd: dir, shellId, splitWith, ...place })
     },
-    IS_MAIN_WINDOW,
-  )
+    openClaude: (dir, prompt, place) => {
+      if (prompt) pendingClaude.current = { text: prompt, key: stateRef.current.nextKey, at: Date.now(), submit: true }
+      setShowSessions(false)
+      openTab('claude', { cwd: dir, ...place })
+    },
+    activate: (key) => dispatch({ type: 'activate', key }),
+    sessionOf: (key) => {
+      const e = sessionEntriesRef.current.find((x) => x.key === key)
+      return e ? { id: e.sessionId, name: e.name } : null
+    },
+    close: closeTab,
+    actions: (key) => terminalActions.current.get(key),
+    tabName: (key) => {
+      const tab = stateRef.current.tabs.find((t) => t.key === key)
+      return tab ? tabLabel(tab, shellName, isClaudeTab(tab)) : ''
+    },
+    rename: (key, label) => dispatch({ type: 'rename', key, label }),
+    setNote: (key, note, append) => dispatch({ type: 'note', key, note, append }),
+    settings: () => settingsRef.current,
+    applySettings: (patch) => ipc.setSettings(patch).then(setSettings),
+  }
+  useCliActions(cliContext, IS_MAIN_WINDOW)
   /** O Claude da aba ficou pronto: entrega o texto pendente (vale por 2 minutos). */
   const onClaudeState = (tab: { key: number; kind: SessionKind }, s: AgentState) => {
     const pending = pendingClaude.current
@@ -1343,6 +1341,10 @@ export function App() {
                   <SessionsIndicator onOpen={() => setShowSessions((v) => !v)} />
                   <ClaudeAccountMenu
                     activeKey={state.active}
+                    onContinue={(dir, mode) => {
+                      const key = stateRef.current.active
+                      if (key != null) continueWithToast(cliContext, key, dir, mode)
+                    }}
                     activePtyId={() => {
                       const key = stateRef.current.active
                       return key == null ? null : terminalActions.current.get(key)?.ptyId?.()

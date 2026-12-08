@@ -157,6 +157,50 @@ pub fn set(dir: &str) -> Result<Accounts, String> {
     Ok(read())
 }
 
+/// O que é preciso para continuar a sessão do Claude de uma aba em outra conta.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Handoff {
+    /// Conversa (`.jsonl`) da sessão da aba.
+    pub transcript: String,
+    /// Pasta da conta em que ela roda.
+    pub account_dir: String,
+    /// Pasta em que a conversa começou.
+    pub cwd: Option<String>,
+    /// Estado do último hook (`thinking`, `working`, `done`, `idle`...).
+    pub state: Option<String>,
+    pub last_reply: Option<String>,
+    pub last_reply_at: Option<String>,
+}
+
+/// Dados da sessão do Claude da aba `id`, ou `None` sem sessão. O caminho vem do hook, mas só passa se for uma
+/// conversa (`.jsonl`) local dentro de `<conta>\projects`, de uma das contas achadas.
+pub fn handoff(id: u32) -> Option<Handoff> {
+    let transcript = crate::agent_status::session_transcript(id)?;
+    let account_dir = dir_of_transcript(&transcript)?;
+    if crate::paths::is_network_path(&transcript) || !transcript.to_lowercase().ends_with(".jsonl") {
+        return None;
+    }
+    let home = dirs::home_dir()?;
+    find(&list_in(&home), &account_dir)?;
+    let path = Path::new(&transcript);
+    if !path.is_file() {
+        return None;
+    }
+    let (last_reply, last_reply_at) = match crate::peek::last_reply(path) {
+        Some((r, at)) => (Some(r), at),
+        None => (None, None),
+    };
+    Some(Handoff {
+        transcript: transcript.replace('/', "\\"),
+        account_dir,
+        cwd: crate::agent_status::session_cwd(id).filter(|c| Path::new(c).is_dir()),
+        state: crate::agent_status::raw_state(id),
+        last_reply,
+        last_reply_at,
+    })
+}
+
 /// Pasta de configuração tirada do `transcript_path` do hook (`<pasta>\projects\<projeto>\<id>.jsonl`).
 pub fn dir_of_transcript(path: &str) -> Option<String> {
     let p = path.replace('/', "\\");

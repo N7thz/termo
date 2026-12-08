@@ -80,6 +80,12 @@ pub enum Action {
     /// `termo conta [conta]`: lista as contas do Claude ou troca a usada pelo `claude` das abas. Feito aqui no
     /// Rust (claude_account.rs); a interface só é avisada para atualizar o indicador.
     Account { query: Option<String> },
+    /// `termo conta <conta> --continuar`: troca e continua a sessão do Claude da aba (`tab`, senão a do `pty`, senão
+    /// a ativa) numa aba nova na conta `dir`. `here`: pede o resumo antes ao Claude da aba. A conta já vem resolvida.
+    AccountContinue { dir: String, tab: Option<String>, pty: Option<u32>, here: bool },
+    /// Só no parse: o `--continuar` antes de achar a conta (vira `AccountContinue` no dispatch).
+    #[serde(skip)]
+    AccountContinueQuery { query: String, tab: Option<String>, pty: Option<u32>, here: bool },
 }
 
 impl Action {
@@ -427,16 +433,49 @@ pub fn parse(args: &[String], cwd: &Path) -> Result<Action, String> {
             }
         }
         "config" => parse_config(rest, cwd),
-        "conta" | "account" => match rest {
-            [] => Ok(Action::Account { query: None }),
-            words => Ok(Action::Account { query: Some(words.join(" ")) }),
-        },
+        "conta" | "account" => parse_account(rest),
         "diff" | "edit" => parse_file(first, rest, cwd),
         // `termo .`, `termo D:\projeto`: abre aba na pasta, como o `code .`.
         a if !a.starts_with('-') && rest.is_empty() && cwd.join(a).is_dir() => {
             Ok(Action::Open { cwd: dir(Some(a), cwd)?, shell: None, split: false, group: None, pty: None })
         }
         a => Err(format!("comando desconhecido: {a} (veja termo help)")),
+    }
+}
+
+const ACCOUNT_USAGE: &str = "uso: termo conta [conta] [--continuar [--resumo-aqui]] [--tab N]";
+
+/// `termo conta [conta] [--continuar] [--resumo-aqui] [--tab N]`.
+fn parse_account(rest: &[String]) -> Result<Action, String> {
+    let (mut tab, mut pty, mut cont, mut here) = (None, None, false, false);
+    let mut words: Vec<&str> = Vec::new();
+    let mut i = 0;
+    while i < rest.len() {
+        match rest[i].as_str() {
+            "--continuar" | "--continue" | "-c" => cont = true,
+            "--resumo-aqui" | "--here" => here = true,
+            "--tab" | "-t" => {
+                tab = Some(tab_ref(rest.get(i + 1).map(String::as_str))?);
+                i += 1;
+            }
+            "--pty" => {
+                let raw = rest.get(i + 1).ok_or("--pty precisa do número do terminal")?;
+                pty = Some(raw.parse().map_err(|_| format!("--pty inválido: {raw}"))?);
+                i += 1;
+            }
+            a if a.starts_with("--") => return Err(format!("opção desconhecida: {a}\n{ACCOUNT_USAGE}")),
+            w => words.push(w),
+        }
+        i += 1;
+    }
+    let query = words.join(" ");
+    let query = query.trim();
+    match (cont, query.is_empty()) {
+        (false, _) if here || tab.is_some() => Err(format!("--resumo-aqui e --tab só valem com --continuar\n{ACCOUNT_USAGE}")),
+        (false, true) => Ok(Action::Account { query: None }),
+        (false, false) => Ok(Action::Account { query: Some(query.to_string()) }),
+        (true, true) => Err(format!("faltou a conta para onde continuar\n{ACCOUNT_USAGE}")),
+        (true, false) => Ok(Action::AccountContinueQuery { query: query.to_string(), tab, pty, here }),
     }
 }
 
@@ -553,6 +592,14 @@ fn dispatch(app: &AppHandle, action: &Action) -> Reply {
     match action {
         Action::ConfigExport { path, force } => return config_export(app, path.as_deref(), *force),
         Action::Account { query } => return account(app, query.as_deref()),
+        Action::AccountContinueQuery { query, tab, pty, here } => {
+            let current = crate::claude_account::read();
+            let Some(target) = crate::claude_account::pick(&current.accounts, query) else {
+                return Reply::err(format!("conta não encontrada: {query} (veja termo conta)"));
+            };
+            let next = Action::AccountContinue { dir: target.dir.clone(), tab: tab.clone(), pty: *pty, here: *here };
+            return dispatch(app, &next);
+        }
         Action::ConfigImport { path, sections, keep_missing, dry_run, file: None } => {
             return match crate::config_io::read_file(Path::new(path)) {
                 Ok(file) => dispatch(
@@ -693,6 +740,7 @@ fn action_name(a: &Action) -> &'static str {
         Action::Diff { .. } => "diff",
         Action::Edit { .. } => "edit",
         Action::Account { .. } => "conta",
+        Action::AccountContinue { .. } | Action::AccountContinueQuery { .. } => "conta --continuar",
     }
 }
 
@@ -1012,6 +1060,13 @@ mod tests {
         );
         assert!(parse(&args(&["title"]), &here()).is_err());
         assert_eq!(parse(&args(&["conta"]), &here()).unwrap(), Action::Account { query: None });
+        assert_eq!(
+            parse(&args(&["conta", "--pty", "4", "2", "--continuar", "--resumo-aqui"]), &here()).unwrap(),
+            Action::AccountContinueQuery { query: "2".into(), tab: None, pty: Some(4), here: true }
+        );
+        assert!(parse(&args(&["conta", "--continuar"]), &here()).is_err());
+        assert!(parse(&args(&["conta", "2", "--resumo-aqui"]), &here()).is_err());
+        assert!(parse(&args(&["conta", "2", "--xyz"]), &here()).is_err());
         assert_eq!(parse(&args(&["conta", "2"]), &here()).unwrap(), Action::Account { query: Some("2".into()) });
         assert_eq!(
             parse(&args(&["account", "Fulano", "Silva"]), &here()).unwrap(),

@@ -45,3 +45,9 @@ pub async fn set_claude_account(dir: String) -> Result<claude_account::Accounts,
 pub async fn claude_tab_account(id: u32) -> Option<String> {
     agent_status::session_transcript(id).as_deref().and_then(claude_account::dir_of_transcript)
 }
+
+/// Conversa, pasta, estado e última resposta do Claude da aba `id`, para continuar a sessão em outra conta.
+#[tauri::command]
+pub async fn claude_handoff(id: u32) -> Option<claude_account::Handoff> {
+    claude_account::handoff(id)
+}

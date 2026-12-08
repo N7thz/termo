@@ -47,6 +47,10 @@ Uso:
                                 N é o número (termo tabs) ou o nome da aba
   termo conta [conta]           lista as contas do Claude Code (a usada com *) ou troca a conta usada
                                 pelo `claude` das abas; conta: número, e-mail, nome ou pasta (conta2)
+  termo conta <conta> --continuar [--resumo-aqui] [--tab N]
+                                troca e continua a sessão do Claude desta aba numa aba nova na outra
+                                conta, que lê o histórico e resume; --resumo-aqui pede antes o resumo
+                                ao Claude desta aba (precisa de limite na conta atual)
   termo config export [arquivo|-] [--force]
                                 grava as configurações (padrão: termo-config.json aqui; - mostra o JSON)
   termo config import <arquivo> [--only perfis,workflows] [--keep-missing] [--dry-run]
@@ -201,7 +205,7 @@ fn with_own_tab(args: &[String], pty: Option<&str>) -> Vec<String> {
     // Nas que abrem aba, o `-t` pode ser do comando (`termo run docker run -t`): só o `--pty` conta.
     let explicit = args.iter().any(|a| matches!(a.as_str(), "--pty") || (!opens && matches!(a.as_str(), "--tab" | "-t")));
     match (args.first().map(String::as_str), pty) {
-        (Some(cmd @ ("title" | "nota" | "note" | "open" | "split" | "run" | "claude" | "diff" | "edit")), Some(id))
+        (Some(cmd @ ("title" | "nota" | "note" | "open" | "split" | "run" | "claude" | "diff" | "edit" | "conta" | "account")), Some(id))
             if !explicit && !id.is_empty() =>
         {
             let mut out = vec![cmd.to_string(), "--pty".into(), id.to_string()];

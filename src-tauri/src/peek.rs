@@ -322,6 +322,12 @@ impl Parsed {
     }
 }
 
+/// Última resposta da conversa e quando veio, para levar o resumo de uma sessão a outra conta (claude_account.rs).
+pub fn last_reply(path: &Path) -> Option<(String, Option<String>)> {
+    let p = read_transcript(path)?;
+    Some((p.last_reply?, p.last_reply_at))
+}
+
 /// Lê o que a conversa ganhou desde a última vez (ou do começo, se o arquivo encolheu).
 fn read_transcript(path: &Path) -> Option<SessionPeek> {
     let mut file = fs::File::open(path).ok()?;

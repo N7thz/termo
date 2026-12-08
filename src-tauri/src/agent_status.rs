@@ -68,6 +68,19 @@ pub fn session_transcript(id: u32) -> Option<String> {
     Some(v.get("transcript_path")?.as_str()?.to_string())
 }
 
+/// Pasta em que a conversa da aba `id` começou (`cwd` do `SessionStart`).
+pub fn session_cwd(id: u32) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(fs::read_to_string(session_file(id)).ok()?.trim()).ok()?;
+    Some(v.get("cwd")?.as_str()?.to_string())
+}
+
+/// Estado gravado pelo último hook da aba `id` (`thinking`, `done`...); a notificação (JSON) vira `notification`.
+pub fn raw_state(id: u32) -> Option<String> {
+    let text = fs::read_to_string(state_file(id)).ok()?;
+    let t = text.trim();
+    Some(if t.starts_with('{') { "notification".to_string() } else { t.to_string() })
+}
+
 fn parse_session(text: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(text.trim()).ok()?;
     let sid = v.get("session_id")?.as_str()?.trim();

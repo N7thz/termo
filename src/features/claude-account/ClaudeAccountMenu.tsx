@@ -1,11 +1,12 @@
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
-import { Check, ChevronDown } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronDown, ScrollText } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { errorText, toast } from '../../lib/toast'
 import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import { useDocumentVisible } from '../../lib/useDocumentVisible'
 import { accountTone, accountView, type ClaudeAccounts, shortName } from './account'
+import type { HandoffMode } from './handoff'
 
 /** A conta da aba muda no `/login`, no `/clear` e ao abrir outro `claude`: relida neste ritmo com a janela à vista. */
 const TAB_POLL_MS = 5_000
@@ -17,6 +18,8 @@ interface Props {
   activePtyId: () => number | null | undefined
   /** Muda quando a aba ativa muda, para reler a conta dela na hora. */
   activeKey: string | number | null
+  /** Continua a sessão do Claude da aba ativa numa aba nova na conta `dir` (handoff.ts). */
+  onContinue: (dir: string, mode: HandoffMode) => void
 }
 
 /**
@@ -24,7 +27,7 @@ interface Props {
  * Claude da aba ativa, se houver; senão, a escolhida para os próximos. O clique troca a conta (o mesmo que o
  * `termo conta`), que vale para o próximo `claude` aberto em qualquer aba.
  */
-export function ClaudeAccountMenu({ activePtyId, activeKey }: Props) {
+export function ClaudeAccountMenu({ activePtyId, activeKey, onContinue }: Props) {
   const [data, setData] = useState<ClaudeAccounts | null>(null)
   const [tabDir, setTabDir] = useState<string | null>(null)
   const visible = useDocumentVisible()
@@ -74,6 +77,7 @@ export function ClaudeAccountMenu({ activePtyId, activeKey }: Props) {
   const many = data.accounts.length > 1
   const shown = view.shown
   const chosen = view.chosen
+  const others = data.accounts.map((a, i) => ({ a, i })).filter(({ i }) => i !== view.shownIndex)
 
   const choose = (dir: string) => {
     ipc.setClaudeAccount(dir).then(
@@ -140,6 +144,33 @@ export function ClaudeAccountMenu({ activePtyId, activeKey }: Props) {
             </MenuItem>
           ))}
         </MenuGroup>
+        {/* Com o Claude na aba: levar a sessão para outra conta numa aba nova, com o resumo. */}
+        {tabDir && others.length > 0 && (
+          <>
+            <div className={menuSeparator} />
+            <MenuGroup>
+              <MenuGroupLabel className={groupLabel}>Continuar esta sessão em</MenuGroupLabel>
+              {others.map(({ a, i }) => (
+                <div key={a.dir}>
+                  <MenuItem className={menuItem} onSelect={() => onContinue(a.dir, 'new')}>
+                    <ArrowRightLeft aria-hidden size={13} className="flex-none" style={{ color: accountTone(i) }} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{shortName(a)}</span>
+                      <span className="truncate text-[11px] text-muted">a conta nova lê o histórico e resume</span>
+                    </span>
+                  </MenuItem>
+                  <MenuItem className={menuItem} onSelect={() => onContinue(a.dir, 'here')}>
+                    <ScrollText aria-hidden size={13} className="flex-none" style={{ color: accountTone(i) }} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate">{shortName(a)}, com resumo desta conta</span>
+                      <span className="truncate text-[11px] text-muted">só se esta conta ainda tem limite</span>
+                    </span>
+                  </MenuItem>
+                </div>
+              ))}
+            </MenuGroup>
+          </>
+        )}
         <div className={menuSeparator} />
         <p className="m-0 px-2.5 py-1.5 text-[11.5px] text-muted">
           Vale para o próximo <code className="font-mono">claude</code> aberto. Também pelo terminal:{' '}
