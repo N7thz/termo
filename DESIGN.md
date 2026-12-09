@@ -179,6 +179,11 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   Pasta (o arquivo já está na máquina). Abrir só aparece para o que o app padrão só mostra (lista do editor.rs);
   programas e scripts ficam com Pasta. Embaixo da linha, ou em cima sem espaço; rolar ou Esc fecha.
 
+- 2026-12-09: centro da barra de título (como o command center do VS Code): setas voltar/avançar entre as abas
+  ativadas (pulam as fechadas, desabilitadas sem para onde ir) e um campo com o projeto da aba ativa que abre a busca
+  geral (Ctrl+Shift+P; sem Ctrl+K, escolhido pelo usuário). Sem botão do Claude no campo. Só aparece com a lateral
+  de abas: sem ela o centro da barra é das abas.
+
 ## Open questions
 
 - Referências: o que levar e o que evitar do Warp e do Dia.

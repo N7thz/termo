@@ -43,6 +43,7 @@ import { type FinishedCommand, tabFinished } from './features/notifications/noti
 import { TabAlert, type TabAlertState } from './features/notifications/TabAlert'
 import { useInbox } from './features/notifications/useInbox'
 import { useNotifier } from './features/notifications/useNotifier'
+import { CommandCenter } from './features/palette/CommandCenter'
 import { CommandPalette } from './features/palette/CommandPalette'
 import { connectPortTabs, OPEN_PORTS_EVENT } from './features/ports/tabs'
 import { OPEN_PROBLEMS_EVENT } from './features/problems/ProblemsPanel'
@@ -76,6 +77,7 @@ import { useShells } from './features/shell-profiles/useShells'
 import { useSshHosts } from './features/shell-profiles/useSshHosts'
 import { ShortcutsDialog } from './features/shortcuts/ShortcutsDialog'
 import { ClaudeIcon } from './features/tabs/ClaudeIcon'
+import { emptyHistory, step as stepHistory, type TabHistory, visit } from './features/tabs/history'
 import { PaneNotice } from './features/tabs/PaneNotice'
 import { SplitDivider } from './features/tabs/SplitDivider'
 import { actionFor, keysFor, setKeybindings } from './features/tabs/shortcuts'
@@ -472,6 +474,35 @@ export function App() {
   const [showShortcuts, setShowShortcuts] = useState(false)
   const [showPalette, setShowPalette] = useState(false)
   const activeInfo = workspace.info(state.active)
+  // Voltar/avançar da barra de título: as abas ativadas, em ordem. O passo pelas setas não entra de novo.
+  const [history, setHistory] = useState<TabHistory>(emptyHistory)
+  useEffect(() => {
+    if (state.active != null) setHistory((h) => visit(h, state.active as number))
+  }, [state.active])
+  const tabAlive = (key: number) => tabs.some((t) => t.key === key)
+  const historyStep = (dir: -1 | 1) => {
+    const next = stepHistory(history, dir, tabAlive)
+    return next
+      ? () => {
+          setHistory(next)
+          dispatch({ type: 'activate', key: next.keys[next.at] })
+        }
+      : null
+  }
+  // Nome do projeto da aba ativa (raiz do git, senão a pasta), no campo do centro da barra de título.
+  const [projectName, setProjectName] = useState<string | null>(null)
+  const activeDir = activeInfo.cwd ?? null
+  useEffect(() => {
+    if (!activeDir) return setProjectName(null)
+    let alive = true
+    ipc
+      .projectNames([activeDir])
+      .then(([n]) => alive && setProjectName(n ?? null))
+      .catch(() => alive && setProjectName(null))
+    return () => {
+      alive = false
+    }
+  }, [activeDir])
   const diffColors = { added: theme.terminal.green as string, removed: theme.terminal.red as string }
   const layout = settings.layout ?? DEFAULT_SETTINGS.layout
   const [sidebarWidth, setSidebarWidth, commitSidebarWidth] = useStoredWidth(
@@ -1320,6 +1351,19 @@ export function App() {
                   ))}
                 </TabsList>
                 <span data-tauri-drag-region className="flex-1 self-stretch" />
+                {/* Com as abas na barra (sem a lateral), o centro é delas: o campo só aparece com a lateral. */}
+                {layout.sidebar && (
+                  <>
+                    <CommandCenter
+                      project={projectName}
+                      open={showPalette}
+                      onOpen={() => setShowPalette(true)}
+                      onBack={historyStep(-1)}
+                      onForward={historyStep(1)}
+                    />
+                    <span data-tauri-drag-region className="flex-1 self-stretch" />
+                  </>
+                )}
                 {/* O diff da aba ativa fica na barra de status; o selo do topo só aparece sem ela. */}
                 {layout.diffBadge && !layout.statusBar && activeInfo.git && (
                   <Button
