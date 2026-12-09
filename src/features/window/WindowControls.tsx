@@ -32,7 +32,7 @@ export function WindowControls() {
 
   const win = getCurrentWindow()
   return (
-    <div className="-mr-2 flex self-stretch">
+    <div className="-mr-2 flex flex-none self-stretch">
       <button
         type="button"
         tabIndex={-1}

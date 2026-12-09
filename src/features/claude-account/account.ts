@@ -76,3 +76,13 @@ export function accountView(data: ClaudeAccounts | null, tabDir: string | null):
   }
   return { shown: chosen, shownIndex: chosenIndex, differs: false, chosen }
 }
+
+/**
+ * Nome do grupo de uma aba ao agrupar por projeto: com mais de uma conta, o Claude de cada conta fica no seu grupo
+ * ("termo · Nathan"); abas sem Claude, ou com uma conta só, ficam no grupo do projeto.
+ */
+export function accountTopic(project: string, data: ClaudeAccounts | null, tabDir: string | null): string {
+  if (!data || data.accounts.length < 2) return project
+  const i = indexOfDir(data.accounts, tabDir)
+  return i < 0 ? project : `${project} · ${shortName(data.accounts[i])}`
+}

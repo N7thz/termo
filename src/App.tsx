@@ -23,6 +23,7 @@ import { SAVE_WORKFLOW_EVENT } from './features/blocks/commandBlocks'
 import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
+import { accountTopic } from './features/claude-account/account'
 import { ClaudeAccountMenu } from './features/claude-account/ClaudeAccountMenu'
 import { continueWithToast } from './features/claude-account/handoff'
 import { type CliContext, installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
@@ -120,7 +121,7 @@ import { copyText } from './lib/clipboard'
 import { ipc } from './lib/ipc'
 import { cdCommand } from './lib/shell'
 import { errorText, toast } from './lib/toast'
-import { actionButton, tooltip, tooltipKbd } from './lib/ui'
+import { actionButton, titleLabel, tooltip, tooltipKbd } from './lib/ui'
 import { clampFontSize, DEFAULT_SETTINGS } from './shared/settings'
 import type { ClaudeLaunch, Profile, SavedLayout, SessionKind, Settings, Workflow } from './shared/types'
 
@@ -748,16 +749,22 @@ export function App() {
   const [showInbox, setShowInbox] = useState(false)
   const openWorktrees = useCallback(() => setShowWorktrees(true), [])
 
-  /** Agrupa as abas soltas do perfil atual pelo projeto (raiz do git, senão a pasta) de cada uma. */
+  /**
+   * Agrupa as abas soltas do perfil atual pelo projeto (raiz do git, senão a pasta) de cada uma; com mais de uma
+   * conta do Claude, as abas do Claude de cada conta ficam num grupo à parte.
+   */
   const groupByProject = () => {
     const keys = tabs.map((t) => t.key)
     const dirs = tabs.map((t) => workspace.info(t.key).cwd ?? t.cwd ?? profile.cwd ?? cwd ?? '')
-    ipc
-      .projectNames(dirs)
-      .then((names) => {
+    const tabAccount = (key: number) => {
+      const id = terminalActions.current.get(key)?.ptyId?.()
+      return id == null ? Promise.resolve(null) : ipc.claudeTabAccount(id).catch(() => null)
+    }
+    Promise.all([ipc.projectNames(dirs), ipc.claudeAccounts().catch(() => null), Promise.all(keys.map(tabAccount))])
+      .then(([names, accounts, tabDirs]) => {
         const topics: Record<number, string> = {}
         names.forEach((n, i) => {
-          if (n) topics[keys[i]] = n
+          if (n) topics[keys[i]] = accountTopic(n, accounts, tabDirs[i])
         })
         dispatch({ type: 'group-by', topics })
       })
@@ -1230,7 +1237,7 @@ export function App() {
               {/* Sem a barra nativa: esta é a barra de título. Arrasta pelo fundo e pelo espaço vazio; duplo clique maximiza. */}
               <header
                 data-tauri-drag-region
-                className="relative z-5 flex h-10 flex-none items-center gap-2 px-2 select-none"
+                className="@container/titlebar relative z-5 flex h-10 flex-none items-center gap-2 px-2 select-none"
               >
                 {!layout.sidebar && (
                   <Tooltip>
@@ -1244,7 +1251,7 @@ export function App() {
                       }
                     >
                       <span className="size-2 rounded-full" style={{ background: profileColorCss(profile.color) }} />
-                      {profile.name}
+                      <span className={titleLabel}>{profile.name}</span>
                     </TooltipTrigger>
                     <TooltipContent className={tooltip} sideOffset={6}>
                       Trocar de perfil
@@ -1325,7 +1332,7 @@ export function App() {
                   </Button>
                 )}
                 {/* Status primeiro (sessões, uso do Claude, atualização), separado das ações por um fio. */}
-                <div className="flex items-center gap-1">
+                <div className="flex flex-none items-center gap-1">
                   <InboxPanel
                     inbox={inbox}
                     open={showInbox}
@@ -1364,7 +1371,7 @@ export function App() {
                   <UpdateButton />
                 </div>
                 <span aria-hidden className="mx-1 h-4 w-px flex-none bg-hairline" />
-                <div className="flex gap-1">
+                <div className="flex flex-none gap-1">
                   {/* Com a lateral, abrir aba fica no "Nova aba" dela; o + e o menu de modos só sem a lateral. */}
                   {!layout.sidebar && (
                     <>
@@ -1393,11 +1400,12 @@ export function App() {
                       render={
                         <Button
                           className={`${actionButton} text-[12px] font-[560] tracking-[0.01em] text-claude`}
+                          aria-label="Nova aba com Claude Code"
                           onClick={() => openTab('claude')}
                         />
                       }
                     >
-                      <ClaudeIcon size={13} /> Claude
+                      <ClaudeIcon size={13} /> <span className={titleLabel}>Claude</span>
                     </TooltipTrigger>
                     <TooltipContent className={tooltip} sideOffset={6}>
                       Nova aba com Claude Code <TooltipShortcut className={tooltipKbd} />

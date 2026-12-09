@@ -3,6 +3,9 @@ import {
   classifyLine,
   compileRules,
   diffLine,
+  errorBlock,
+  errorInfo,
+  errorSearchUrl,
   type FrameState,
   findCustom,
   findLinks,
@@ -306,4 +309,63 @@ describe('folderLength', () => {
     expect(folderLength(String.raw`C:\proj\main.rs`)).toBe(8)
     expect(folderLength('main.rs')).toBe(0)
   })
+})
+
+describe('errorBlock', () => {
+  test('leva o stack trace recuado e para na linha sem recuo', () => {
+    const lines = ['TypeError: x is undefined', '    at foo (src/a.ts:3:5)', '    at bar (src/b.ts:9:1)  ', 'next line']
+    expect(errorBlock(lines)).toBe('TypeError: x is undefined\n    at foo (src/a.ts:3:5)\n    at bar (src/b.ts:9:1)')
+  })
+
+  test('para na linha vazia; erro sozinho fica só ele', () => {
+    expect(errorBlock(['error[E0308]: mismatched types', ' --> src/main.rs:2:5', '', '   | x'])).toBe(
+      'error[E0308]: mismatched types\n --> src/main.rs:2:5',
+    )
+    expect(errorBlock(['warn: deprecated  '])).toBe('warn: deprecated')
+  })
+})
+
+describe('errorSearchUrl', () => {
+  const q = (line: string) => new URL(errorSearchUrl(line)).searchParams.get('q')
+
+  test('tira caminhos, URLs e a hora da mensagem', () => {
+    expect(q("src/app.ts(10,5): error TS2322: Type 'string' is not assignable to type 'number'.")).toBe(
+      "error TS2322: Type 'string' is not assignable to type 'number'.",
+    )
+    expect(q('[12:00:01] Error: ENOENT: no such file, open C:\\Users\\ana\\x.json')).toBe(
+      'Error: ENOENT: no such file, open',
+    )
+    expect(q('Failed to fetch http://localhost:3000/api')).toBe('Failed to fetch')
+  })
+})
+
+describe('errorInfo', () => {
+  test('mensagem, código com dica e arquivos do stack trace', () => {
+    const info = errorInfo(
+      [
+        '[12:00:01] Error: listen EADDRINUSE: address already in use :::3000',
+        '    at Server.setupListenHandle (node:net:1817:16)',
+        '    at start (src/server.ts:12:3)',
+        '    at main (node_modules/x/index.js:4:1)',
+      ].join('\n'),
+    )
+    expect(info.message).toBe('Error: listen EADDRINUSE: address already in use :::3000')
+    expect(info.code).toBe('EADDRINUSE')
+    expect(info.hint).toContain('porta')
+    expect(info.frames.map((f) => [f.file.text, f.library])).toEqual([
+      ['src/server.ts:12:3', false],
+      ['node_modules/x/index.js:4:1', true],
+    ])
+  })
+
+  test('código do compilador sem dica', () => {
+    const info = errorInfo("src/app.ts(10,5): error TS2322: Type 'string' is not assignable to type 'number'.")
+    expect(info.code).toBe('TS2322')
+    expect(info.hint).toBeNull()
+    expect(info.frames).toHaveLength(1)
+  })
+})
+
+test('errorInfo: [ERROR] não é código', () => {
+  expect(errorInfo('[ERROR] falhou ao conectar').code).toBeNull()
 })

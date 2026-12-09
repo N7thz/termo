@@ -1,0 +1,40 @@
+/* Botões (copiar, pesquisar) no fim das linhas de erro/aviso. Com anchor 'right' e x 0 o xterm não define o right. */
+.termo-error-copy {
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 2px;
+  align-items: center;
+  pointer-events: none;
+}
+.termo-error-copy button {
+  pointer-events: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 100%;
+  max-height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 120ms ease-out;
+}
+.termo-error-copy button:hover {
+  opacity: 1;
+  color: var(--text);
+  background: var(--surface-hover, color-mix(in srgb, var(--text) 10%, transparent));
+}
+.termo-error-copy button:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .termo-error-copy button {
+    transition: none;
+  }
+}

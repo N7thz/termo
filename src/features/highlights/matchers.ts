@@ -322,3 +322,91 @@ export function stackFrame(line: string, prev: FrameState | null): FrameState | 
 export function folderLength(path: string): number {
   return Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1
 }
+
+/** Linhas de detalhe que seguem um erro: recuadas (stack trace, `-->` do Rust, `|` com o código) até 40. */
+const MAX_ERROR_LINES = 40
+
+/**
+ * O texto de um erro para copiar: a linha dele (`lines[0]`, já com as continuações quebradas) e as linhas recuadas
+ * logo abaixo (stack trace, contexto do compilador), até a primeira linha vazia ou sem recuo.
+ */
+export function errorBlock(lines: readonly string[]): string {
+  const out = [lines[0].trimEnd()]
+  for (const line of lines.slice(1, MAX_ERROR_LINES + 1)) {
+    if (!/^\s+\S/.test(line)) break
+    out.push(line.trimEnd())
+  }
+  return out.join('\n')
+}
+
+/**
+ * Busca na web por um erro: a mensagem sem o que é desta máquina (caminhos de arquivo, URLs, hora), que não ajuda
+ * a achar nada e não deve sair do PC.
+ */
+export function errorSearchUrl(line: string): string {
+  let text = line
+  for (const m of findLinks(line).reverse()) text = text.slice(0, m.start) + text.slice(m.end)
+  const query = text
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[A-Za-z]:\\\S*|\/(?:home|Users)\/\S*/g, '')
+    .replace(/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\]?\s*/, '')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s:;,.-]+|[\s:;,-]+$/g, '')
+    .slice(0, 200)
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`
+}
+
+export interface ErrorFrame {
+  file: TextMatch
+  /** Dependência ou runtime (node_modules, node:internal...), em tom discreto no painel. */
+  library: boolean
+}
+
+export interface ErrorInfo {
+  /** A primeira linha, sem a hora no começo. */
+  message: string
+  /** Código do erro, se houver: TS2322, E0308, ENOENT, CS0103, HTTP 404... */
+  code: string | null
+  /** O que o código costuma querer dizer, para os mais comuns. */
+  hint: string | null
+  /** Arquivos citados no erro e no stack trace, sem repetir. */
+  frames: ErrorFrame[]
+}
+
+const CODE_RE =
+  /\b(TS\d{4}|E\d{4}|CS\d{4}|E(?!RROR\b)[A-Z]{3,}[A-Z_]*|ERR_[A-Z_]+|MODULE_NOT_FOUND)\b|\b(?:status(?: code)?|HTTP)\s*(\d{3})\b/
+
+/** Dica curta dos códigos de sistema e do Node que mais aparecem (o resto fica para a explicação do Claude). */
+const CODE_HINTS: Record<string, string> = {
+  ENOENT: 'Arquivo ou pasta não existe no caminho indicado. Confira o caminho e a pasta atual.',
+  EADDRINUSE: 'A porta já está em uso por outro processo. Feche o outro servidor ou use outra porta.',
+  EACCES: 'Sem permissão para o arquivo ou a porta. Portas abaixo de 1024 e pastas protegidas pedem permissão.',
+  EPERM: 'Operação não permitida: arquivo travado por outro programa, somente leitura ou sem permissão.',
+  ECONNREFUSED: 'Nada respondeu no endereço: o servidor está parado ou em outra porta.',
+  ETIMEDOUT: 'A conexão demorou demais: rede, firewall ou o servidor não respondeu.',
+  ENOTFOUND: 'O nome do host não foi encontrado (DNS). Confira o endereço e a conexão.',
+  EEXIST: 'Já existe um arquivo ou pasta com esse nome.',
+  EBUSY: 'O arquivo está em uso por outro programa.',
+  MODULE_NOT_FOUND: 'Módulo não encontrado: falta instalar a dependência ou o caminho do import está errado.',
+  ERR_MODULE_NOT_FOUND: 'Módulo não encontrado: falta instalar a dependência ou o caminho do import está errado.',
+}
+
+/** O que mostrar no painel de um erro (`text`: a saída de `errorBlock`). */
+export function errorInfo(text: string): ErrorInfo {
+  const lines = text.split('\n')
+  const message = lines[0].replace(/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\]?\s*/, '').trim()
+  const m = CODE_RE.exec(text)
+  const code = m ? (m[1] ?? `HTTP ${m[2]}`) : null
+  const seen = new Set<string>()
+  const frames: ErrorFrame[] = []
+  let frame: FrameState | null = null
+  for (const line of lines) {
+    frame = stackFrame(line, frame)
+    for (const file of findLinks(line)) {
+      if (file.kind !== 'file' || seen.has(file.text)) continue
+      seen.add(file.text)
+      frames.push({ file, library: frame?.kind === 'library' || /node_modules|^node:/.test(file.text) })
+    }
+  }
+  return { message, code, hint: (code && CODE_HINTS[code]) ?? null, frames }
+}

@@ -1,6 +1,7 @@
 import type { IBufferCell, IBufferLine, IDecoration, IDisposable, ILink, IMarker, Terminal } from '@xterm/xterm'
 import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
+import { toast } from '../../lib/toast'
 import type { HighlightSettings } from '../../shared/types'
 import { openLink } from '../browser/links'
 import { openViewer } from '../viewer/store'
@@ -9,6 +10,7 @@ import {
   classifyLine,
   compileRules,
   diffLine,
+  errorBlock,
   type FrameState,
   findCustom,
   findLinks,
@@ -22,6 +24,7 @@ import {
   type TriggerHit,
   triggerGate,
 } from './matchers'
+import './highlights.css'
 
 export interface HighlightColors {
   error: string
@@ -40,12 +43,20 @@ interface Options {
   /** O mouse parou num caminho de arquivo (card do arquivo) e saiu dele. */
   onFileHover?: (file: TextMatch, event: MouseEvent) => void
   onFileLeave?: () => void
+  /** Botão de informações na linha de erro/aviso: o erro com o stack trace logo abaixo. */
+  onErrorInfo?: (text: string, severity: Severity) => void
 }
 
 /** Quantas linhas para trás olhar depois de uma saída grande (o resto fica sem marca). */
 const MAX_SCAN = 2000
 /** Intervalo da varredura: com saída contínua ela roda a cada SCAN_MS, sem esperar a saída parar. */
 const SCAN_MS = 80
+
+const COPY_ICON =
+  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>'
+
+const INFO_ICON =
+  '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 7.2v4M8 4.8v.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>'
 
 const hexAlpha = (hex: string, alpha: number) => {
   const n = Number.parseInt(hex.slice(1), 16)
@@ -56,7 +67,7 @@ const hexAlpha = (hex: string, alpha: number) => {
  * Destaques na saída do terminal:
  * - links: `arquivo:linha:coluna` (abre no VS Code), `localhost:porta` (abre no navegador),
  *   IPs e hashes do git (copiam);
- * - linhas de erro/aviso: fundo tingido, barra à esquerda e marca na régua da direita;
+ * - linhas de erro/aviso: fundo tingido, barra à esquerda, marca na régua da direita e botões para copiar o erro e abrir as informações dele;
  * - níveis de log (INFO, WARN...), datas/horas e UUIDs coloridos;
  * - linhas de diff (+/-) tingidas de verde/vermelho, só dentro de um diff;
  * - stack traces: as linhas de bibliotecas e do runtime em tom discreto, para as do projeto saltarem;
@@ -242,6 +253,7 @@ export class TerminalHighlights implements IDisposable {
         const severity = classifyLine(full)
         if (severity) {
           this.markLine(marker(), severity === 'error' ? colors.error : colors.warning)
+          this.errorButtons(marker(), severity)
           onSeverity(severity)
         }
       }
@@ -348,6 +360,56 @@ export class TerminalHighlights implements IDisposable {
       el.style.pointerEvents = 'none'
     })
     this.track(deco)
+  }
+
+  /**
+   * Botões no fim da linha de erro/aviso: copiar o erro com o stack trace logo abaixo e abrir o painel de
+   * informações dele. O texto é lido na hora do clique.
+   */
+  private errorButtons(marker: IMarker | undefined, severity: Severity) {
+    if (!marker) return
+    const deco = this.term.registerDecoration({ marker, anchor: 'right', x: 0, width: 6, layer: 'top' })
+    if (!deco) return
+    const what = severity === 'error' ? 'o erro' : 'o aviso'
+    const done = severity === 'error' ? 'Erro copiado' : 'Aviso copiado'
+    deco.onRender((el) => {
+      if (el.firstChild) return
+      el.classList.add('termo-error-copy')
+      // O mouse nos botões não pode começar uma seleção no terminal.
+      el.addEventListener('mousedown', (e) => e.stopPropagation())
+      const button = (icon: string, label: string, run: (text: string, event: MouseEvent) => void) => {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.title = label
+        b.setAttribute('aria-label', label)
+        b.innerHTML = icon
+        b.addEventListener('click', (e) => {
+          e.stopPropagation()
+          if (!marker.isDisposed) run(this.errorAt(marker.line), e)
+        })
+        el.append(b)
+      }
+      button(COPY_ICON, `Copiar ${what}`, (text) => {
+        void copyText(text).then((ok) => ok && toast.success(done, { id: 'copy' }))
+      })
+      const info = this.opts.onErrorInfo
+      if (info) button(INFO_ICON, `Mais informações sobre ${what}`, (text) => info(text, severity))
+    })
+    this.track(deco)
+  }
+
+  /** As linhas lógicas a partir de `row` (continuações quebradas juntas), para `errorBlock`. */
+  private errorAt(row: number): string {
+    const buf = this.term.buffer.active
+    const end = buf.length
+    const lines: string[] = []
+    for (let r = row; r < end && lines.length <= 41; r++) {
+      const line = buf.getLine(r)
+      if (!line) break
+      if (line.isWrapped && lines.length) lines[lines.length - 1] += line.translateToString(true)
+      else lines.push(line.translateToString(true))
+    }
+    return errorBlock(lines)
   }
 
   private track(deco: IDecoration) {

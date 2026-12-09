@@ -73,7 +73,8 @@ interface Props {
 /**
  * Barra da aba do Claude Code, no lugar da linha de contexto do shell: modelo e esforço (trocam com `/model`
  * e `/effort`), modo de permissão (o Shift+Tab do Claude), comandos rápidos, pasta, branch e o uso da sessão
- * (contexto e custo), lidos da linha de status que o Claude Code manda a cada resposta.
+ * (contexto e custo), lidos da linha de status que o Claude Code manda a cada resposta. Sem espaço, quebra em mais
+ * linhas em vez de cortar: nada some, só recolhido.
  */
 export function ClaudeBar({
   ptyId,
@@ -157,7 +158,7 @@ export function ClaudeBar({
 
   return (
     <div
-      className="flex min-w-0 flex-none items-center gap-1.5 overflow-hidden pt-2 select-none"
+      className="flex min-w-0 flex-none flex-wrap items-center gap-x-1.5 gap-y-1 pt-2 select-none"
       style={{ fontFamily, fontSize: Math.round(fontSize * 0.86), '--ctx-branch': tone('green') } as CSSProperties}
       role="toolbar"
       aria-label="Opções do Claude"
@@ -354,7 +355,7 @@ export function ClaudeBar({
           {dir && (
             <button
               type="button"
-              className={`${chip} max-w-[28%] text-text`}
+              className={`${chip} max-w-full text-text`}
               title={`${dir}\nClique para abrir no Explorador`}
               onClick={() => void ipc.openFolder(dir).catch(() => {})}
             >

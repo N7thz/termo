@@ -203,6 +203,12 @@ export class CommandBlocks implements IDisposable {
     if (b) this.dimEls.get(b)?.classList.add('is-hover')
   }
 
+  /** Linhas dos prompts no buffer, o do comando rodando incluído (botões de prompt anterior/próximo). */
+  promptLines(): number[] {
+    const list = this.running ? [...this.blocks, this.running] : this.blocks
+    return list.filter((b) => !b.prompt.isDisposed).map((b) => b.prompt.line)
+  }
+
   /**
    * O bloco que o cabeçalho fixo mostra quando a primeira linha visível é `top` (linha do buffer): o
    * comando já saiu da tela por cima e a saída dele ainda está lá. `null` se nenhum.

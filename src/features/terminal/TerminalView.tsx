@@ -34,6 +34,7 @@ import { ClaudeBar } from '../claude-bar/ClaudeBar'
 import { imagePasteKey } from '../claude-bar/claude'
 import type { TerminalActions } from '../context-menu/types'
 import { FileCard, type FileCardTarget } from '../files/FileCard'
+import { ErrorPanel, type ErrorPanelState } from '../highlights/ErrorPanel'
 import type { Severity, TriggerHit } from '../highlights/matchers'
 import { SearchBar } from '../highlights/SearchBar'
 import { TerminalHighlights } from '../highlights/terminalHighlights'
@@ -56,8 +57,10 @@ import { isAppShortcut } from '../tabs/shortcuts'
 import { ContextBar } from './ContextBar'
 import { CopyModeOverlay } from './CopyModeOverlay'
 import { attachProgramOsc, type Progress } from './programOsc'
+import { isClaudePrompt, stepPrompt } from './promptNav'
 import { type CellGeometry, QuickSelectOverlay } from './QuickSelectOverlay'
 import { findTargets, readScreen, type Target } from './quickSelect'
+import { ScrollNav } from './ScrollNav'
 import { StickyCommand, type StickyPlace } from './StickyCommand'
 import { webglPool } from './webglPool'
 
@@ -207,6 +210,9 @@ export function TerminalView({
   const [idle, setIdle] = useState(false)
   /** Explicação de erro pedida ao Claude pelo botão do bloco (null: painel fechado). */
   const [ai, setAi] = useState<AiPanelState | null>(null)
+  /** Painel de informações de uma linha de erro/aviso (botão no fim dela). */
+  const [errorPanel, setErrorPanel] = useState<ErrorPanelState | null>(null)
+  const errorSeq = useRef(0)
   /** Prévia das imagens citadas por um bloco (botão da imagem na barra do bloco). */
   const [images, setImages] = useState<{ paths: string[]; anchor: ImagePreviewAnchor } | null>(null)
   // Card do arquivo sob o mouse; os refs seguram o card aberto enquanto o mouse está nele.
@@ -305,6 +311,9 @@ export function TerminalView({
   /** Cabeçalho fixo: o comando cuja saída ocupa o topo da tela, e onde desenhá-lo. */
   const [sticky, setSticky] = useState<{ block: StickyBlock; place: StickyPlace } | null>(null)
   const updateStickyRef = useRef<() => void>(() => {})
+  /** Saída rolada para cima (fora do buffer alternativo): mostra os botões de prompt e "ir ao fim". */
+  const [scrolledUp, setScrolledUp] = useState(false)
+  const stepPromptRef = useRef<(dir: 'prev' | 'next') => void>(() => {})
   const refreshDimRef = useRef<() => void>(() => {})
   const openCopyModeRef = useRef<() => void>(() => {})
   /** Marcadores: marcar a linha (sob o mouse, a seleção ou a última da saída) e pular entre eles. */
@@ -585,6 +594,35 @@ export function TerminalView({
       })
     }
     term.onScroll(() => updateStickyRef.current())
+    term.onScroll(() => {
+      const buf = term.buffer.active
+      setScrolledUp(buf.type !== 'alternate' && buf.viewportY < buf.baseY)
+    })
+    // Prompts: os blocos do shell; com o Claude Code rodando, as linhas `> texto` do que foi enviado.
+    let promptAt: number | null = null
+    stepPromptRef.current = (dir) => {
+      const buf = term.buffer.active
+      const lines = claudeRef.current ? [] : blocks.promptLines()
+      if (claudeRef.current) {
+        for (let y = 0; y < buf.length; y++) {
+          const line = buf.getLine(y)
+          if (line && !line.isWrapped && isClaudePrompt(line.translateToString(true))) lines.push(y)
+        }
+      }
+      // Parte do último prompt visitado se ele ainda está na tela; senão, do fim (no fundo) ou do topo da tela.
+      const view = buf.viewportY
+      const from =
+        promptAt != null && promptAt >= view && promptAt < view + term.rows
+          ? promptAt
+          : view >= buf.baseY
+            ? buf.length
+            : view
+      promptAt = stepPrompt(lines, from, dir)
+      if (promptAt == null) {
+        if (dir === 'next') term.scrollToBottom()
+      } else term.scrollToLine(Math.max(0, promptAt - Math.floor(term.rows / 3)))
+      term.focus()
+    }
     term.onWriteParsed(() => updateStickyRef.current())
     term.onResize(() => updateStickyRef.current())
     // Antes dos destaques: no mesmo lugar, o id de uma sessão ganha do link de hash do git.
@@ -647,6 +685,10 @@ export function TerminalView({
         }, FILE_CARD_DELAY)
       },
       onFileLeave: () => hideFileCard(),
+      onErrorInfo: (text, severity) => {
+        errorSeq.current++
+        setErrorPanel({ text, severity, cwd: shell.cwd ?? cwd ?? null })
+      },
     })
     highlightsRef.current = highlights
     openSearchRef.current = () => setSearch(searchAddon)
@@ -1370,7 +1412,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
   return (
     <div
       // `pointer-events-auto`: a área do menu de contexto (TerminalMenu) em volta não pega cliques; só a aba visível pega.
-      className={`pointer-events-auto absolute inset-0 flex flex-col pt-3 pr-2 pb-3 pl-5 ${visible ? 'visible' : 'invisible'}`}
+      className={`group/term pointer-events-auto absolute inset-0 flex flex-col pt-3 pr-2 pb-3 pl-5 ${visible ? 'visible' : 'invisible'}`}
       data-terminal-active={active || undefined}
       ref={wrapRef}
     >
@@ -1383,6 +1425,16 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       <div className="min-h-0 w-full flex-1" ref={hostRef} />
       {starting && showStarting && (
         <ShellStarting fontSize={terminalFontSize(settings.fontSize, settings.interfaceSize)} />
+      )}
+      {!altBuffer && !quick && !copyMode && (
+        <ScrollNav
+          scrolledUp={scrolledUp}
+          onPrompt={(dir) => stepPromptRef.current(dir)}
+          onBottom={() => {
+            termRef.current?.scrollToBottom()
+            termRef.current?.focus()
+          }}
+        />
       )}
       {sticky && !quick && !copyMode && (
         <StickyCommand
@@ -1561,6 +1613,28 @@ ${warn(`não foi possível copiar: ${err}`)}`),
             setHistorySearch(null)
             if (showEditorRef.current) inputRef.current?.focus()
             else termRef.current?.focus()
+          }}
+        />
+      )}
+      {errorPanel && (
+        <ErrorPanel
+          state={errorPanel}
+          fontFamily={settings.fontFamily}
+          onClose={() => {
+            errorSeq.current++
+            setErrorPanel(null)
+            termRef.current?.focus()
+          }}
+          onCopy={(text) => void copyText(text)}
+          onExplain={() => {
+            const seq = ++errorSeq.current
+            const done = (status: 'done' | 'error', text: string) =>
+              seq === errorSeq.current && setErrorPanel((cur) => cur && { ...cur, explain: { status, text } })
+            setErrorPanel((cur) => cur && { ...cur, explain: { status: 'loading', text: '' } })
+            ipc
+              .aiAsk('explain', `Erro na saída de um programa rodando no terminal:\n${errorPanel.text}`, errorPanel.cwd)
+              .then((text) => done('done', text))
+              .catch((err) => done('error', String(err)))
           }}
         />
       )}

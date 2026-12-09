@@ -3,7 +3,7 @@ import { ArrowRightLeft, Check, ChevronDown, ScrollText } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { errorText, toast } from '../../lib/toast'
-import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
+import { menuContent, menuItem, menuSeparator, titleLabel } from '../../lib/ui'
 import { useDocumentVisible } from '../../lib/useDocumentVisible'
 import { accountTone, accountView, type ClaudeAccounts, shortName } from './account'
 import type { HandoffMode } from './handoff'
@@ -110,7 +110,7 @@ export function ClaudeAccountMenu({ activePtyId, activeKey, onContinue }: Props)
           className="size-2 flex-none rounded-full"
           style={{ background: accountTone(view.shownIndex) }}
         />
-        <span className="truncate">{shortName(shown)}</span>
+        <span className={`truncate ${titleLabel}`}>{shortName(shown)}</span>
         {/* A aba roda em outra conta: o anel com a cor da escolhida avisa que os próximos não serão nesta. */}
         {view.differs && chosen && (
           <span

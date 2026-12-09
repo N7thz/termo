@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { ArrowDownCircle, CircleCheck, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
-import { actionButton, tooltip } from '../../lib/ui'
+import { actionButton, titleLabel, tooltip } from '../../lib/ui'
 import type { UpdateInfo } from './types'
 
 /** Quanto tempo o resultado de uma verificação sem novidade fica à vista. */
@@ -104,7 +104,7 @@ export function UpdateButton() {
           ) : (
             <ArrowDownCircle size={14} />
           )}
-          {installing ? 'Atualizando…' : `v${info.version}`}
+          <span className={titleLabel}>{installing ? 'Atualizando…' : `v${info.version}`}</span>
         </TooltipTrigger>
         <TooltipContent className={`${tooltip} max-w-72 whitespace-pre-line`} sideOffset={6}>
           {error
@@ -148,7 +148,7 @@ export function UpdateButton() {
         ) : (
           <RefreshCw size={14} />
         )}
-        {status.kind === 'latest' && <span className="text-text">Atualizado</span>}
+        {status.kind === 'latest' && <span className={`text-text ${titleLabel}`}>Atualizado</span>}
       </TooltipTrigger>
       <TooltipContent className={`${tooltip} max-w-72`} sideOffset={6}>
         {hint}

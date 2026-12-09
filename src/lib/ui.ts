@@ -23,3 +23,6 @@ export const dialogPanel =
 /** Painel que abre de um botão (avisos, Problemas, servidores, uso): cada uso põe a largura e o `max-h-*`. */
 export const popoverPanel =
   'm-0 flex origin-(--transform-origin) flex-col overflow-hidden rounded-[12px] border border-hairline bg-material-thick p-0 text-text shadow-pop backdrop-blur-[28px] backdrop-saturate-180 outline-none [transition:opacity_120ms_ease-out,scale_160ms_var(--spring-soft)] data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-starting-style:scale-[0.97] data-starting-style:opacity-0 reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none motion-reduce:scale-100'
+
+/** Texto de um botão da barra de título: some com a janela estreita e fica só o ícone (o header é `@container/titlebar`). */
+export const titleLabel = '@max-[860px]/titlebar:hidden'

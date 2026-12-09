@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'bun:test'
-import { accountTone, accountView, type ClaudeAccount, sameDir, shortName } from './account'
+import {
+  accountTone,
+  accountTopic,
+  accountView,
+  type ClaudeAccount,
+  type ClaudeAccounts,
+  sameDir,
+  shortName,
+} from './account'
 
 const acc = (dir: string, email: string, name: string, def = false): ClaudeAccount => ({
   dir,
@@ -53,5 +61,22 @@ describe('accountView', () => {
   })
   test('sem dados', () => {
     expect(accountView(null, null).shown).toBeNull()
+  })
+})
+
+describe('accountTopic', () => {
+  const two: ClaudeAccounts = {
+    accounts: [acc('C:\\u\\.claude', '', 'Ana Lima'), acc('C:\\u\\.claude-2', '', 'Bia')],
+    active: '',
+  }
+
+  test('separa o Claude de cada conta quando há mais de uma', () => {
+    expect(accountTopic('termo', two, 'c:/u/.claude-2/')).toBe('termo · Bia')
+    expect(accountTopic('termo', two, 'C:\\u\\.claude')).toBe('termo · Ana')
+  })
+
+  test('aba sem Claude ou conta única fica no projeto', () => {
+    expect(accountTopic('termo', two, null)).toBe('termo')
+    expect(accountTopic('termo', { accounts: [two.accounts[0]], active: '' }, 'C:\\u\\.claude')).toBe('termo')
   })
 })

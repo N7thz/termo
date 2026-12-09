@@ -2,7 +2,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@ui-sdk/r
 import { Settings2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
-import { popoverPanel } from '../../lib/ui'
+import { popoverPanel, titleLabel } from '../../lib/ui'
 import type { UsageSettings } from '../../shared/types'
 import { type ClaudeLine, formatCost } from '../claude-bar/claude'
 import {
@@ -273,14 +273,14 @@ export function UsageBattery({ settings, activePtyId, onOpenSettings }: Props) {
         <span className={`inline-flex items-center gap-1.5 ${stale ? 'opacity-45' : ''}`}>
           <Battery level={top?.level ?? null} color={color} />
           {/* Largura de "100%": a barra de título não anda quando a carga muda. */}
-          <span className="inline-block min-w-[4.2ch] text-left">
+          <span className={`inline-block min-w-[4.2ch] text-left ${titleLabel}`}>
             {label}
             {/* Sem a janela de 5 h (ou no modo do mais apertado), avisa de qual limite é a carga. */}
             {top?.which === 'semana' && !backAt && <span className="ml-1 text-[10px]">sem</span>}
           </span>
         </span>
         {week != null && (
-          <span className="text-[10px]" style={{ color: MOOD_COLOR[moodOf(week)] }}>
+          <span className={`text-[10px] ${titleLabel}`} style={{ color: MOOD_COLOR[moodOf(week)] }}>
             sem {week}%
           </span>
         )}
