@@ -255,6 +255,8 @@ export function TerminalView({
   const shellIdleRef = useRef(false)
   /** Claude rodando na aba: a aba do Claude Code ou um `claude` digitado no shell (os hooks avisam o estado). */
   const claudeRunning = (kind === 'claude' && !promptSeen) || (agentState != null && agentState !== 'off')
+  /** Aba de shell, ou a do Claude depois que o claude saiu: ganha a barra do shell e a caixa de entrada. */
+  const isShell = kind === 'shell' || (kind === 'claude' && promptSeen)
   const onClaudeSessionRef = useRef(onClaudeSession)
   onClaudeSessionRef.current = onClaudeSession
   // A cada mudança de estado do Claude, relê o id da conversa (muda no `/clear` e no `--resume`). Um pouco
@@ -289,10 +291,10 @@ export function TerminalView({
   const [shellFamily, setShellFamily] = useState<'pwsh' | 'powershell' | 'cmd' | 'bash' | 'wsl'>('pwsh')
   const [node, setNode] = useState<NodeInfo | null>(null)
   const runRef = useRef<(command: string) => void>(() => {})
-  const showEditor = settings.inputEditor && kind === 'shell' && idle && !altBuffer && !dead
+  const showEditor = settings.inputEditor && isShell && idle && !altBuffer && !dead
   const showEditorRef = useRef(showEditor)
   showEditorRef.current = showEditor
-  historyReadyRef.current = settings.historySearch && kind === 'shell' && idle && !altBuffer && !dead
+  historyReadyRef.current = settings.historySearch && isShell && idle && !altBuffer && !dead
   const openSearchRef = useRef<() => void>(() => {})
   /** Seleção rápida (Ctrl+Shift+Espaço): alvos da tela com rótulo e onde fica a grade de células. */
   const [quick, setQuick] = useState<{ targets: Target[]; geometry: CellGeometry } | null>(null)
@@ -1499,7 +1501,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           }}
         />
       )}
-      {!claudeRunning && kind === 'shell' && !altBuffer && !dead && server && (
+      {!claudeRunning && isShell && !altBuffer && !dead && server && (
         <ServerBar
           info={server}
           fontFamily={settings.fontFamily}
@@ -1511,7 +1513,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           onJump={(kind) => serverAction(kind)}
         />
       )}
-      {!claudeRunning && kind === 'shell' && !altBuffer && !dead && !server && (
+      {!claudeRunning && isShell && !altBuffer && !dead && !server && (
         <ContextBar
           cwd={shellCwd}
           git={git}
@@ -1524,7 +1526,7 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           onRun={(command) => runRef.current(command)}
         />
       )}
-      {settings.inputEditor && kind === 'shell' && (
+      {settings.inputEditor && isShell && (
         <InputEditor
           open={showEditor}
           theme={terminalTheme}

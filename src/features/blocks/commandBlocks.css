@@ -13,6 +13,8 @@
 }
 
 .termo-block-tools {
+  /* Com anchor 'right' e x 0 o xterm não define o right: sem isto a barra cai em cima do prompt. */
+  right: 0;
   pointer-events: none;
   display: flex;
   justify-content: flex-end;

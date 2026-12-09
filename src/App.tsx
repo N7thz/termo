@@ -1426,11 +1426,13 @@ export function App() {
                   <BackgroundLayer settings={settings.background} target="terminal" />
                   {state.tabs.map((tab) => (
                     // Painel próprio (não o TabsPanel): na tela dividida duas abas ficam visíveis ao mesmo tempo.
+                    // Sem cliques no painel em si: os painéis ficam empilhados e o de uma aba escondida, que vem
+                    // depois no DOM, tapava as barras da aba ativa. O terminal visível (pointer-events-auto) pega.
                     <div
                       key={tab.key}
                       role="tabpanel"
                       aria-label={tabLabel(tab, shellName, isClaudeTab(tab))}
-                      className={`absolute ${paneStyle(tab.key) ? '' : 'inset-0'} ${split && paneStyle(tab.key) && tab.key !== state.active ? 'opacity-80' : ''} ${hiddenByZoom(tab.key) ? 'pointer-events-none' : ''} [transition:opacity_160ms_ease-out]`}
+                      className={`pointer-events-none absolute ${paneStyle(tab.key) ? '' : 'inset-0'} ${split && paneStyle(tab.key) && tab.key !== state.active ? 'opacity-80' : ''} [transition:opacity_160ms_ease-out]`}
                       style={paneStyle(tab.key)}
                     >
                       <TerminalMenu
