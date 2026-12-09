@@ -66,6 +66,8 @@ export interface BlockCallbacks {
   commandStarted?: () => void
   /** Um comando terminou: as linhas lógicas da saída, com a linha do buffer de cada uma (painel de Problemas). */
   finished?: (block: FinishedBlock) => void
+  /** Esmaecer os blocos anteriores ao último (a opção `dimOldBlocks`); depois de mudar, chame `refreshDim`. */
+  dimOld?: () => boolean
 }
 
 /** O que `finished` recebe: a saída linha a linha, cada uma com a linha do buffer onde começa. */
@@ -125,6 +127,10 @@ export class CommandBlocks implements IDisposable {
   /** Outra ponta da seleção de vários blocos (Shift+↑/↓); igual a `selected` com um bloco só. */
   private focus: CommandBlock | null = null
   private selection: IDecoration | null = null
+  /** Camada que esmaece cada bloco antigo (veja `isDimmed`). */
+  private dimEls = new Map<CommandBlock, HTMLElement>()
+  /** Bloco sob o mouse: volta ao contraste normal. */
+  private hovered: CommandBlock | null = null
   private disposables: IDisposable[] = []
 
   constructor(
@@ -147,6 +153,54 @@ export class CommandBlocks implements IDisposable {
         for (const b of this.blocks) if (b.end) this.render(b)
       }),
     )
+    const el = term.element
+    if (el) {
+      const move = (e: MouseEvent) => this.setHovered(this.blockAtY(e.clientY))
+      const leave = () => this.setHovered(null)
+      el.addEventListener('mousemove', move)
+      el.addEventListener('mouseleave', leave)
+      this.disposables.push({
+        dispose: () => {
+          el.removeEventListener('mousemove', move)
+          el.removeEventListener('mouseleave', leave)
+        },
+      })
+    }
+  }
+
+  /**
+   * Bloco esmaecido: com a opção ligada, todos menos o último que terminou (e ele também enquanto outro
+   * comando roda). Assim só o que acabou de acontecer fica em contraste total.
+   */
+  private isDimmed(b: CommandBlock): boolean {
+    if (!this.cb.dimOld?.()) return false
+    return this.running != null || b !== this.blocks[this.blocks.length - 1]
+  }
+
+  /** Refaz o esmaecimento de todos os blocos (a opção mudou). */
+  refreshDim() {
+    for (const b of this.blocks) if (b.end) this.render(b)
+  }
+
+  /** O bloco na altura `clientY` da tela (pela linha do buffer), ou `null`. */
+  private blockAtY(clientY: number): CommandBlock | null {
+    if (this.dimEls.size === 0) return null
+    const screen = this.term.element?.querySelector('.xterm-screen')
+    if (!screen) return null
+    const rect = screen.getBoundingClientRect()
+    if (rect.height <= 0) return null
+    const row = this.term.buffer.active.viewportY + Math.floor(((clientY - rect.top) / rect.height) * this.term.rows)
+    for (const b of this.dimEls.keys()) {
+      if (b.end && row >= b.prompt.line && row < b.end.line) return b
+    }
+    return null
+  }
+
+  private setHovered(b: CommandBlock | null) {
+    if (b === this.hovered) return
+    if (this.hovered) this.dimEls.get(this.hovered)?.classList.remove('is-hover')
+    this.hovered = b
+    if (b) this.dimEls.get(b)?.classList.add('is-hover')
   }
 
   /**
@@ -316,6 +370,9 @@ export class CommandBlocks implements IDisposable {
       data: null,
     }
     this.pendingCommand = ''
+    // O último bloco deixa de ser o atual: passa a ficar esmaecido.
+    const last = this.blocks[this.blocks.length - 1]
+    if (last && this.cb.dimOld?.()) this.render(last)
   }
 
   /** Imagens citadas no comando ou na saída: se alguma existir, o bloco ganha o botão da prévia. */
@@ -400,10 +457,23 @@ export class CommandBlocks implements IDisposable {
   private render(b: CommandBlock) {
     for (const d of this.decorations.get(b) ?? []) d.dispose()
     this.decorations.delete(b)
+    this.dimEls.delete(b)
     if (b.prompt.isDisposed || !b.end || b.end.isDisposed) return
     const height = Math.max(1, b.end.line - b.prompt.line)
     const failed = b.exitCode != null && b.exitCode !== 0
     const list: IDecoration[] = []
+
+    // Bloco antigo: uma camada com o fundo do terminal por cima do texto, que some com o mouse em cima.
+    if (this.isDimmed(b)) {
+      const dim = this.term.registerDecoration({ marker: b.prompt, x: 0, width: this.term.cols, height, layer: 'top' })
+      dim?.onRender((el) => {
+        el.className = 'xterm-decoration termo-block-dim'
+        el.classList.toggle('is-hover', this.hovered === b)
+        el.style.setProperty('--block-dim-bg', this.term.options.theme?.background ?? 'transparent')
+        this.dimEls.set(b, el)
+      })
+      if (dim) list.push(dim)
+    }
 
     // Barra na margem esquerda, do prompt até o fim da saída.
     const bar = this.term.registerDecoration({
@@ -574,6 +644,8 @@ export class CommandBlocks implements IDisposable {
 
   private disposeBlock(b: CommandBlock) {
     if (this.selected === b || this.focus === b) this.clearSelection()
+    if (this.hovered === b) this.hovered = null
+    this.dimEls.delete(b)
     for (const d of this.decorations.get(b) ?? []) d.dispose()
     this.decorations.delete(b)
     b.prompt.dispose()

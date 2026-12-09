@@ -7,7 +7,7 @@ import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { type ITheme, Terminal } from '@xterm/xterm'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import { SkeletonBar } from '../../lib/Skeleton'
@@ -33,6 +33,7 @@ import { openLink } from '../browser/links'
 import { ClaudeBar } from '../claude-bar/ClaudeBar'
 import { imagePasteKey } from '../claude-bar/claude'
 import type { TerminalActions } from '../context-menu/types'
+import { FileCard, type FileCardTarget } from '../files/FileCard'
 import type { Severity, TriggerHit } from '../highlights/matchers'
 import { SearchBar } from '../highlights/SearchBar'
 import { TerminalHighlights } from '../highlights/terminalHighlights'
@@ -145,7 +146,12 @@ const withRuler = (theme: ITheme): ITheme => {
 
 const warn = (s: string) => `\x1b[33m⚠ ${s}\x1b[0m\r\n`
 /** Espaço mínimo acima do cursor para a lista abrir para cima. */
+/** Espaço entre as linhas: folga para ler saída no shell, nenhuma em programas de tela cheia (caixas contínuas). */
+const LINE_HEIGHT = { shell: 1.2, fullscreen: 1 } as const
+
 const ROOM_ABOVE = 140
+/** Tempo parado num caminho até o card do arquivo aparecer. */
+const FILE_CARD_DELAY = 350
 
 export function TerminalView({
   kind,
@@ -203,6 +209,11 @@ export function TerminalView({
   const [ai, setAi] = useState<AiPanelState | null>(null)
   /** Prévia das imagens citadas por um bloco (botão da imagem na barra do bloco). */
   const [images, setImages] = useState<{ paths: string[]; anchor: ImagePreviewAnchor } | null>(null)
+  // Card do arquivo sob o mouse; os refs seguram o card aberto enquanto o mouse está nele.
+  const [fileCard, setFileCard] = useState<FileCardTarget | null>(null)
+  const fileCardKeepRef = useRef<() => void>(() => {})
+  const fileCardHideRef = useRef<() => void>(() => {})
+  const closeFileCard = useCallback(() => setFileCard(null), [])
   /** Menu de exportar os blocos (botão do bloco ou E com blocos selecionados). */
   const [exporting, setExporting] = useState<{ blocks: ExportBlock[]; anchor: BlockExportAnchor } | null>(null)
   const aiSeq = useRef(0)
@@ -292,6 +303,7 @@ export function TerminalView({
   /** Cabeçalho fixo: o comando cuja saída ocupa o topo da tela, e onde desenhá-lo. */
   const [sticky, setSticky] = useState<{ block: StickyBlock; place: StickyPlace } | null>(null)
   const updateStickyRef = useRef<() => void>(() => {})
+  const refreshDimRef = useRef<() => void>(() => {})
   const openCopyModeRef = useRef<() => void>(() => {})
   /** Marcadores: marcar a linha (sob o mouse, a seleção ou a última da saída) e pular entre eles. */
   const bookmarkRef = useRef<(op: 'toggle' | 'prev' | 'next' | 'clear') => void>(() => {})
@@ -373,7 +385,9 @@ export function TerminalView({
     const term = new Terminal({
       fontFamily: terminalFontFamily(settings.fontFamily),
       fontSize: terminalFontSize(settings.fontSize, settings.interfaceSize),
-      lineHeight: 1.2,
+      lineHeight: LINE_HEIGHT.shell,
+      // Caracteres que se sobrepõem à célula seguinte (alguns ícones e setas) encolhem para caber nela.
+      rescaleOverlappingGlyphs: true,
       cursorBlink: true,
       cursorStyle: 'bar',
       allowProposedApi: true,
@@ -492,6 +506,7 @@ export function TerminalView({
     const blocks = new CommandBlocks(term, {
       finished: problems.finished,
       copy: (text) => void copyText(text),
+      dimOld: () => settingsRef.current.dimOldBlocks,
       failColor: () => term.options.theme?.red ?? term.options.theme?.foreground ?? 'red',
       cwd: () => shell.cwd,
       filter: (b) => setBlockFilter(b),
@@ -539,7 +554,17 @@ export function TerminalView({
           .catch((err) => seq === aiSeq.current && setAi({ command, block, status: 'error', text: String(err) }))
       },
     })
-    term.buffer.onBufferChange((b) => setAltBuffer(b.type === 'alternate'))
+    refreshDimRef.current = () => blocks.refreshDim()
+    term.buffer.onBufferChange((b) => {
+      const alt = b.type === 'alternate'
+      setAltBuffer(alt)
+      // Programas de tela cheia (vim, htop, lazygit) desenham caixas que só fecham sem folga entre as linhas.
+      const lineHeight = alt ? LINE_HEIGHT.fullscreen : LINE_HEIGHT.shell
+      if (term.options.lineHeight !== lineHeight) {
+        term.options.lineHeight = lineHeight
+        if (host.offsetWidth > 0) fit.fit()
+      }
+    })
     // Cabeçalho fixo do comando: recalculado uma vez por quadro ao rolar, escrever ou redimensionar.
     let stickyFrame = 0
     updateStickyRef.current = () => {
@@ -562,6 +587,23 @@ export function TerminalView({
     term.onResize(() => updateStickyRef.current())
     // Antes dos destaques: no mesmo lugar, o id de uma sessão ganha do link de hash do git.
     const sessionLinks = registerSessionLinks(term)
+    let fileShow: ReturnType<typeof setTimeout> | undefined
+    let fileHide: ReturnType<typeof setTimeout> | undefined
+    /** Muda a cada hover e saída: um card que esperava a pasta do Claude não abre depois que o mouse saiu. */
+    let fileSeq = 0
+    // Sai do caminho: o card espera um pouco, para dar tempo de o mouse chegar nele.
+    const hideFileCard = () => {
+      fileSeq++
+      clearTimeout(fileShow)
+      clearTimeout(fileHide)
+      fileHide = setTimeout(() => setFileCard(null), 200)
+    }
+    fileCardKeepRef.current = () => clearTimeout(fileHide)
+    fileCardHideRef.current = hideFileCard
+    term.onScroll(() => {
+      clearTimeout(fileShow)
+      setFileCard(null)
+    })
     const highlights = new TerminalHighlights(term, {
       settings: settings.highlights,
       colors: highlightColors(terminalTheme),
@@ -569,6 +611,40 @@ export function TerminalView({
       onSeverity: (s) => cbRef.current.onSeverity?.(s),
       // Só a saída do processo desta aba: o texto restaurado da última vez não dispara gatilho.
       onTrigger: (hit) => sessionId != null && cbRef.current.onTrigger?.(hit),
+      onFileHover: (m, e) => {
+        clearTimeout(fileHide)
+        clearTimeout(fileShow)
+        // Um instante parado em cima: passar o mouse pela saída não abre card nenhum.
+        const seq = ++fileSeq
+        fileShow = setTimeout(async () => {
+          // O Claude Code não tem integração de shell: a pasta dele vem da linha de status (a mesma da barra).
+          const claudeCwd =
+            !shell.cwd && claudeRef.current && sessionId != null
+              ? await ipc.claudeLine(sessionId).then(
+                  (l) => l?.cwd || null,
+                  () => null,
+                )
+              : null
+          if (seq !== fileSeq) return
+          const area = wrap.getBoundingClientRect()
+          const screen = term.element?.querySelector('.xterm-screen')?.getBoundingClientRect()
+          if (!screen || screen.height <= 0) return
+          const cell = screen.height / term.rows
+          const lineTop = screen.top + Math.floor((e.clientY - screen.top) / cell) * cell - area.top
+          setFileCard({
+            path: m.path ?? m.text,
+            line: m.line,
+            column: m.column,
+            cwd: shell.cwd ?? claudeCwd ?? cwd ?? null,
+            x: e.clientX - area.left,
+            lineTop,
+            lineBottom: lineTop + cell,
+            width: area.width,
+            height: area.height,
+          })
+        }, FILE_CARD_DELAY)
+      },
+      onFileLeave: () => hideFileCard(),
     })
     highlightsRef.current = highlights
     openSearchRef.current = () => setSearch(searchAddon)
@@ -1120,6 +1196,8 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       highlightsRef.current = null
       cbRef.current.onActions?.(null)
       blocks.dispose()
+      clearTimeout(fileShow)
+      clearTimeout(fileHide)
       problems.dispose()
       bookmarks.dispose()
       wrap.removeEventListener('mousemove', onMouse)
@@ -1183,6 +1261,10 @@ ${warn(`não foi possível copiar: ${err}`)}`),
   // Ligar ou desligar o cabeçalho fixo vale na hora.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refaz só quando a opção muda
   useEffect(() => updateStickyRef.current(), [settings.stickyCommand])
+
+  // Ligar ou desligar o esmaecimento dos comandos anteriores vale na hora.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refaz só quando a opção muda
+  useEffect(() => refreshDimRef.current(), [settings.dimOldBlocks])
 
   // Ctrl+Shift+Espaço abre a seleção rápida e Ctrl+Shift+X o modo de cópia, do xterm ou do editor de
   // entrada (captura antes deles).
@@ -1539,6 +1621,14 @@ ${warn(`não foi possível copiar: ${err}`)}`),
             setExporting(null)
             termRef.current?.focus()
           }}
+        />
+      )}
+      {fileCard && (
+        <FileCard
+          target={fileCard}
+          onClose={closeFileCard}
+          onPointerEnter={() => fileCardKeepRef.current()}
+          onPointerLeave={() => fileCardHideRef.current()}
         />
       )}
       {images && (

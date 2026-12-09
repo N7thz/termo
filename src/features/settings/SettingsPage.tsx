@@ -336,6 +336,12 @@ export function SettingsPage({
                 onChange={(autoOpenJson) => save({ autoOpenJson })}
               />
               <Toggle
+                label="Esmaecer os comandos anteriores"
+                description="Só o último comando e a saída dele ficam em contraste total. Passe o mouse num bloco antigo para vê-lo normal."
+                checked={settings.dimOldBlocks}
+                onChange={(dimOldBlocks) => save({ dimOldBlocks })}
+              />
+              <Toggle
                 label="Escurecer o painel sem foco"
                 description="Na tela dividida, a metade que não recebe o teclado fica mais apagada."
                 checked={settings.dimInactivePane}

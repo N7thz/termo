@@ -169,6 +169,15 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   programas do terminal). O sino continua com o histórico (Claude, comandos, programas). Código: `src/lib/toast.tsx`
   (`toast.*`, nunca a ui-sdk direto) e `src/lib/clipboard.ts` (`copyText`). Erro ao desenhar a interface mostra
   "Algo deu errado nesta tela" + Recarregar (`src/lib/ErrorBoundary.tsx`) em vez da janela em branco.
+- 2026-12-08: card de arquivo no terminal, adaptado do card de mídia do db-messages (pedido do usuário: "parecido com o
+  db, mais compacto"). Aparece ao parar o mouse 350 ms num caminho da saída (o xterm não abre espaço entre as linhas,
+  então nada é inserido na saída); some 200 ms depois de o mouse sair, e fica enquanto o mouse está nele. 296px,
+  material dos painéis suspensos: ícone do lucide num quadrado com o tom do tipo a 14% (PDF vermelho, planilha verde,
+  documento e vídeo azul, imagem e áudio magenta, compactado e JSON amarelo, configuração ciano, código e Markdown no
+  acento), nome em negrito (+ `:linha`), "tipo · tamanho · data" ("hoje às 14:03", "ontem", "12 de nov."). Ações
+  compactas numa linha: Visualizar, Abrir, Pasta; a principal ganha o acento. "Baixar" do db-messages virou Abrir e
+  Pasta (o arquivo já está na máquina). Abrir só aparece para o que o app padrão só mostra (lista do editor.rs);
+  programas e scripts ficam com Pasta. Embaixo da linha, ou em cima sem espaço; rolar ou Esc fecha.
 
 ## Open questions
 

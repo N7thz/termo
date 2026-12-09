@@ -18,6 +18,7 @@ interface Props {
 
 const TOGGLES: { key: keyof Omit<HighlightSettings, 'rules'>; label: string }[] = [
   { key: 'fileLinks', label: 'Caminhos arquivo:linha clicáveis (Ctrl+clique abre no VS Code)' },
+  { key: 'fileNames', label: 'Nome do arquivo em destaque nos caminhos (a pasta fica discreta)' },
   { key: 'severity', label: 'Marcar erros e avisos' },
   { key: 'gitHashes', label: 'Hashes do git (clique copia)' },
   { key: 'network', label: 'localhost:porta e IPs' },
@@ -25,6 +26,7 @@ const TOGGLES: { key: keyof Omit<HighlightSettings, 'rules'>; label: string }[] 
   { key: 'diffs', label: 'Linhas de diff (+ verde, − vermelho)' },
   { key: 'timestamps', label: 'Datas e horas em tom discreto' },
   { key: 'uuids', label: 'UUIDs' },
+  { key: 'stackTraces', label: 'Stack traces: linhas de bibliotecas e do runtime discretas' },
 ]
 
 const ROW = 'flex items-center justify-between gap-2.5 text-[13px] tracking-[0.005em]'

@@ -48,6 +48,31 @@ pub fn resolve_file(path: &str, cwd: Option<&str>) -> Result<PathBuf, String> {
     }
 }
 
+/// O que o card de arquivo do terminal mostra.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileInfo {
+    /// Caminho completo.
+    pub path: String,
+    pub size: u64,
+    /// Última modificação, em milissegundos desde 1970 (`None` se o sistema não informa).
+    pub modified: Option<u64>,
+    /// Abre no app padrão sem rodar nada (veja [`runs_when_opened`]).
+    pub openable: bool,
+}
+
+/// Tamanho, data e se o arquivo citado (relativo a `cwd`) pode abrir no app padrão.
+pub fn info(path: &str, cwd: Option<&str>) -> Result<FileInfo, String> {
+    let file = resolve_file(path, cwd)?;
+    let meta = std::fs::metadata(&file).map_err(|e| format!("não foi possível ler {}: {e}", file.display()))?;
+    let modified = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64);
+    Ok(FileInfo { path: file.display().to_string(), size: meta.len(), modified, openable: !runs_when_opened(&file) })
+}
+
 /// Argumento do `code --goto`: `arquivo:linha:coluna` (linha/coluna só quando existem).
 pub fn goto_arg(file: &Path, line: Option<u32>, column: Option<u32>) -> String {
     let mut s = file.display().to_string();
@@ -110,6 +135,10 @@ mod tests {
         assert_eq!(resolve_file("src/a.ts", Some(&cwd)).unwrap(), dir.join("src/a.ts"));
         assert!(resolve_file("src/nao.ts", Some(&cwd)).is_err());
         assert!(resolve_file("src", Some(&cwd)).is_err(), "pasta não é arquivo");
+        let i = info("src/a.ts", Some(&cwd)).unwrap();
+        assert_eq!((i.size, i.openable), (1, true));
+        assert!(i.modified.is_some());
+        assert!(info(r"\\servidor\pasta\a.pdf", None).is_err(), "caminho de rede");
         fs::remove_dir_all(dir).unwrap();
     }
 }

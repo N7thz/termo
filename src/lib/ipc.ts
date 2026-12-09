@@ -12,6 +12,7 @@ import type { CliReply, CliRequest } from '../features/cli/cli'
 import type { FileDiff, ReviewStatus } from '../features/code-review/diff'
 import type { CommitDetail, LogPage, Stash } from '../features/code-review/history'
 import type { ImportFile } from '../features/config-io/configFile'
+import type { FileInfo } from '../features/files/fileTypes'
 import type { GitBranchInfo } from '../features/git-branch/types'
 import type { NodeInfo, NodeVersions } from '../features/node-version/types'
 import type { PortInfo } from '../features/ports/ports'
@@ -249,6 +250,12 @@ export const ipc = {
   browserVisible: (visible: boolean) => invoke<void>('browser_visible', { visible }),
   browserGo: (action: 'back' | 'forward' | 'reload') => invoke<void>('browser_go', { action }),
   browserClose: () => invoke<void>('browser_close'),
+  /** Tamanho, data e se abre no app padrão: o card de um arquivo citado na saída (caminho relativo usa `cwd`). */
+  fileInfo: (path: string, cwd?: string | null) => invoke<FileInfo>('file_info', { path, cwd: cwd ?? null }),
+  /** Abre no app padrão (só o que não roda nada ao abrir). */
+  fileOpen: (path: string, cwd?: string | null) => invoke<void>('file_open', { path, cwd: cwd ?? null }),
+  /** Abre a pasta com o arquivo selecionado. */
+  fileReveal: (path: string, cwd?: string | null) => invoke<void>('file_reveal', { path, cwd: cwd ?? null }),
   /** Abre o arquivo no VS Code na linha/coluna (ou no app padrão); caminho relativo usa `cwd`. */
   openInEditor: (path: string, line?: number, column?: number, cwd?: string | null) =>
     invoke<void>('open_in_editor', { path, line: line ?? null, column: column ?? null, cwd: cwd ?? null }),

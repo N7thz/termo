@@ -25,6 +25,10 @@ pub struct HighlightSettings {
     pub timestamps: bool,
     /// UUIDs.
     pub uuids: bool,
+    /// Stack traces: linhas de bibliotecas e do runtime esmaecidas, as do projeto ficam em destaque.
+    pub stack_traces: bool,
+    /// Caminhos: a pasta esmaecida, o nome do arquivo em destaque.
+    pub file_names: bool,
     /// Regras próprias: regex + cor.
     pub rules: Vec<HighlightRule>,
 }
@@ -40,6 +44,8 @@ impl Default for HighlightSettings {
             diffs: true,
             timestamps: true,
             uuids: true,
+            stack_traces: true,
+            file_names: true,
             rules: vec![HighlightRule {
                 pattern: r"\b(TODO|FIXME|HACK)\b".into(),
                 color: "#e0af68".into(),

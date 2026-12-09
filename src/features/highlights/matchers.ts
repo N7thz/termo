@@ -20,14 +20,17 @@ export type Severity = 'error' | 'warning'
 
 // Extensões comuns de código/config; exigir extensão evita casar palavras soltas como "a/b".
 const EXT =
-  'tsx?|jsx?|mjs|cjs|json|jsonc|rs|toml|py|go|java|kt|cs|cpp|cc|c|h|hpp|rb|php|swift|css|scss|html|vue|svelte|md|mdx|ya?ml|sql|sh|ps1|psm1|lock|env|txt|log|prisma|graphql|astro|xml|ini|cfg|conf|dockerfile|gradle|lua|zig|dart|ex|exs|erl|hs|ml|scala|clj|r|pl'
+  'tsx?|jsx?|mjs|cjs|json|jsonc|rs|toml|py|go|java|kt|cs|cpp|cc|c|h|hpp|rb|php|swift|css|scss|html|vue|svelte|md|mdx|ya?ml|sql|sh|ps1|psm1|lock|env|txt|log|prisma|graphql|astro|xml|ini|cfg|conf|dockerfile|gradle|lua|zig|dart|ex|exs|erl|hs|ml|scala|clj|r|pl' +
+  // Documentos, planilhas, mídia e compactados (os tipos do card do arquivo).
+  '|pdf|docx?|odt|rtf|xlsx?|xlsm|ods|csv|tsv|pptx?|odp|png|jpe?g|gif|webp|bmp|ico|svg|tiff?|avif|mp4|webm|mkv|mov|avi|mp3|wav|ogg|flac|aac|opus|m4a|zip|rar|7z|gz|tgz|tar|bz2|xz|json5|markdown'
 
 /**
  * Caminhos com extensão, opcionalmente com posição:
- * `src/App.tsx:42:10`, `C:\proj\main.rs:7`, `./a/b.ts(12,5)`, `../x.json`, `D:/x/y.md`.
+ * `src/App.tsx:42:10`, `C:\proj\main.rs:7`, `./a/b.ts(12,5)`, `../x.json`, `D:/x/y.md`, `@docs/a.pdf` (menção do
+ * Claude Code: o `@` fica fora do caminho).
  */
 const FILE_RE = new RegExp(
-  String.raw`(?<![\w/\\.@-])((?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w@.+-]+[\\/])*[\w@.+-]*\.(?:${EXT}))(?:(?::(\d+))(?::(\d+))?|\((\d+),(\d+)\))?(?![\w])`,
+  String.raw`(?<![\w/\\.@-])@?((?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w@.+-]+[\\/])*[\w@.+-]*\.(?:${EXT}))(?:(?::(\d+))(?::(\d+))?|\((\d+),(\d+)\))?(?![\w])`,
   'gi',
 )
 
@@ -49,13 +52,17 @@ export function findLinks(line: string): TextMatch[] {
   const found: TextMatch[] = []
 
   for (const m of line.matchAll(FILE_RE)) {
-    const [text, path, l1, c1, l2, c2] = m
+    const [whole, path, l1, c1, l2, c2] = m
+    // shortcut: um "@scope/x.ts" solto também perde o "@"; raro fora de node_modules (lá vem depois de "/").
+    const at = whole.startsWith('@') ? 1 : 0
+    const text = whole.slice(at)
     // URLs são tratadas pelo addon de links da web.
     if (/^[a-z]+:\/\//i.test(line.slice(Math.max(0, m.index - 10), m.index + text.length)) && !/^[A-Za-z]:/.test(path))
       continue
     const lineNo = Number(l1 ?? l2) || undefined
     const col = Number(c1 ?? c2) || undefined
-    found.push({ kind: 'file', start: m.index, end: m.index + text.length, text, path, line: lineNo, column: col })
+    const start = m.index + at
+    found.push({ kind: 'file', start, end: start + text.length, text, path, line: lineNo, column: col })
   }
 
   const add = (re: RegExp, kind: LinkKind) => {
@@ -274,4 +281,44 @@ export function diffLine(line: string, inDiff: boolean): { kind: DiffKind | null
   // Contexto do diff começa com espaço; qualquer outra coisa encerra o diff.
   if (line.startsWith(' ') || line.startsWith(' No newline')) return { kind: null, inDiff: true }
   return { kind: null, inDiff: false }
+}
+
+export type FrameKind = 'library' | 'own'
+
+/** Linha de stack trace reconhecida; `python` diz que as linhas indentadas seguintes são o código do frame. */
+export interface FrameState {
+  kind: FrameKind
+  python: boolean
+}
+
+// Frame com "at": JS/TS (Node, Bun, Deno), Java/Kotlin, .NET e a linha de posição do backtrace do Rust.
+const AT_FRAME_RE = /^\s+at\s+\S/
+// Frame numerado do backtrace do Rust: "  12: std::rt::lang_start".
+const RUST_FRAME_RE = /^\s+\d+:\s+\S/
+const PY_FRAME_RE = /^\s+File "([^"]+)", line \d+/
+// Código de terceiros ou do runtime: dependências, módulos internos do Node, bibliotecas padrão.
+const LIBRARY_AT_RE =
+  /node_modules|node:internal|\(node:|\(internal\/|<anonymous>|\(native\)|\/rustc\/|[\\/]\.cargo[\\/]registry|[\\/]\.rustup[\\/]|^\s+at\s+(?:java|javax|jdk|sun|com\.sun|kotlin|kotlinx|scala|org\.junit|org\.springframework|org\.apache|System|Microsoft)\.|^\s+at\s+async\s+Promise\.all/
+const LIBRARY_RUST_RE =
+  /^\s+\d+:\s+(?:<?(?:std|core|alloc|tokio|futures\w*|rayon\w*|tracing\w*)::|__rust|rust_begin_unwind|rust_panic|_?start\b|__libc|BaseThreadInitThunk|RtlUserThreadStart|<unknown>)/
+const LIBRARY_PY_RE = /site-packages|dist-packages|[\\/]lib[\\/]python\d|[\\/]Lib[\\/]|^<frozen |^<string>$/
+
+/**
+ * Linha de stack trace (JS/TS, Python, Rust, Java/Kotlin, .NET): do projeto (`own`) ou de biblioteca e
+ * runtime (`library`). `prev` é o resultado da linha anterior: no Python o código e o `^^^^` do frame vêm
+ * nas linhas indentadas logo depois do `File "..."` e seguem o tipo dele. `null` fora de stack trace.
+ */
+export function stackFrame(line: string, prev: FrameState | null): FrameState | null {
+  const py = PY_FRAME_RE.exec(line)
+  if (py) return { kind: LIBRARY_PY_RE.test(py[1]) ? 'library' : 'own', python: true }
+  if (prev?.python && /^\s{4,}\S/.test(line)) return prev
+  if (AT_FRAME_RE.test(line)) return { kind: LIBRARY_AT_RE.test(line) ? 'library' : 'own', python: false }
+  if (/^\s+\.\.\. \d+ more\s*$/.test(line)) return { kind: 'library', python: false }
+  if (RUST_FRAME_RE.test(line)) return { kind: LIBRARY_RUST_RE.test(line) ? 'library' : 'own', python: false }
+  return null
+}
+
+/** A parte da pasta de um caminho (até a última barra, inclusive); 0 se o caminho não tem pasta. */
+export function folderLength(path: string): number {
+  return Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1
 }

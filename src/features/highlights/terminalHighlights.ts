@@ -1,4 +1,4 @@
-import type { IDecoration, IDisposable, ILink, IMarker, Terminal } from '@xterm/xterm'
+import type { IBufferCell, IBufferLine, IDecoration, IDisposable, ILink, IMarker, Terminal } from '@xterm/xterm'
 import { copyText } from '../../lib/clipboard'
 import { ipc } from '../../lib/ipc'
 import type { HighlightSettings } from '../../shared/types'
@@ -9,11 +9,14 @@ import {
   classifyLine,
   compileRules,
   diffLine,
+  type FrameState,
   findCustom,
   findLinks,
   findTokens,
   findTriggers,
+  folderLength,
   type Severity,
+  stackFrame,
   type TextMatch,
   type TokenKind,
   type TriggerHit,
@@ -34,6 +37,9 @@ interface Options {
   onSeverity: (severity: Severity) => void
   /** Uma regra com avisar/marcar casou com uma linha nova (já limitado a um por regra a cada 5 s). */
   onTrigger?: (hit: TriggerHit) => void
+  /** O mouse parou num caminho de arquivo (card do arquivo) e saiu dele. */
+  onFileHover?: (file: TextMatch, event: MouseEvent) => void
+  onFileLeave?: () => void
 }
 
 /** Quantas linhas para trás olhar depois de uma saída grande (o resto fica sem marca). */
@@ -53,9 +59,12 @@ const hexAlpha = (hex: string, alpha: number) => {
  * - linhas de erro/aviso: fundo tingido, barra à esquerda e marca na régua da direita;
  * - níveis de log (INFO, WARN...), datas/horas e UUIDs coloridos;
  * - linhas de diff (+/-) tingidas de verde/vermelho, só dentro de um diff;
+ * - stack traces: as linhas de bibliotecas e do runtime em tom discreto, para as do projeto saltarem;
+ * - caminhos: a pasta em tom discreto, o nome do arquivo na cor normal;
  * - regras próprias: trechos coloridos.
  *
- * As cores novas vêm da paleta ANSI do tema do terminal (term.options.theme), então seguem o tema.
+ * As cores novas vêm da paleta ANSI do tema do terminal (term.options.theme), então seguem o tema. O tom
+ * discreto (stack traces, pastas) só cobre o texto que o programa deixou na cor padrão: não apaga cor nenhuma.
  *
  * Só linhas que já passaram (acima do cursor) são marcadas, uma vez cada; o buffer alternativo
  * (vim, less, htop) é ignorado.
@@ -70,6 +79,10 @@ export class TerminalHighlights implements IDisposable {
   private scanned: IMarker | undefined
   /** A saída está dentro de um diff (para não tingir "- item" de listas comuns). */
   private inDiff = false
+  /** Linha anterior de stack trace (o Python põe o código do frame na linha de baixo). */
+  private frame: FrameState | null = null
+  /** Célula reaproveitada para ler a cor de cada coluna. */
+  private cell: IBufferCell | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
   /** Set: com o histórico cheio cada linha nova descarta decorações, e tirar de um array custaria O(n) cada. */
   private decorations = new Set<IDecoration>()
@@ -109,6 +122,10 @@ export class TerminalHighlights implements IDisposable {
         text: m.text,
         decorations: { underline: true, pointerCursor: true },
         activate: (event: MouseEvent) => this.activate(m, event),
+        ...(m.kind === 'file' && {
+          hover: (event: MouseEvent) => this.opts.onFileHover?.(m, event),
+          leave: () => this.opts.onFileLeave?.(),
+        }),
       }))
     return links.length ? links : undefined
   }
@@ -168,7 +185,8 @@ export class TerminalHighlights implements IDisposable {
       last >= 0 && last <= cursorRow ? Math.max(last, cursorRow - MAX_SCAN) : Math.max(0, cursorRow - MAX_SCAN)
     const tokens = { logLevels: settings.logLevels, timestamps: settings.timestamps, uuids: settings.uuids }
     const anyToken = tokens.logLevels || tokens.timestamps || tokens.uuids
-    if (!settings.severity && !settings.diffs && !anyToken && this.rules.length === 0) {
+    const quiet = settings.stackTraces || settings.fileNames
+    if (!settings.severity && !settings.diffs && !anyToken && !quiet && this.rules.length === 0) {
       this.markScanned()
       return
     }
@@ -196,10 +214,29 @@ export class TerminalHighlights implements IDisposable {
           continue
         }
       }
-      if (!text.trim()) continue
+      if (!text.trim()) {
+        this.frame = null
+        continue
+      }
       // A linha lógica inteira (com as continuações quebradas) para classificar e para os gatilhos: um
       // "error" que caiu na segunda linha física também conta. As cores ficam na primeira linha física.
       const full = logicalText(buf, row, cursorRow, text)
+
+      let library = false
+      if (settings.stackTraces) {
+        this.frame = stackFrame(full, this.frame)
+        if (this.frame?.kind === 'library') {
+          library = true
+          this.quietRows(row, cursorRow)
+        }
+      }
+      if (settings.fileNames && !library) {
+        for (const m of findLinks(text)) {
+          if (m.kind !== 'file') continue
+          const folder = folderLength(m.path ?? m.text)
+          if (folder > 0) this.quiet(line, marker, m.start, m.start + folder)
+        }
+      }
 
       if (settings.severity) {
         const severity = classifyLine(full)
@@ -242,6 +279,37 @@ export class TerminalHighlights implements IDisposable {
         return this.ansi('brightBlack')
       case 'uuid':
         return this.ansi('magenta')
+    }
+  }
+
+  /**
+   * Tom discreto nas colunas [start, end) da linha, só onde o programa deixou a cor padrão (sem apagar a
+   * cor de um erro, de um diff do git etc.).
+   */
+  private quiet(line: IBufferLine, marker: () => IMarker | undefined, start: number, end: number) {
+    const color = this.ansi('brightBlack')
+    this.cell ??= line.getCell(0)
+    const cell = this.cell
+    if (!cell) return
+    let runStart = -1
+    for (let x = start; x <= end; x++) {
+      const plain = x < end && line.getCell(x, cell) !== undefined && cell.isFgDefault()
+      if (plain && runStart < 0) runStart = x
+      else if (!plain && runStart >= 0) {
+        this.paint(marker(), runStart, x - runStart, color)
+        runStart = -1
+      }
+    }
+  }
+
+  /** Tom discreto na linha `row` inteira e nas continuações quebradas dela. */
+  private quietRows(row: number, cursorRow: number) {
+    const buf = this.term.buffer.active
+    for (let r = row; r < cursorRow && r <= row + MAX_WRAPPED; r++) {
+      const line = buf.getLine(r)
+      if (!line || (r > row && !line.isWrapped)) break
+      let rowMarker: IMarker | undefined
+      this.quiet(line, () => (rowMarker ??= this.term.registerMarker(r - cursorRow)), 0, this.term.cols)
     }
   }
 

@@ -27,6 +27,29 @@ pub async fn open_in_editor(
     app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Tamanho, data e tipo de um arquivo citado na saída (card ao passar o mouse no caminho).
+#[tauri::command]
+pub async fn file_info(path: String, cwd: Option<String>) -> Result<editor::FileInfo, String> {
+    blocking(move || editor::info(&path, cwd.as_deref())).await
+}
+
+/// Abre um arquivo citado no app padrão, só se ele não roda nada ao abrir (texto, imagem, PDF, mídia).
+#[tauri::command]
+pub async fn file_open(app: AppHandle, path: String, cwd: Option<String>) -> Result<(), String> {
+    let file = editor::resolve_file(&path, cwd.as_deref())?;
+    if editor::runs_when_opened(&file) {
+        return Err("esse tipo de arquivo não é aberto pelo Termo: use Mostrar na pasta".into());
+    }
+    app.opener().open_path(file.to_string_lossy(), None::<&str>).map_err(|e| e.to_string())
+}
+
+/// Abre a pasta de um arquivo citado, com ele selecionado.
+#[tauri::command]
+pub async fn file_reveal(app: AppHandle, path: String, cwd: Option<String>) -> Result<(), String> {
+    let file = editor::resolve_file(&path, cwd.as_deref())?;
+    app.opener().reveal_item_in_dir(&file).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn viewer_read(path: String, cwd: Option<String>) -> Result<viewer::FileContent, String> {
     blocking(move || viewer::read(&path, cwd.as_deref())).await

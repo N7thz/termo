@@ -3,11 +3,14 @@ import {
   classifyLine,
   compileRules,
   diffLine,
+  type FrameState,
   findCustom,
   findLinks,
   findTokens,
   findTriggers,
+  folderLength,
   isValidRulePattern,
+  stackFrame,
   TRIGGER_INTERVAL_MS,
   triggerGate,
 } from './matchers'
@@ -50,6 +53,16 @@ describe('findLinks: arquivos', () => {
       line: 3,
       column: 1,
     })
+  })
+
+  test('menção @ do Claude Code e documentos', () => {
+    expect(findLinks('❯ @Downloads/riscos/RESUMO.pdf')[0]).toMatchObject({
+      path: 'Downloads/riscos/RESUMO.pdf',
+      text: 'Downloads/riscos/RESUMO.pdf',
+      start: 3,
+    })
+    expect(findLinks('veja dados.xlsx e foto.jpeg')).toHaveLength(2)
+    expect(kinds('nathan@gmail.com')).toEqual([])
   })
 
   test('sem extensão conhecida não vira link', () => {
@@ -223,4 +236,74 @@ test('gatilhos: um disparo por regra a cada 5 s', () => {
   expect(gate('b')).toBe(true)
   t = TRIGGER_INTERVAL_MS
   expect(gate('a')).toBe(true)
+})
+
+describe('stackFrame', () => {
+  const kinds = (lines: string[]) => {
+    let prev: FrameState | null = null
+    return lines.map((l) => {
+      prev = stackFrame(l, prev)
+      return prev?.kind ?? null
+    })
+  }
+
+  test('JS: node_modules e internos do Node são de biblioteca, o resto é do projeto', () => {
+    expect(
+      kinds([
+        'TypeError: x is undefined',
+        String.raw`    at parse (D:\app\src\parse.ts:12:5)`,
+        String.raw`    at Object.run (D:\app\node_modules\vite\dist\index.js:3:1)`,
+        '    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)',
+        '    at new Promise (<anonymous>)',
+      ]),
+    ).toEqual([null, 'own', 'library', 'library', 'library'])
+  })
+
+  test('Python: o código do frame segue o tipo da linha File', () => {
+    expect(
+      kinds([
+        'Traceback (most recent call last):',
+        '  File "/home/a/app/main.py", line 3, in <module>',
+        '    run()',
+        '  File "/usr/lib/python3.12/site-packages/requests/api.py", line 59, in get',
+        '    return request("get", url)',
+        '           ^^^^^^^^^^^^^^^^^^^',
+        'ValueError: ruim',
+      ]),
+    ).toEqual([null, 'own', 'own', 'library', 'library', 'library', null])
+  })
+
+  test('Rust: std e /rustc/ são de biblioteca', () => {
+    expect(
+      kinds([
+        '   0: std::panicking::begin_panic',
+        '             at /rustc/abc123/library/std/src/panicking.rs:616:12',
+        '   1: termo::main',
+        '             at ./src/main.rs:4:5',
+      ]),
+    ).toEqual(['library', 'library', 'own', 'own'])
+  })
+
+  test('Java e .NET', () => {
+    expect(
+      kinds([
+        '\tat com.acme.App.main(App.java:10)',
+        '\tat java.base/java.lang.Thread.run(Thread.java:833)',
+        '\t... 12 more',
+        '   at System.Linq.Enumerable.First[TSource](IEnumerable`1 source)',
+      ]),
+    ).toEqual(['own', 'library', 'library', 'library'])
+  })
+
+  test('texto comum não é stack trace', () => {
+    expect(kinds(['compilando 3 arquivos', '- item da lista', 'at home'])).toEqual([null, null, null])
+  })
+})
+
+describe('folderLength', () => {
+  test('até a última barra, nos dois sentidos', () => {
+    expect(folderLength('src/lib/shell.ts')).toBe(8)
+    expect(folderLength(String.raw`C:\proj\main.rs`)).toBe(8)
+    expect(folderLength('main.rs')).toBe(0)
+  })
 })

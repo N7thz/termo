@@ -18,12 +18,14 @@
     "defaultCwd": "",
     "defaultShell": "auto",
     "dimInactivePane": true,
+    "dimOldBlocks": true,
     "fontFamily": "'JetBrains Mono', 'Cascadia Code', 'Fira Code', Consolas, monospace",
     "fontSize": 14,
     "globalHotkey": "",
     "highlights": {
       "diffs": true,
       "fileLinks": true,
+      "fileNames": true,
       "gitHashes": true,
       "logLevels": true,
       "network": true,
@@ -36,6 +38,7 @@
         }
       ],
       "severity": true,
+      "stackTraces": true,
       "timestamps": true,
       "uuids": true
     },

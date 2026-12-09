@@ -107,3 +107,19 @@
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   box-shadow: inset 2px 0 0 var(--accent);
 }
+
+/* Bloco de um comando anterior (opção "Esmaecer os comandos anteriores"): o fundo do terminal por cima do
+   texto o deixa mais apagado; com o mouse em cima, a camada some. */
+.termo-block-dim {
+  pointer-events: none;
+  background: color-mix(in srgb, var(--block-dim-bg, var(--bg)) 42%, transparent);
+  transition: opacity 120ms ease-out;
+}
+.termo-block-dim.is-hover {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .termo-block-dim {
+    transition: none;
+  }
+}

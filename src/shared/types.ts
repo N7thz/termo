@@ -65,6 +65,8 @@ export interface Settings {
   stickyCommand: boolean
   /** Saída de comando em JSON abre sozinha na árvore do visualizador de dados. */
   autoOpenJson: boolean
+  /** Blocos de comandos anteriores esmaecidos: só o último fica em contraste total (o mouse em cima devolve). */
+  dimOldBlocks: boolean
   /** Esquemas de cores importados de outros terminais (ids `custom-...`); até 50. */
   customThemes: TerminalScheme[]
   /** Itens próprios da barra de status (um comando rodado de tempos em tempos); até 10. */
@@ -255,6 +257,10 @@ export interface HighlightSettings {
   timestamps: boolean
   /** UUIDs. */
   uuids: boolean
+  /** Stack traces: linhas de bibliotecas e do runtime esmaecidas. */
+  stackTraces: boolean
+  /** Caminhos: a pasta esmaecida, o nome do arquivo em destaque. */
+  fileNames: boolean
   rules: HighlightRule[]
 }
 
