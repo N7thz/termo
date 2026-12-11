@@ -34,6 +34,7 @@
       </a>
       <nav aria-label="Seções" data-nav>
         <a href="#recursos">Recursos</a>
+        <a href="#desempenho">Desempenho</a>
         <a href="#linha-de-comando">Linha de comando</a>
         <a href="#instalar">Instalar</a>
         <a href="https://github.com/N7thz/termo">GitHub</a>
@@ -158,6 +159,54 @@
           </ul>
         </section>
       </div>
+    </section>
+
+    <section id="desempenho" class="perf wrap" aria-labelledby="desempenho-titulo">
+      <div class="perf-head" data-reveal>
+        <h2 id="desempenho-titulo">Desempenho, medido</h2>
+        <p>O Termo ao lado de outros terminais na mesma máquina. Ele roda num WebView, então gasta mais memória e imprime texto mais devagar que os terminais nativos.</p>
+      </div>
+      <div class="perf-charts" data-reveal-children>
+        <figure class="perf-chart">
+          <figcaption><strong>Até o shell abrir</strong><span>segundos · menor é melhor</span></figcaption>
+          <ol class="bars">
+            <li style="--v: 0.327"><span>Alacritty</span><i></i><b>0,37 s</b></li>
+            <li style="--v: 0.434"><span>Windows Terminal</span><i></i><b>0,49 s</b></li>
+            <li style="--v: 0.493"><span>WezTerm</span><i></i><b>0,56 s</b></li>
+            <li style="--v: 0.962"><span>Warp</span><i></i><b>1,10 s</b></li>
+            <li class="is-termo" style="--v: 1"><span>Termo</span><i></i><b>1,14 s</b></li>
+          </ol>
+        </figure>
+        <figure class="perf-chart">
+          <figcaption><strong>Memória com uma aba parada</strong><span>MB · menor é melhor</span></figcaption>
+          <ol class="bars">
+            <li style="--v: 0.134"><span>Alacritty</span><i></i><b>80 MB</b></li>
+            <li style="--v: 0.147"><span>WezTerm</span><i></i><b>88 MB</b></li>
+            <li style="--v: 0.154"><span>Windows Terminal</span><i></i><b>92 MB</b></li>
+            <li class="is-termo" style="--v: 0.806"><span>Termo</span><i></i><b>481 MB</b></li>
+            <li style="--v: 1"><span>Warp</span><i></i><b>597 MB</b></li>
+          </ol>
+        </figure>
+        <figure class="perf-chart">
+          <figcaption><strong>Vazão de texto</strong><span>MB/s · maior é melhor</span></figcaption>
+          <ol class="bars">
+            <li style="--v: 1"><span>Warp</span><i></i><b>1,55 MB/s</b></li>
+            <li style="--v: 0.916"><span>Windows Terminal</span><i></i><b>1,42 MB/s</b></li>
+            <li style="--v: 0.819"><span>WezTerm</span><i></i><b>1,27 MB/s</b></li>
+            <li style="--v: 0.503"><span>Alacritty</span><i></i><b>0,78 MB/s</b></li>
+            <li class="is-termo" style="--v: 0.297"><span>Termo</span><i></i><b>0,46 MB/s</b></li>
+          </ol>
+        </figure>
+      </div>
+      <details class="perf-method" data-reveal>
+        <summary>Como foi medido</summary>
+        <p>Dezembro de 2026, num Ryzen 5 3600 com 16 GB e Windows 10 22H2. Versões: Termo 0.9.0, Warp 2026.11.18, Windows Terminal 1.25, WezTerm 20240203 e Alacritty 0.17, todos com as configurações padrão e o PowerShell 7.</p>
+        <ul>
+          <li><strong>Até o shell abrir:</strong> do clique até o terminal iniciar o ConPTY do shell. Mediana de 5 aberturas.</li>
+          <li><strong>Memória:</strong> todos os processos do terminal 10 s depois de abrir, sem contar o shell. No Termo entram os processos do WebView2.</li>
+          <li><strong>Vazão:</strong> imprimir com <code>type</code> um arquivo de 15,5 MB com cores ANSI, cores de 24 bits e Unicode. Mediana de 3 vezes, na janela de tamanho padrão de cada um. No Windows 10 o ConPTY limita todos.</li>
+        </ul>
+      </details>
     </section>
 
     <section id="linha-de-comando" class="cli wrap" aria-labelledby="cli-titulo">
