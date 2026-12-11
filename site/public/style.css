@@ -814,6 +814,8 @@ section h2 {
 }
 kbd {
   display: inline-block;
+  /* Sem isso a tecla no meio do texto deixa a linha mais alta que as outras. */
+  vertical-align: 0.05em;
   min-width: 1.6em;
   padding: 0.05em 0.4em;
   border: 1px solid var(--border);
@@ -821,7 +823,7 @@ kbd {
   border-radius: 6px;
   background: var(--surface);
   color: var(--text);
-  font: 400 0.8em / 1.5 var(--font-mono);
+  font: 400 0.8em / 1.35 var(--font-mono);
   text-align: center;
   white-space: nowrap;
 }
@@ -837,6 +839,9 @@ kbd {
   cursor: pointer;
   padding: 1rem 0;
   font-weight: 600;
+  /* Setinha na margem: a pergunta que quebra continua alinhada com o texto e com a resposta. */
+  margin-left: 1.1rem;
+  list-style-position: outside;
 }
 .faq summary::marker {
   color: var(--accent);
