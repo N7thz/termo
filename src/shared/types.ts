@@ -311,7 +311,8 @@ export interface ShellInfo {
 }
 
 export type PtyEvent =
-  | { kind: 'data'; data: string; bytes: number }
+  /** Saída crua do PTY (UTF-8); o xterm decodifica. */
+  | { kind: 'data'; data: Uint8Array }
   | { kind: 'exit'; code: number | null }
   /** Estado do Claude Code da aba, vindo dos hooks (src-tauri/src/agent_status.rs). */
   | { kind: 'agent'; state: AgentState }

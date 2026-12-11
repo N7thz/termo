@@ -3,8 +3,8 @@
 //! Fluxo de uma sessão:
 //! - leitor: lê o PTY e manda os pedaços num canal limitado (se encher, o leitor para e o
 //!   processo filho fica bloqueado na escrita: é o backpressure);
-//! - emissor: junta os pedaços por alguns ms, decodifica UTF-8 sem partir caracteres e envia
-//!   ao frontend. Se o frontend tiver mais de `HIGH_WATERMARK` bytes sem confirmar (`ack`),
+//! - emissor: junta os pedaços por alguns ms e envia os bytes crus ao frontend (o xterm decodifica o
+//!   UTF-8 e junta caracteres partidos entre lotes). Se o frontend tiver mais de `HIGH_WATERMARK` bytes sem confirmar (`ack`),
 //!   o emissor espera;
 //! - vigia: espera o processo terminar, guarda o código de saída e fecha o PTY, o que encerra
 //!   o leitor e faz o emissor mandar o evento `exit`.
@@ -35,8 +35,9 @@ const ACK_TIMEOUT: Duration = Duration::from_secs(2);
 #[derive(Clone, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum PtyEvent {
-    /// `bytes` é o valor que o frontend devolve no `ack` depois de desenhar.
-    Data { data: String, bytes: usize },
+    /// Saída crua; vai como binário, não em JSON (commands/pty.rs). O frontend devolve o tamanho no `ack`.
+    #[serde(skip)]
+    Data(Vec<u8>),
     Exit { code: Option<u32> },
     /// Estado do Claude Code da aba, vindo dos hooks (ver `agent_status`).
     Agent { state: AgentState },
@@ -208,8 +209,7 @@ impl PtyManager {
         thread::Builder::new()
             .name(format!("pty-{id}-emit"))
             .spawn(move || {
-                let mut carry = Vec::new();
-                'outer: while let Ok(first) = rx.recv() {
+                while let Ok(first) = rx.recv() {
                     let mut batch = first;
                     let deadline = Instant::now() + BATCH_WINDOW;
                     while batch.len() < BATCH_MAX {
@@ -220,23 +220,12 @@ impl PtyManager {
                             Err(RecvTimeoutError::Disconnected) => break,
                         }
                     }
-                    carry.extend_from_slice(&batch);
-                    let text = take_utf8(&mut carry, false);
-                    if text.is_empty() {
-                        continue;
-                    }
                     flow.wait_for_room();
-                    let bytes = text.len();
-                    flow.add(bytes);
-                    if !emit(PtyEvent::Data { data: text, bytes }) {
+                    flow.add(batch.len());
+                    if !emit(PtyEvent::Data(batch)) {
                         mgr.kill(id);
-                        break 'outer;
+                        break;
                     }
-                }
-                let rest = take_utf8(&mut carry, true);
-                if !rest.is_empty() {
-                    let bytes = rest.len();
-                    emit(PtyEvent::Data { data: rest, bytes });
                 }
                 // O vigia grava o código antes de fechar o PTY; espera um pouco por garantia.
                 let started = Instant::now();
@@ -339,51 +328,9 @@ impl PtyManager {
     }
 }
 
-/// Tira de `buf` o maior trecho UTF-8 completo. Um caractere partido no fim do lote fica
-/// guardado para o próximo; bytes inválidos viram U+FFFD. Com `flush`, esvazia tudo.
-pub fn take_utf8(buf: &mut Vec<u8>, flush: bool) -> String {
-    match std::str::from_utf8(buf) {
-        Ok(s) => {
-            let out = s.to_owned();
-            buf.clear();
-            out
-        }
-        Err(e) => {
-            let cut = if e.error_len().is_none() && !flush { e.valid_up_to() } else { buf.len() };
-            let out = String::from_utf8_lossy(&buf[..cut]).into_owned();
-            buf.drain(..cut);
-            out
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn keeps_split_char_for_next_batch() {
-        let bytes = "ação".as_bytes();
-        let mut buf = bytes[..2].to_vec(); // "a" + primeiro byte de "ç"
-        assert_eq!(take_utf8(&mut buf, false), "a");
-        assert_eq!(buf.len(), 1);
-        buf.extend_from_slice(&bytes[2..]);
-        assert_eq!(take_utf8(&mut buf, false), "ção");
-        assert!(buf.is_empty());
-    }
-
-    #[test]
-    fn replaces_invalid_bytes() {
-        let mut buf = vec![b'a', 0xff, b'b'];
-        assert_eq!(take_utf8(&mut buf, false), "a\u{fffd}b");
-    }
-
-    #[test]
-    fn flush_drains_incomplete_tail() {
-        let mut buf = vec![b'x', 0xc3];
-        assert_eq!(take_utf8(&mut buf, true), "x\u{fffd}");
-        assert!(buf.is_empty());
-    }
 
     #[test]
     fn flow_ack_unblocks() {
@@ -438,9 +385,10 @@ mod tests {
                 while !stop(&self.output) {
                     let left = end.saturating_duration_since(Instant::now());
                     match self.events.recv_timeout(left) {
-                        Ok(PtyEvent::Data { data, bytes }) => {
-                            assert_eq!(bytes, data.len());
-                            mgr.ack(self.id, bytes);
+                        Ok(PtyEvent::Data(data)) => {
+                            mgr.ack(self.id, data.len());
+                            // Os testes só leem ASCII; um caractere partido entre lotes não importa aqui.
+                            let data = String::from_utf8_lossy(&data);
                             if data.contains("\x1b[6n") {
                                 let _ = mgr.write(self.id, "\x1b[1;1R");
                             }

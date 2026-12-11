@@ -1180,9 +1180,10 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           }
           if (ev.kind === 'data') {
             // Confirma só depois de desenhar: é o que segura o backend quando a saída é enorme.
+            const bytes = ev.data.length
             term.write(ev.data, () => {
-              if (sessionId != null) void ipc.ack(sessionId, ev.bytes).catch(() => undefined)
-              else earlyAck += ev.bytes
+              if (sessionId != null) void ipc.ack(sessionId, bytes).catch(() => undefined)
+              else earlyAck += bytes
             })
           } else if (ev.kind === 'agent') {
             // Estado atrasado de um claude que já saiu (o shell está no prompt): não traz a barra de volta.

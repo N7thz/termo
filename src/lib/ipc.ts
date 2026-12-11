@@ -50,8 +50,9 @@ export const ipc = {
 
   /** Abre uma sessão; `onEvent` recebe a saída e o fim do processo. */
   createSession(opts: CreateSessionOptions, onEvent: (ev: PtyEvent) => void) {
-    const channel = new Channel<PtyEvent>()
-    channel.onmessage = onEvent
+    // A saída chega como binário (ArrayBuffer); fim do processo e estado do Claude, em JSON.
+    const channel = new Channel<ArrayBuffer | Exclude<PtyEvent, { kind: 'data' }>>()
+    channel.onmessage = (m) => onEvent(m instanceof ArrayBuffer ? { kind: 'data', data: new Uint8Array(m) } : m)
     return invoke<CreateSessionResult>('pty_create', { opts, onEvent: channel })
   },
   /** Shells instalados: pwsh, Windows PowerShell, cmd e as distros do WSL. */

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{State, Webview};
 
 use crate::pty::{PtyEvent, PtyManager, SpawnSpec};
@@ -52,7 +52,7 @@ pub async fn pty_create(
     ptys: State<'_, Ptys>,
     settings: State<'_, SettingsStore>,
     opts: CreateSessionOptions,
-    on_event: Channel<PtyEvent>,
+    on_event: Channel<InvokeResponseBody>,
 ) -> Result<CreateSessionResult, String> {
     let mut warnings = Vec::new();
     let (cwd, cwd_warning) = shell::resolve_cwd(opts.cwd.as_deref());
@@ -86,7 +86,17 @@ pub async fn pty_create(
         }
     }
     let spec = SpawnSpec { shell: &plan.program, args: plan.args, cwd: plan.cwd, cols: opts.cols, rows: opts.rows };
-    let id = ptys.spawn(webview.label(), spec, move |ev| on_event.send(ev).is_ok())?;
+    let id = ptys.spawn(webview.label(), spec, move |ev| {
+        // Saída como binário (chega como ArrayBuffer): sem escapar cada ESC em JSON nem decodificar aqui.
+        let body = match ev {
+            PtyEvent::Data(bytes) => InvokeResponseBody::Raw(bytes),
+            other => match serde_json::to_string(&other) {
+                Ok(json) => InvokeResponseBody::Json(json),
+                Err(_) => return true,
+            },
+        };
+        on_event.send(body).is_ok()
+    })?;
     Ok(CreateSessionResult {
         id,
         warnings,
