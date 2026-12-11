@@ -777,7 +777,7 @@ section h2 {
 }
 .help-head h1 {
   font-size: clamp(2rem, 4.6vw, 3rem);
-  font-weight: 700;
+  font-weight: 650;
   margin-block: 0.75rem 1rem;
 }
 .help-toc {
@@ -939,7 +939,8 @@ kbd {
   padding: 0 0.45rem;
   border-radius: 999px;
   background: color-mix(in srgb, var(--green) 16%, transparent);
-  color: var(--green);
+  /* Misturado ao texto: o verde puro sobre o fundo tingido fica abaixo de 4,5:1 no tema claro. */
+  color: color-mix(in oklab, var(--green) 75%, var(--text));
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.6;
@@ -960,5 +961,17 @@ kbd {
   }
   .keys {
     grid-template-columns: 1fr;
+  }
+}
+/* O índice só no celular: no computador o menu do topo já leva às seções. */
+@media (min-width: 761px) {
+  .help-toc {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .top {
+    background: var(--bg);
+    backdrop-filter: none;
   }
 }
