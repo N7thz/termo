@@ -19,7 +19,7 @@ function formatSize(bytes) {
   return `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`
 }
 
-if (!isWindows()) {
+if (note && !isWindows()) {
   note.textContent = isMobile()
     ? 'Abra esta página no computador para instalar. O Termo é só para Windows 10/11.'
     : 'O Termo é só para Windows 10/11.'
@@ -46,7 +46,8 @@ async function loadRelease() {
     meta.classList.add('is-ready')
   }
 }
-loadRelease()
+// Só a página inicial tem o download; a de ajuda usa o resto (topo e menu).
+if (meta) loadRelease()
 
 for (const link of links) {
   link.addEventListener('click', () => {

@@ -183,6 +183,12 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   ativadas (pulam as fechadas, desabilitadas sem para onde ir) e um campo com o projeto da aba ativa que abre a busca
   geral (Ctrl+Shift+P; sem Ctrl+K, escolhido pelo usuário). Sem botão do Claude no campo. Só aparece com a lateral
   de abas: sem ela o centro da barra é das abas.
+- 2026-12-10: página de ajuda e atualizações no site (`site/public/ajuda.html`, escolhido pelo usuário: no site, não
+  no app), ligada pelo menu e pelo rodapé da página inicial. Perguntas frequentes em `<details>`, atalhos principais
+  em quatro grupos (os do app mudam em F1), o comando `termo` e as notas por versão. As releases do GitHub vêm sem
+  notas, então o changelog é escrito à mão a partir dos commits (escolhido pelo usuário): versão nova pede uma entrada
+  nova na página. 0.2.0–0.2.2 e 0.2.4 não foram publicadas; 0.2.3 aparece como a primeira e 0.2.4 entra na 0.2.5.
+  Versões de novembro recolhidas; cada versão tem âncora (`#v0-9-0`). Sem revelar ao rolar: página de consulta.
 
 ## Open questions
 

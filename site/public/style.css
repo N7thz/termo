@@ -758,3 +758,207 @@ section h2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Ajuda e atualizações (ajuda.html) */
+.help {
+  padding-block: 4rem 5rem;
+  display: grid;
+  gap: 4.5rem;
+}
+.help > * {
+  /* Sem isso o bloco de comandos alarga a página no celular em vez de rolar. */
+  min-width: 0;
+}
+.help > section {
+  max-width: 52rem;
+}
+.help-head .lede {
+  margin-inline: 0;
+}
+.help-head h1 {
+  font-size: clamp(2rem, 4.6vw, 3rem);
+  font-weight: 700;
+  margin-block: 0.75rem 1rem;
+}
+.help-toc {
+  list-style: none;
+  padding: 0;
+  margin: 1.75rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.help-toc a {
+  display: inline-block;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.help-toc a:hover {
+  background: var(--surface-hover);
+}
+.help h2 {
+  margin-bottom: 0.75rem;
+}
+.help-note {
+  color: var(--muted);
+  margin-bottom: 1.5rem;
+}
+.help em {
+  font-style: normal;
+  font-weight: 600;
+}
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font: 400 0.8em / 1.5 var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.faq {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--border);
+}
+.faq details {
+  border-bottom: 1px solid var(--border);
+}
+.faq summary {
+  cursor: pointer;
+  padding: 1rem 0;
+  font-weight: 600;
+}
+.faq summary::marker {
+  color: var(--accent);
+}
+.faq p {
+  color: var(--muted);
+  padding: 0 0 1.25rem 1.1rem;
+  max-width: 44rem;
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem 2.5rem;
+}
+.keys h3 {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 0.5rem;
+}
+.keys dl {
+  margin: 0;
+}
+.keys dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--hairline);
+}
+.keys dt {
+  flex: none;
+  order: 2;
+}
+.keys dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.versions {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.versions > li {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--surface) 85%, transparent);
+}
+.version-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+.version-head h3 {
+  font: 700 1.05rem / 1.3 var(--font-mono);
+}
+.version-head a {
+  color: var(--text);
+  text-decoration: none;
+}
+.version-head a:hover {
+  color: var(--accent);
+}
+.version-head time {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+.versions p {
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+.versions ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.95rem;
+}
+.versions li li::marker {
+  color: var(--muted);
+}
+.versions > li:target {
+  border-color: var(--accent);
+}
+.tag {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--green) 16%, transparent);
+  color: var(--green);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+.older {
+  margin-top: 1.25rem;
+}
+.older > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+@media (max-width: 760px) {
+  .help {
+    padding-block: 3rem 4rem;
+    gap: 3.5rem;
+  }
+  .keys {
+    grid-template-columns: 1fr;
+  }
+}

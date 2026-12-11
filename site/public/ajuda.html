@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ajuda e atualizações · Termo</title>
+  <meta name="description" content="Perguntas frequentes, atalhos de teclado, o comando termo e o que mudou em cada versão do Termo.">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="top" data-top>
+    <div class="wrap top-row">
+      <a class="brand" href="./" aria-label="Termo, início">
+        <img src="icon.svg" alt="" width="28" height="28">
+        <span>Termo</span>
+      </a>
+      <nav aria-label="Seções" data-nav>
+        <a href="#ajuda">Ajuda</a>
+        <a href="#atalhos">Atalhos</a>
+        <a href="#comando">Comando termo</a>
+        <a href="#atualizacoes">Atualizações</a>
+        <a href="https://github.com/N7thz/termo">GitHub</a>
+        <span class="nav-indicator" aria-hidden="true" data-nav-indicator></span>
+      </nav>
+    </div>
+  </header>
+
+  <main id="conteudo" class="help wrap">
+    <div class="help-head">
+      <p class="eyebrow">Ajuda e atualizações</p>
+      <h1>Como usar o Termo e o que mudou em cada versão</h1>
+      <p class="lede">Respostas para as dúvidas mais comuns, os atalhos principais, o comando <code>termo</code> e as notas de cada versão.</p>
+      <ul class="help-toc">
+        <li><a href="#ajuda">Perguntas frequentes</a></li>
+        <li><a href="#atalhos">Atalhos de teclado</a></li>
+        <li><a href="#comando">Comando <code>termo</code></a></li>
+        <li><a href="#atualizacoes">Atualizações</a></li>
+      </ul>
+    </div>
+
+    <section id="ajuda" aria-labelledby="ajuda-titulo">
+      <h2 id="ajuda-titulo">Perguntas frequentes</h2>
+      <div class="faq">
+        <details>
+          <summary>O Windows diz "editor desconhecido" ao instalar</summary>
+          <p>O instalador ainda não tem assinatura de código. Clique em <em>Mais informações</em> e depois em <em>Executar assim mesmo</em>. O código está todo no <a href="https://github.com/N7thz/termo">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>Como atualizo o Termo?</summary>
+          <p>Ele procura versão nova nas releases do GitHub sozinho e instala com um clique. Para procurar na hora, use <em>Verificar atualizações</em> na barra, na paleta (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>) ou no ícone da bandeja.</p>
+        </details>
+        <details>
+          <summary>O comando <code>termo</code> não é reconhecido</summary>
+          <p>Abra a paleta (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd>), rode <em>Instalar o comando termo no PATH</em> e abra um terminal novo. Os terminais que já estavam abertos não veem a mudança.</p>
+        </details>
+        <details>
+          <summary>A aba do Claude Code abre como um shell comum</summary>
+          <p>O Termo não achou o Claude Code. Ele procura no PATH, em <code>~\.local\bin</code> e em <code>%APPDATA%\npm</code>. Instale pelo <a href="https://claude.com/claude-code">site do Claude Code</a> e clique em <em>Verificar de novo</em> nas configurações, que também mostram o comando de instalação.</p>
+        </details>
+        <details>
+          <summary>No cmd os comandos não viram blocos</summary>
+          <p>No cmd, os blocos precisam do <a href="https://chrisant996.github.io/clink/">Clink</a>. Com ele instalado, a aba do cmd ganha blocos com status, duração, <em>Explicar</em> e <em>Corrigir</em>, como no PowerShell e no Git Bash.</p>
+        </details>
+        <details>
+          <summary>Aparecem quadrados no lugar dos ícones do prompt</summary>
+          <p>O prompt usa ícones de uma Nerd Font. Instale uma do <a href="https://www.nerdfonts.com/">Nerd Fonts</a> e o Termo passa a usá-la para os ícones, sem trocar a fonte do terminal.</p>
+        </details>
+        <details>
+          <summary>O <kbd>Ctrl</kbd> <kbd>R</kbd> abre a busca do Termo, mas eu queria a do shell</summary>
+          <p>Nas Configurações dá para devolver o <kbd>Ctrl</kbd> <kbd>R</kbd> ao shell. Os outros atalhos do app mudam em <kbd>F1</kbd>.</p>
+        </details>
+        <details>
+          <summary>Como levo minhas configurações para outro computador?</summary>
+          <p>Rode <code>termo config export</code> numa máquina e <code>termo config import termo-config.json</code> na outra. Vão junto perfis, workflows, temas e atalhos. O mesmo existe em Configurações.</p>
+        </details>
+        <details>
+          <summary>Fechei a janela e as abas continuam rodando</summary>
+          <p>Fechar manda o Termo para a bandeja, com as abas abertas. Para sair de verdade, use <em>Sair do Termo</em> no menu do ícone da bandeja.</p>
+        </details>
+        <details>
+          <summary>Encontrei um erro. Como relato?</summary>
+          <p>Abra uma <a href="https://github.com/N7thz/termo/issues">issue no GitHub</a> com o que fez, o que esperava e a versão. Anexe o log, que fica em <code>%LOCALAPPDATA%\dev.termo.app\logs\termo.log</code>.</p>
+        </details>
+      </div>
+    </section>
+
+    <section id="atalhos" aria-labelledby="atalhos-titulo">
+      <h2 id="atalhos-titulo">Atalhos de teclado</h2>
+      <p class="help-note">Os principais. Todos os do app mudam em <kbd>F1</kbd>, e a paleta mostra o atalho de cada ação.</p>
+      <div class="keys">
+        <section aria-labelledby="k-abas">
+          <h3 id="k-abas">Abas e janelas</h3>
+          <dl>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>T</kbd></dt><dd>Nova aba</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>W</kbd></dt><dd>Fechar a aba</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Tab</kbd></dt><dd>Trocar de aba</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd></dt><dd>Aba do Claude Code</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>N</kbd></dt><dd>Nova janela</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>B</kbd></dt><dd>Lateral só com ícones</dd></div>
+          </dl>
+        </section>
+        <section aria-labelledby="k-paineis">
+          <h3 id="k-paineis">Tela dividida</h3>
+          <dl>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Painel ao lado</dd></div>
+            <div><dt><kbd>Alt</kbd> <kbd>Shift</kbd> <kbd>-</kbd></dt><dd>Painel embaixo</dd></div>
+            <div><dt><kbd>Alt</kbd> <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Ir ao painel vizinho</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Maximizar o painel e voltar</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>I</kbd></dt><dd>Digitar em vários painéis</dd></div>
+          </dl>
+        </section>
+        <section aria-labelledby="k-blocos">
+          <h3 id="k-blocos">Comandos e saída</h3>
+          <dl>
+            <div><dt><kbd>Ctrl</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Selecionar o bloco anterior ou o próximo</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>R</kbd></dt><dd>Buscar no histórico</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Workflows</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Espaço</kbd></dt><dd>Seleção rápida de links, caminhos e hashes</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>X</kbd></dt><dd>Modo de cópia pelo teclado</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>K</kbd></dt><dd>Marcar a linha</dd></div>
+          </dl>
+        </section>
+        <section aria-labelledby="k-paineis-app">
+          <h3 id="k-paineis-app">Painéis do app</h3>
+          <dl>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></dt><dd>Paleta e busca geral</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>G</kbd></dt><dd>Revisão de código</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></dt><dd>Problemas</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>A</kbd></dt><dd>Sessões do Claude Code</dd></div>
+            <div><dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>O</kbd></dt><dd>Central de avisos</dd></div>
+            <div><dt><kbd>F1</kbd></dt><dd>Atalhos de teclado</dd></div>
+          </dl>
+        </section>
+      </div>
+    </section>
+
+    <section id="comando" aria-labelledby="comando-titulo">
+      <h2 id="comando-titulo">Comando <code>termo</code></h2>
+      <p class="help-note">Controla o Termo de qualquer terminal ou script, como o <code>code</code> do VS Code. Se o Termo estiver fechado, ele abre antes. <code>termo help</code> mostra a lista completa.</p>
+      <pre class="term"><code><span class="p">❯</span> termo .                        <span class="c"># aba nova nesta pasta</span>
+<span class="p">❯</span> termo open . --shell cmd       <span class="c"># aba nova com outro perfil (pwsh, cmd, git-bash, wsl:Ubuntu)</span>
+<span class="p">❯</span> termo split .                  <span class="c"># aba nova em tela dividida com a ativa</span>
+<span class="p">❯</span> termo run --grupo API bun dev   <span class="c"># aba que roda o comando, no grupo "API"</span>
+<span class="p">❯</span> termo claude . "revise o diff" <span class="c"># aba do Claude Code com a primeira mensagem</span>
+<span class="p">❯</span> termo tabs                     <span class="c"># lista as abas</span>
+<span class="p">❯</span> termo title "API: testes"      <span class="c"># dá nome à aba (--clear volta ao automático)</span>
+<span class="p">❯</span> termo nota --add "testes ok"   <span class="c"># nota da aba, na lateral</span>
+<span class="p">❯</span> termo send --tab 3 "git pull"  <span class="c"># escreve na aba 3 e tecla Enter</span>
+<span class="p">❯</span> termo diff a.txt b.txt         <span class="c"># compara dois arquivos</span>
+<span class="p">❯</span> termo edit --wait arquivo.txt  <span class="c"># editor do Termo; serve de GIT_EDITOR</span>
+<span class="p">❯</span> termo find "TODO" .            <span class="c"># procura em pastas, nomes de arquivo e conteúdo</span>
+<span class="p">❯</span> termo conta 2                  <span class="c"># troca a conta do Claude Code</span>
+<span class="p">❯</span> termo config export            <span class="c"># grava as configurações num arquivo</span></code></pre>
+    </section>
+
+    <section id="atualizacoes" aria-labelledby="atualizacoes-titulo">
+      <h2 id="atualizacoes-titulo">Atualizações</h2>
+      <p class="help-note">O que mudou em cada versão, da mais nova para a mais antiga. Os instaladores ficam nas <a href="https://github.com/N7thz/termo/releases">releases do GitHub</a>.</p>
+
+      <ol class="versions">
+        <li id="v0-10-0">
+          <div class="version-head"><h3><a href="#v0-10-0">0.10.0</a></h3><time datetime="2026-12-11">11 dez 2026</time></div>
+          <ul>
+            <li>Versão de manutenção, sem mudanças visíveis no app.</li>
+            <li>A página do Termo ganhou a comparação de desempenho com outros terminais.</li>
+          </ul>
+        </li>
+        <li id="v0-9-0">
+          <div class="version-head"><h3><a href="#v0-9-0">0.9.0</a></h3><time datetime="2026-12-09">9 dez 2026</time></div>
+          <ul>
+            <li>Centro da barra de título com setas para voltar e avançar entre as abas usadas e um campo que abre a busca geral.</li>
+          </ul>
+        </li>
+        <li id="v0-8-0">
+          <div class="version-head"><h3><a href="#v0-8-0">0.8.0</a></h3><time datetime="2026-12-09">9 dez 2026</time></div>
+          <ul>
+            <li>Painel de informações do erro (ⓘ no fim da linha): mensagem, código, dica, arquivos citados e <em>Explicar com o Claude</em>.</li>
+            <li>Botões no canto do terminal para ir ao prompt anterior, ao próximo e ao fim.</li>
+            <li>As barras do Claude e de título cabem na janela estreita.</li>
+            <li>Com mais de uma conta do Claude, agrupar por projeto separa as abas de cada conta.</li>
+          </ul>
+        </li>
+        <li id="v0-7-0">
+          <div class="version-head"><h3><a href="#v0-7-0">0.7.0</a></h3><time datetime="2026-12-09">9 dez 2026</time></div>
+          <ul>
+            <li>Parar o mouse num caminho do terminal mostra um cartão com o arquivo.</li>
+            <li><span class="tag">Correção</span> Barras do terminal que não respondiam ao clique e o selo do bloco em cima do prompt.</li>
+          </ul>
+        </li>
+        <li id="v0-6-0">
+          <div class="version-head"><h3><a href="#v0-6-0">0.6.0</a></h3><time datetime="2026-12-08">8 dez 2026</time></div>
+          <ul>
+            <li>A conta do Claude Code aparece na barra de título e troca com <code>termo conta</code>.</li>
+            <li>Continuar a sessão do Claude em outra conta, numa aba nova.</li>
+          </ul>
+        </li>
+        <li id="v0-5-0">
+          <div class="version-head"><h3><a href="#v0-5-0">0.5.0</a></h3><time datetime="2026-12-03">3 dez 2026</time></div>
+          <ul>
+            <li>Avisos na própria janela para erros e respostas.</li>
+          </ul>
+        </li>
+        <li id="v0-4-0">
+          <div class="version-head"><h3><a href="#v0-4-0">0.4.0</a></h3><time datetime="2026-12-03">3 dez 2026</time></div>
+          <ul>
+            <li>Os ícones do prompt usam uma Nerd Font instalada.</li>
+            <li>Clicar no +/− da barra de status abre e fecha a revisão de código.</li>
+            <li>Menus do clique direito rolam quando não cabem na tela.</li>
+            <li>Instruções de instalação quando o Claude Code não está instalado.</li>
+          </ul>
+        </li>
+        <li id="v0-3-2">
+          <div class="version-head"><h3><a href="#v0-3-2">0.3.2</a></h3><time datetime="2026-12-02">2 dez 2026</time></div>
+          <ul>
+            <li><code>termo find</code> procura em pastas, nomes de arquivo e conteúdo.</li>
+            <li>Árvore das abas na lateral, com as sessões filhas sob a sessão que as abriu.</li>
+            <li><span class="tag">Correção</span> Brechas de segurança nos workflows, na IA, nos links e na cópia pelo OSC 52.</li>
+          </ul>
+        </li>
+        <li id="v0-3-1">
+          <div class="version-head"><h3><a href="#v0-3-1">0.3.1</a></h3><time datetime="2026-12-01">1 dez 2026</time></div>
+          <ul>
+            <li>Árvore das abas e dos processos na tela de Sessões.</li>
+            <li><span class="tag">Correção</span> O estado do Claude na aba segue o que ele está fazendo.</li>
+          </ul>
+        </li>
+        <li id="v0-3-0">
+          <div class="version-head"><h3><a href="#v0-3-0">0.3.0</a></h3><time datetime="2026-12-01">1 dez 2026</time></div>
+          <ul>
+            <li>Assistente de primeiro acesso: tema, fonte, shell, perfis e sistema.</li>
+            <li><span class="tag">Correção</span> Um <code>settings.json</code> ilegível não reabre o primeiro acesso e avisa no sino.</li>
+          </ul>
+        </li>
+      </ol>
+
+      <details class="older">
+        <summary>Versões de novembro (0.2.3 a 0.2.6)</summary>
+        <ol class="versions">
+          <li id="v0-2-6">
+            <div class="version-head"><h3><a href="#v0-2-6">0.2.6</a></h3><time datetime="2026-11-30">30 nov 2026</time></div>
+            <ul>
+              <li>Saída em JSON abre sozinha na árvore, encaixada ao lado, sem tirar o foco do terminal.</li>
+              <li>Respostas HTTP no visualizador de dados e autocomplete do HTTPie.</li>
+              <li>Portas em escuta, tarefas do VS Code, painel de Problemas, histórico do git, marcadores na saída e saída como tabela.</li>
+              <li>A bateria do Claude mostra a sessão atual, com ritmo e avisos.</li>
+              <li><span class="tag">Correção</span> Colar imagem no Claude usa <kbd>Alt</kbd> <kbd>V</kbd> no Windows.</li>
+            </ul>
+          </li>
+          <li id="v0-2-5">
+            <div class="version-head"><h3><a href="#v0-2-5">0.2.5</a></h3><time datetime="2026-11-30">30 nov 2026</time></div>
+            <ul>
+              <li>Voz e Remote Control na barra do Claude.</li>
+              <li>Servidor na aba: estado, endereço, Reiniciar e Parar, com o painel de servidores na barra inferior.</li>
+              <li>Tela de Sessões como painel por aba, com linha do tempo e mapa de arquivos.</li>
+              <li>Blocos de comando no cmd com o Clink.</li>
+              <li>A fonte escolhida vale para o app todo.</li>
+              <li>Abas agrupadas por assunto (<code>--grupo</code>) e agente padrão no perfil.</li>
+              <li><em>Corrigir</em> o erro com o Claude Code e verificar atualizações na barra, na paleta e na bandeja.</li>
+              <li><span class="tag">Correção</span> A barra inferior quebra em linhas em vez de cortar itens.</li>
+            </ul>
+          </li>
+          <li id="v0-2-3">
+            <div class="version-head"><h3><a href="#v0-2-3">0.2.3</a></h3><time datetime="2026-11-27">27 nov 2026</time></div>
+            <p>Primeira versão publicada.</p>
+            <ul>
+              <li>Abas e perfis numa lateral, tela dividida em árvore e várias janelas.</li>
+              <li>Blocos por comando, com <em>Explicar</em> e <em>Corrigir</em> pelo Claude.</li>
+              <li>O Claude Code numa aba própria, com o avatar do estado, a bateria de uso e cópias isoladas (worktree).</li>
+              <li>O comando <code>termo</code>, central de avisos e título e nota nas abas.</li>
+              <li>Atalhos configuráveis, modo de cópia e seleção rápida pelo teclado.</li>
+              <li>Temas importados de outros terminais e exportar as configurações para outra máquina.</li>
+            </ul>
+          </li>
+        </ol>
+      </details>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <span>Termo · licença MIT</span>
+      <a href="./">Página do Termo</a>
+      <a href="https://github.com/N7thz/termo">Código no GitHub</a>
+      <a href="https://github.com/N7thz/termo/issues">Relatar um problema</a>
+      <a class="to-top" href="#conteudo">Voltar ao topo <span aria-hidden="true">↑</span></a>
+    </div>
+  </footer>
+</body>
+</html>
