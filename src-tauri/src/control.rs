@@ -89,18 +89,15 @@ pub enum Action {
 }
 
 impl Action {
-    /// Pedidos que abrem ou mostram algo trazem a janela para a frente.
+    /// Só traz a janela para a frente quem pede para ver algo (`focus`, `diff`, `edit`) ou abre aba de fora
+    /// do Termo (`termo .` em outro terminal). Pedido de dentro de uma aba (`TERMO_PTY`: agentes, coord) não
+    /// rouba o foco de quem está em outro programa.
     fn shows_window(&self) -> bool {
-        !matches!(
-            self,
-            Action::Tabs { .. }
-                | Action::Send { .. }
-                | Action::Title { .. }
-                | Action::Note { .. }
-                | Action::ConfigExport { .. }
-                | Action::ConfigImport { .. }
-                | Action::Account { .. }
-        )
+        match self {
+            Action::Focus { .. } | Action::Diff { .. } | Action::Edit { .. } => true,
+            Action::Open { pty, .. } | Action::Run { pty, .. } | Action::Claude { pty, .. } => pty.is_none(),
+            _ => false,
+        }
     }
 }
 
@@ -1147,6 +1144,17 @@ mod tests {
     fn strips_verbatim_prefix() {
         assert_eq!(strip_verbatim(Path::new(r"\\?\D:\x")), r"D:\x");
         assert_eq!(strip_verbatim(Path::new(r"\\?\UNC\srv\share")), r"\\srv\share");
+    }
+
+    #[test]
+    fn only_outside_or_view_requests_show_window() {
+        let p = |a: &[&str]| parse(&args(a), &here()).unwrap();
+        assert!(p(&["run", "bun", "dev"]).shows_window());
+        assert!(!p(&["run", "--pty", "7", "bun", "dev"]).shows_window());
+        assert!(!p(&["claude", "--pty", "7"]).shows_window());
+        assert!(p(&["focus"]).shows_window());
+        assert!(!p(&["close", "2"]).shows_window());
+        assert!(!p(&["tabs"]).shows_window());
     }
 
     #[test]

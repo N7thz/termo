@@ -66,12 +66,16 @@ pub fn cwd_of(argv: &[String]) -> Option<String> {
 /// Evento que a janela principal escuta para abrir a aba pedida por outro `termo.exe`.
 pub const LAUNCH_EVENT: &str = "termo-launch";
 
-/// Callback da instância única: traz a janela principal para a frente e, se o argv pede uma aba do
-/// Claude, manda a janela abri-la. Pasta relativa vale a partir da pasta de quem chamou.
+/// Callback da instância única: se o argv pede uma aba do Claude, manda a janela abri-la. Traz a janela
+/// para a frente, menos quando o pedido vem de uma aba do Termo (`--parent-pty`, o coord): aí não rouba o
+/// foco. Pasta relativa vale a partir da pasta de quem chamou.
 pub fn forward(app: &tauri::AppHandle, argv: Vec<String>, caller_cwd: String) {
     use tauri::Emitter;
-    crate::tray::show_main(app);
-    let launch = match parse_launch(&argv) {
+    let parsed = parse_launch(&argv);
+    if parsed.as_ref().is_none_or(|l| l.parent_pty.is_none()) {
+        crate::tray::show_main(app);
+    }
+    let launch = match parsed {
         Some(l) => l,
         None if wants_claude(&argv) => ClaudeLaunch { cwd: cwd_of(&argv), ..Default::default() },
         None => return,
