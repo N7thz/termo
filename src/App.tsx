@@ -157,6 +157,8 @@ const WINDOW_CWD = new URLSearchParams(window.location.search).get('cwd')
 
 /** Agente gerente das sessões (arquivo em ~/.claude/agents/sessoes.md), aberto pelo botão "Gerente" das Sessões. */
 const SESSIONS_AGENT = 'sessoes'
+/** Nome padrão da aba do Gerente. */
+const MANAGER_TITLE = 'skynet'
 /** A aba abriu o Claude com o agente gerente (`--agent sessoes`). */
 const isManagerLaunch = (l: { args: readonly string[] } | undefined) =>
   !!l && l.args.some((a, i) => a === '--agent' && l.args[i + 1] === SESSIONS_AGENT)
@@ -618,7 +620,7 @@ export function App() {
     openLaunch({
       args: ['--agent', SESSIONS_AGENT, 'Faça o recap das sessões abertas e aponte os conflitos entre elas.'],
       cwd: state.active != null ? (workspace.info(state.active).cwd ?? null) : null,
-      title: 'Sessões',
+      title: MANAGER_TITLE,
       promptFile: null,
       closeOnExit: false,
     })
@@ -733,7 +735,7 @@ export function App() {
     openLaunch({
       args: ['--agent', SESSIONS_AGENT, ask],
       cwd: state.active != null ? (workspace.info(state.active).cwd ?? null) : null,
-      title: 'Sessões',
+      title: MANAGER_TITLE,
       promptFile: null,
       closeOnExit: false,
     })
