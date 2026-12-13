@@ -336,7 +336,10 @@ export function tabsReducer(state: TabsState, action: TabsAction): TabsState {
       const lastActive = { ...state.lastActive }
       if (lastActive[closing.profile] === action.key) delete lastActive[closing.profile]
       const mates = paneMates(state, action.key)
-      const next = { ...state, tabs, lastActive, splits: withoutKeys(state.splits, action.key) }
+      // Fechou a última aba do grupo: o grupo some junto.
+      const empty = closing.group && !tabs.some((t) => t.group === closing.group)
+      const groups = empty ? state.groups.filter((g) => g.id !== closing.group) : state.groups
+      const next = { ...state, tabs, groups, lastActive, splits: withoutKeys(state.splits, action.key) }
       if (state.active !== action.key) return next
       // Fechou a ativa: na tela dividida, fica um painel vizinho; senão, a vizinha de cima (ou a primeira).
       if (mates.length > 0) return withActive(next, mates[0])

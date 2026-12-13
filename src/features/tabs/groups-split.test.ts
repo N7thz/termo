@@ -14,6 +14,16 @@ function three() {
 }
 
 describe('grupos', () => {
+  test('fechar a última aba do grupo apaga o grupo', () => {
+    let s = three()
+    s = open(s, 'd', { groupName: 'Auth' })
+    s = open(s, 'e', { groupName: 'Auth' })
+    s = tabsReducer(s, { type: 'close', key: 4 })
+    expect(s.groups).toHaveLength(1)
+    s = tabsReducer(s, { type: 'close', key: 5 })
+    expect(s.groups).toEqual([])
+  })
+
   test('abrir com groupName entra no grupo de mesmo nome do perfil ou cria um', () => {
     let s = three()
     s = open(s, 'd', { groupName: ' Auth ' })
