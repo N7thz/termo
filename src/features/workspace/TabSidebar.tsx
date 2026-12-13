@@ -77,6 +77,8 @@ interface Props {
   partnerOf: (key: number) => number | undefined
   /** Estado do Claude Code de cada aba (avatar no lugar do ícone). */
   agents?: ReadonlyMap<number, AgentState>
+  /** Abas do Gerente (agente `sessoes`): cartão no tom do Claude, para achá-las de relance. */
+  managers?: ReadonlySet<number>
   /** Plano da tarefa no coord de cada aba do Claude (etapas feitas e a atual). */
   tasks?: ReadonlyMap<number, PlanProgress>
   /** Servidor rodando em cada aba (dev server): uma linha de estado no cartão. */
@@ -407,6 +409,11 @@ export function TabSidebar(props: Props) {
           onClick={() => onActivate(tab.key)}
           onDoubleClick={() => setRenaming(tab.key)}
         />
+        {props.managers?.has(tab.key) && (
+          <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[10px] bg-claude/10">
+            <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-claude" />
+          </span>
+        )}
         {/*
           Cartão de duas linhas em todas as abas: o título e, embaixo, pasta · branch. O diff não cabe junto na
           largura da lateral: o da aba ativa fica na barra de status (ou no topo, sem ela).
@@ -424,6 +431,11 @@ export function TabSidebar(props: Props) {
             />
           ) : (
             <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{label}</span>
+          )}
+          {props.managers?.has(tab.key) && (
+            <span className="flex-none rounded-full bg-claude/20 px-1.5 text-[10.5px] leading-4 font-semibold text-claude">
+              Gerente
+            </span>
           )}
           {row?.collapsed && (
             // Filhas recolhidas: quantas são e, se alguma pede você, no tom do Claude.
@@ -615,6 +627,12 @@ Agora: ${task.atual}`
           title={`${label}${cwd ? `\n${cwd}` : ''}${partner != null ? '\nEm tela dividida' : ''}`}
           onClick={() => onActivate(tab.key)}
         />
+        {props.managers?.has(tab.key) && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-[10px] bg-claude/10 ring-1 ring-claude/60 ring-inset"
+          />
+        )}
         <span className="pointer-events-none">
           <TabKindIcon kind={tab.kind} shell={tab.shell} size={18} agent={railAgent} />
         </span>

@@ -1247,6 +1247,7 @@ export function App() {
                   broadcasting={broadcasting}
                   agents={agents}
                   tasks={tasks}
+                  managers={new Set(tabs.filter((t) => isManagerLaunch(launches.current.get(t.key))).map((t) => t.key))}
                   servers={servers}
                   onServerError={(key) => serverAction(key, 'error')}
                   marks={sessionBoard.board.marks}
