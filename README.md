@@ -79,6 +79,16 @@ Sem ela o Windows mostra o aviso do SmartScreen ("editor desconhecido") ao abrir
 
 Com a assinatura ligada, o instalador vai para o SignPath antes de gerar o `.sig` do atualizador (a assinatura de código muda os bytes do arquivo), e o `latest.json` sai de `scripts/updater-manifest.ts`.
 
+#### Política de assinatura de código
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Autores e revisores: [N7thz](https://github.com/N7thz)
+- Aprovação de cada assinatura: [N7thz](https://github.com/N7thz)
+- Só é assinado o instalador gerado pelo workflow `release.yml` a partir de uma tag deste repositório.
+
+Privacidade: o Termo só envia dados pela rede quando você pede (abrir uma página no painel de navegador, rodar um comando, usar a IA) e ao procurar atualização, quando consulta as releases deste repositório no GitHub.
+
 ### Logs
 
 O Termo grava o log em `%LOCALAPPDATA%\dev.termo.app\logs\termo.log` (até 2 MB, mais um arquivo antigo). Pânicos no Rust entram lá com o backtrace; anexe o arquivo ao relatar um problema.
