@@ -45,6 +45,21 @@ test('Windows Terminal: um esquema, uma lista e o settings.json com comentários
   expect(parseSchemeFile(settings, 'settings.json')[0].name).toBe('Meu Tema')
 })
 
+test('VS Code: tema com "colors", vírgula sobrando e cores que faltam vindas do padrão', () => {
+  const text = `{
+  "name": "Min Light",
+  "type": "light",
+  "colors": { "editor.background": "#fff", "terminal.ansiRed": "#D32F2F", },
+  "tokenColors": [],
+}`
+  const [s] = parseSchemeFile(text, 'min-light.json')
+  expect(s).toMatchObject({ id: 'custom-min-light', source: 'VS Code', background: '#ffffff', foreground: '#333333' })
+  expect(s.red).toBe('#d32f2f')
+  expect(s.blue).toBe('#0451a5')
+  const [d] = parseSchemeFile('{"type":"dark","colors":{"terminal.background":"#101010"}}', 'escuro.json')
+  expect(d).toMatchObject({ name: 'Escuro', background: '#101010', foreground: '#cccccc', blue: '#2472c8' })
+})
+
 test('iTerm2 (.itermcolors)', () => {
   const dict = (hex: string) => {
     const [r, g, b] = [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)

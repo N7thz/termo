@@ -10,3 +10,6 @@ origem, que aparecem no seletor de temas do app (⚙ → Tema → "fonte").
 
 Só as cores são usadas: perfis, fontes e imagens de fundo dos temas originais não entram no app.
 Para atualizar: veja `scripts/import-terminalsplash.mjs`.
+
+Min Dark e Min Light (`themes.ts`) vêm do [min-theme](https://github.com/miguelsolorio/min-theme) do VS Code,
+sob licença MIT (Copyright (c) 2018-2021 Miguel Solorio).

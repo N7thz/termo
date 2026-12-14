@@ -486,6 +486,67 @@ const vesperPlusPlus: ThemeDefinition = {
   }),
 }
 
+/**
+ * Min Dark e Min Light (min-theme do VS Code, de Miguel Solorio, MIT). Cores tiradas dos temas
+ * (miguelsolorio/min-theme, themes/*.json); a interface sai das cores do terminal (derive.ts). Ajustes:
+ * - o Min Dark só define `ansiBrightBlack`: o resto é o padrão escuro do VS Code, como lá;
+ * - sem `terminal.foreground`, o texto é o padrão do VS Code (#cccccc / #333333);
+ * - o `ansiBlue` do Min Light é #e0e0e0, invisível no fundo branco: usa o `ansiBrightBlue` (#6871ff).
+ */
+const MIN_SOURCE = 'https://github.com/miguelsolorio/min-theme'
+const minDark = themeFromScheme({
+  id: 'min-dark',
+  name: 'Min Dark',
+  author: 'Miguel Solorio',
+  source: MIN_SOURCE,
+  background: '#1f1f1f',
+  foreground: '#cccccc',
+  cursor: '#cccccc',
+  selection: null,
+  black: '#000000',
+  red: '#cd3131',
+  green: '#0dbc79',
+  yellow: '#e5e510',
+  blue: '#2472c8',
+  magenta: '#bc3fbc',
+  cyan: '#11a8cd',
+  white: '#e5e5e5',
+  brightBlack: '#5c5c5c',
+  brightRed: '#f14c4c',
+  brightGreen: '#23d18b',
+  brightYellow: '#f5f543',
+  brightBlue: '#3b8eea',
+  brightMagenta: '#d670d6',
+  brightCyan: '#29b8db',
+  brightWhite: '#e5e5e5',
+})
+const minLight = themeFromScheme({
+  id: 'min-light',
+  name: 'Min Light',
+  author: 'Miguel Solorio',
+  source: MIN_SOURCE,
+  background: '#ffffff',
+  foreground: '#333333',
+  cursor: '#333333',
+  selection: null,
+  black: '#333333',
+  red: '#d32f2f',
+  green: '#77cc00',
+  yellow: '#f29718',
+  blue: '#6871ff',
+  magenta: '#9966cc',
+  cyan: '#4dbf99',
+  white: '#c7c7c7',
+  brightBlack: '#a1a1a1',
+  brightRed: '#d6656a',
+  brightGreen: '#a3d900',
+  brightYellow: '#e7c547',
+  brightBlue: '#6871ff',
+  brightMagenta: '#a37acc',
+  brightCyan: '#57d9ad',
+  brightWhite: '#7e7e7e',
+})
+
 export const THEMES: readonly ThemeDefinition[] = [
   termoDark,
   termoLight,
@@ -497,6 +558,8 @@ export const THEMES: readonly ThemeDefinition[] = [
   solarizedLight,
   oneDark,
   vesperPlusPlus,
+  minDark,
+  minLight,
 ]
 
 /** `system` segue o claro/escuro do Windows. */

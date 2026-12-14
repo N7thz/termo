@@ -6,7 +6,8 @@
  * - iTerm2: `.itermcolors` (plist XML, componentes de 0 a 1);
  * - Ghostty: tema `chave = valor`, com `palette = N=#cor`;
  * - Alacritty: TOML com `[colors.primary]`, `[colors.normal]` e `[colors.bright]`;
- * - kitty: `chave valor`, com `color0`…`color15`.
+ * - kitty: `chave valor`, com `color0`…`color15`;
+ * - VS Code: tema `.json` com `"colors"` (`terminal.ansi*`); cores ausentes vêm do padrão do VS Code.
  *
  * Tudo puro: o arquivo é lido no Rust (src-tauri/src/theme_import.rs) e o texto chega aqui.
  */
@@ -124,6 +125,50 @@ function fromWindowsTerminal(data: unknown, fallbackName: string): TerminalSchem
   return out
 }
 
+// ---- VS Code ----
+
+/** Cores de terminal que o VS Code usa quando o tema não define (terminalColorRegistry), [escuro, claro]. */
+const VSCODE_DEFAULTS: Record<(typeof ANSI)[number], [string, string]> = {
+  black: ['#000000', '#000000'],
+  red: ['#cd3131', '#cd3131'],
+  green: ['#0dbc79', '#107c10'],
+  yellow: ['#e5e510', '#949800'],
+  blue: ['#2472c8', '#0451a5'],
+  magenta: ['#bc3fbc', '#bc05bc'],
+  cyan: ['#11a8cd', '#0598bc'],
+  white: ['#e5e5e5', '#555555'],
+  brightBlack: ['#666666', '#666666'],
+  brightRed: ['#f14c4c', '#cd3131'],
+  brightGreen: ['#23d18b', '#14ce14'],
+  brightYellow: ['#f5f543', '#b5ba00'],
+  brightBlue: ['#3b8eea', '#0451a5'],
+  brightMagenta: ['#d670d6', '#bc05bc'],
+  brightCyan: ['#29b8db', '#0598bc'],
+  brightWhite: ['#e5e5e5', '#a5a5a5'],
+}
+
+function fromVsCode(o: Record<string, unknown>, fallbackName: string): TerminalScheme {
+  const colors = o.colors as Record<string, unknown>
+  const get = (...keys: string[]) => {
+    for (const k of keys) {
+      const v = normalizeColor(typeof colors[k] === 'string' ? (colors[k] as string) : null)
+      if (v) return v
+    }
+    return undefined
+  }
+  const light = o.type === 'light' || o.type === 'hcLight'
+  const c: Colors = {
+    background: get('terminal.background', 'panel.background', 'editor.background') ?? (light ? '#ffffff' : '#1e1e1e'),
+    foreground: get('terminal.foreground') ?? (light ? '#333333' : '#cccccc'),
+    cursor: get('terminalCursor.foreground', 'editorCursor.foreground'),
+  }
+  for (const k of ANSI) {
+    c[k] = get(`terminal.ansi${k[0].toUpperCase()}${k.slice(1)}`) ?? VSCODE_DEFAULTS[k][light ? 1 : 0]
+  }
+  const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim() : fallbackName
+  return toScheme(c, name, 'VS Code')
+}
+
 // ---- iTerm2 ----
 
 const ITERM_KEYS: Record<string, keyof Colors> = {
@@ -236,19 +281,29 @@ export function parseSchemeFile(text: string, fileName: string): TerminalScheme[
   // Alacritty antes do JSON: o TOML também começa com "[".
   if (/^\s*\[colors[.\]]/m.test(body)) return [fromAlacritty(body, name)]
   if (body.startsWith('{') || body.startsWith('[')) {
+    // Comentários de linha (o settings.json do Windows Terminal aceita).
+    const json = body.replace(/^\s*\/\/.*$/gm, '')
     let data: unknown
     try {
-      // Comentários de linha (o settings.json do Windows Terminal aceita).
-      data = JSON.parse(body.replace(/^\s*\/\/.*$/gm, ''))
+      data = JSON.parse(json)
     } catch {
-      throw new Error('o JSON do arquivo é inválido')
+      try {
+        // Vírgula antes de } ou ] (comum nos temas do VS Code).
+        data = JSON.parse(json.replace(/,(\s*[}\]])/g, '$1'))
+      } catch {
+        throw new Error('o JSON do arquivo é inválido')
+      }
+    }
+    const o = data as Record<string, unknown> | null
+    if (o && !Array.isArray(o) && typeof o === 'object' && o.colors && typeof o.colors === 'object') {
+      return [fromVsCode(o, name)]
     }
     return fromWindowsTerminal(data, name)
   }
   if (/^\s*palette\s*=/m.test(body)) return [fromGhostty(body, name)]
   if (/^\s*color\d{1,2}\s+\S/m.test(body)) return [fromKitty(body, name)]
   throw new Error(
-    'formato não reconhecido: use um esquema do Windows Terminal (JSON), iTerm2 (.itermcolors), Ghostty, Alacritty (TOML) ou kitty',
+    'formato não reconhecido: use um tema do VS Code (JSON), um esquema do Windows Terminal (JSON), iTerm2 (.itermcolors), Ghostty, Alacritty (TOML) ou kitty',
   )
 }
 

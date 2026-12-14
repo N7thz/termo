@@ -129,7 +129,7 @@ export function ThemesPage({ value, onChange, onPreview, onClose, customThemes, 
         <div className="flex-1" />
         <Button
           className={`${actionButton} gap-1.5 px-2 text-[12.5px] text-text`}
-          title="Esquema do Windows Terminal (JSON), iTerm2 (.itermcolors), Ghostty, Alacritty (TOML) ou kitty"
+          title="Tema do VS Code ou esquema do Windows Terminal (JSON), iTerm2 (.itermcolors), Ghostty, Alacritty (TOML) ou kitty"
           disabled={importing}
           aria-busy={importing || undefined}
           onClick={importFile}
