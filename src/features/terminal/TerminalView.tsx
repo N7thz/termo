@@ -56,6 +56,7 @@ import { MODE_TONE, modeOf } from '../shell-profiles/modes'
 import { isAppShortcut } from '../tabs/shortcuts'
 import { ContextBar } from './ContextBar'
 import { CopyModeOverlay } from './CopyModeOverlay'
+import { refreshLinksOnChange, registerWrappedUrlLinks } from './lineLinks'
 import { attachProgramOsc, type Progress } from './programOsc'
 import { isClaudePrompt, stepPrompt } from './promptNav'
 import { type CellGeometry, QuickSelectOverlay } from './QuickSelectOverlay'
@@ -447,6 +448,8 @@ export function TerminalView({
     term.loadAddon(new Unicode11Addon())
     term.unicode.activeVersion = '11'
     // Clique abre no painel ao lado ou no navegador, conforme a configuração; Ctrl+clique faz o contrário.
+    // Antes do WebLinksAddon: a URL que o programa quebrou em várias linhas ganha dos pedaços dela.
+    const wrappedUrls = registerWrappedUrlLinks(term, (url, e) => openLink(url, e.ctrlKey || e.metaKey))
     term.loadAddon(new WebLinksAddon((e, uri) => openLink(uri, e.ctrlKey || e.metaKey)))
     // Imagens: Sixel (chafa, img2sixel) e protocolo inline do iTerm2 (imgcat).
     term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, enableSizeReports: true }))
@@ -627,6 +630,7 @@ export function TerminalView({
     term.onResize(() => updateStickyRef.current())
     // Antes dos destaques: no mesmo lugar, o id de uma sessão ganha do link de hash do git.
     const sessionLinks = registerSessionLinks(term)
+    const linkRefresh = refreshLinksOnChange(term)
     let fileShow: ReturnType<typeof setTimeout> | undefined
     let fileHide: ReturnType<typeof setTimeout> | undefined
     /** Muda a cada hover e saída: um card que esperava a pasta do Claude não abre depois que o mouse saiu. */
@@ -1238,6 +1242,8 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       if (sessionId != null) void ipc.kill(sessionId).catch(() => undefined)
       highlights.dispose()
       sessionLinks.dispose()
+      linkRefresh.dispose()
+      wrappedUrls.dispose()
       highlightsRef.current = null
       cbRef.current.onActions?.(null)
       blocks.dispose()

@@ -4,6 +4,7 @@ import { ipc } from '../../lib/ipc'
 import { toast } from '../../lib/toast'
 import type { HighlightSettings } from '../../shared/types'
 import { openLink } from '../browser/links'
+import { linkRange, logicalLine, touchesRow } from '../terminal/lineLinks'
 import { openViewer } from '../viewer/store'
 import {
   type CompiledRule,
@@ -120,16 +121,18 @@ export class TerminalHighlights implements IDisposable {
 
   private linksAt(y: number): ILink[] | undefined {
     const { settings } = this.opts
-    const text = this.term.buffer.active.getLine(y - 1)?.translateToString(true)
-    if (!text) return undefined
+    const line = logicalLine(this.term.buffer.active, y)
+    if (!line.text) return undefined
     const allowed = (m: TextMatch) =>
       (m.kind === 'file' && settings.fileLinks) ||
       (m.kind === 'hash' && settings.gitHashes) ||
       ((m.kind === 'address' || m.kind === 'ip') && settings.network)
-    const links = findLinks(text)
+    const links = findLinks(line.text)
       .filter(allowed)
-      .map<ILink>((m) => ({
-        range: { start: { x: m.start + 1, y }, end: { x: m.end, y } },
+      .map((m) => ({ m, range: linkRange(line, m.start, m.end) }))
+      .filter(({ range }) => touchesRow(range, y))
+      .map<ILink>(({ m, range }) => ({
+        range,
         text: m.text,
         decorations: { underline: true, pointerCursor: true },
         activate: (event: MouseEvent) => this.activate(m, event),

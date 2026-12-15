@@ -4,6 +4,7 @@
  * ouve o evento de foco; o terminal só lê o diretório.
  */
 import type { IDisposable, ILink, Terminal } from '@xterm/xterm'
+import { linkRange, logicalLine, touchesRow } from '../terminal/lineLinks'
 
 /** Pedido de foco numa aba, ouvido pelo App (`detail.key`). */
 export const FOCUS_TAB_EVENT = 'termo-focus-tab'
@@ -107,19 +108,22 @@ export function registerSessionLinks(term: Terminal): IDisposable {
   }
   return term.registerLinkProvider({
     provideLinks: (y, cb) => {
-      const text = term.buffer.active.getLine(y - 1)?.translateToString(true)
-      if (!text) return cb(undefined)
-      const links = findSessionLinks(text, directory).map<ILink>((m) => ({
-        range: { start: { x: m.start + 1, y }, end: { x: m.end, y } },
-        text: m.text,
-        decorations: { underline: m.key != null, pointerCursor: m.key != null },
-        hover: () => setHint(m.hint),
-        leave: () => setHint(null),
-        activate: () => {
-          if (m.key == null) return
-          window.dispatchEvent(new CustomEvent(FOCUS_TAB_EVENT, { detail: { key: m.key } }))
-        },
-      }))
+      const line = logicalLine(term.buffer.active, y)
+      if (!line.text) return cb(undefined)
+      const links = findSessionLinks(line.text, directory)
+        .map((m) => ({ m, range: linkRange(line, m.start, m.end) }))
+        .filter(({ range }) => touchesRow(range, y))
+        .map<ILink>(({ m, range }) => ({
+          range,
+          text: m.text,
+          decorations: { underline: m.key != null, pointerCursor: m.key != null },
+          hover: () => setHint(m.hint),
+          leave: () => setHint(null),
+          activate: () => {
+            if (m.key == null) return
+            window.dispatchEvent(new CustomEvent(FOCUS_TAB_EVENT, { detail: { key: m.key } }))
+          },
+        }))
       cb(links.length ? links : undefined)
     },
   })
