@@ -58,8 +58,9 @@ pub fn wants_claude(argv: &[String]) -> bool {
 pub fn cwd_of(argv: &[String]) -> Option<String> {
     let own: Vec<&String> = argv.iter().skip(1).take_while(|a| *a != "--").collect();
     match own.iter().position(|a| *a == "--cwd") {
-        Some(i) => own.get(i + 1).map(|s| s.to_string()),
-        None => own.iter().find(|a| !a.starts_with('-') && Path::new(a.as_str()).is_dir()).map(|s| s.to_string()),
+        Some(i) => own.get(i + 1).map(|s| s.trim_end_matches('"').to_string()),
+        // Aspa final: `"%V"` do Explorador numa unidade chega como `D:\"`.
+        None => own.iter().map(|a| a.trim_end_matches('"')).find(|a| !a.starts_with('-') && Path::new(a).is_dir()).map(str::to_string),
     }
 }
 
@@ -147,6 +148,14 @@ mod tests {
 
     fn argv(s: &[&str]) -> Vec<String> {
         std::iter::once("termo.exe").chain(s.iter().copied()).map(String::from).collect()
+    }
+
+    #[test]
+    fn explorer_folder_with_trailing_quote() {
+        let dir = env!("CARGO_MANIFEST_DIR");
+        // `Termo.exe open "%V"` do Explorador, numa pasta e numa unidade (`"D:\"` chega como `D:\"`).
+        assert_eq!(cwd_of(&argv(&["open", dir])).as_deref(), Some(dir));
+        assert_eq!(cwd_of(&argv(&["open", &format!("{dir}\\\"")])), Some(format!("{dir}\\")));
     }
 
     #[test]

@@ -12,6 +12,8 @@ use crate::{cli, shells, ssh};
 pub struct LaunchInfo {
     open_claude_first: bool,
     cwd: Option<String>,
+    /// A pasta veio da linha de comando ("Abrir no Termo" do Explorador), não da configuração.
+    cwd_from_args: bool,
     shell_name: String,
     /// Aba do Claude pedida na linha de comando (`--title`, `--prompt-file`, `-- <args>`).
     launch: Option<cli::ClaudeLaunch>,
@@ -22,6 +24,7 @@ pub fn launch_info(cli: State<CliArgs>, settings: State<SettingsStore>) -> Launc
     let s = settings.get();
     LaunchInfo {
         open_claude_first: cli.claude || s.start_with_claude,
+        cwd_from_args: cli.cwd.is_some(),
         cwd: cli.cwd.clone().or_else(|| Some(s.default_cwd).filter(|c| !c.is_empty())),
         shell_name: shell::shell_name(&shell::detect_shell()),
         launch: cli.launch.clone(),

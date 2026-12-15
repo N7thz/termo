@@ -345,6 +345,9 @@ export function App() {
         if (firstRun) setShowSetup(true)
         if (!extra && s.restoreSession && restore(saved, initialTabs, new Set(ids)).tabs.length > 0) {
           dispatch({ type: 'restore', snapshot: saved, profiles: ids })
+          // "Abrir no Termo" do Explorador com o Termo fechado: além das abas de antes, uma na pasta pedida.
+          if (info.cwdFromArgs && info.cwd && !pendingLaunch.current)
+            openTab(info.openClaudeFirst ? 'claude' : 'shell', { shell: info.shellName, cwd: info.cwd })
           return
         }
         if (pendingLaunch.current) return

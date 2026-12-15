@@ -30,6 +30,8 @@ O executável aceita `--claude`, para abrir no Claude Code, e `--cwd <pasta>` ou
 
 O comando `termo` controla o Termo aberto, como o `code` do VS Code. Ele vem no instalador em `<instalação>\bin\termo.exe`; para usar em qualquer terminal, rode "Instalar o comando termo no PATH" na paleta (Ctrl+Shift+P) e abra um terminal novo. Se o Termo estiver fechado, o comando abre ele antes.
 
+O instalador também põe "Abrir no Termo" no menu de contexto do Explorador (na pasta, no fundo dela e na unidade; no Windows 11, em "Mostrar mais opções"). Ele abre uma aba na pasta, no Termo já aberto ou num novo.
+
 ```
 termo .                        aba nova nesta pasta (termo D:\projeto também)
 termo open [pasta] --shell cmd aba nova com outro perfil (pwsh, cmd, git-bash, wsl:Ubuntu...)

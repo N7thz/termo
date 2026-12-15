@@ -321,6 +321,8 @@ export interface LaunchInfo {
   /** Veio --claude na linha de comando ou a configuração pede. */
   openClaudeFirst: boolean
   cwd: string | null
+  /** A pasta veio da linha de comando ("Abrir no Termo" do Explorador), não da configuração. */
+  cwdFromArgs: boolean
   shellName: string
   /** Aba do Claude pedida na linha de comando, além das abas de abertura. */
   launch: ClaudeLaunch | null

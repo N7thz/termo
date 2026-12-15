@@ -485,7 +485,8 @@ fn tab_ref(raw: Option<&str>) -> Result<String, String> {
 /// Pasta absoluta: relativa à de quem chamou; sem pasta, a própria.
 fn dir(target: Option<&str>, cwd: &Path) -> Result<String, String> {
     let path = match target {
-        Some(t) => cwd.join(t),
+        // `"%V"` do Explorador numa unidade vira `D:\"`: a barra final escapa a aspa.
+        Some(t) => cwd.join(t.trim_end_matches('"')),
         None => cwd.to_path_buf(),
     };
     let path = std::fs::canonicalize(&path).map_err(|_| format!("pasta não encontrada: {}", path.display()))?;
@@ -931,6 +932,8 @@ mod tests {
         assert_eq!(parse(&[], &here()).unwrap(), open);
         assert_eq!(parse(&args(&["."]), &here()).unwrap(), open);
         assert_eq!(parse(&args(&["open"]), &here()).unwrap(), open);
+        // "Abrir no Termo" do Explorador numa unidade: `"D:\"` chega como `D:\"`.
+        assert_eq!(parse(&args(&["open", &format!("{}\\\"", here_str())]), &here()).unwrap(), open);
     }
 
     #[test]
