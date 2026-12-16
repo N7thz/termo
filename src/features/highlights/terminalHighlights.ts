@@ -4,7 +4,7 @@ import { ipc } from '../../lib/ipc'
 import { toast } from '../../lib/toast'
 import type { HighlightSettings } from '../../shared/types'
 import { openLink } from '../browser/links'
-import { linkRange, logicalLine, touchesRow } from '../terminal/lineLinks'
+import { isPrimaryClick, linkRange, logicalLine, touchesRow } from '../terminal/lineLinks'
 import { openViewer } from '../viewer/store'
 import {
   type CompiledRule,
@@ -135,7 +135,7 @@ export class TerminalHighlights implements IDisposable {
         range,
         text: m.text,
         decorations: { underline: true, pointerCursor: true },
-        activate: (event: MouseEvent) => this.activate(m, event),
+        activate: (event: MouseEvent) => isPrimaryClick(event) && this.activate(m, event),
         ...(m.kind === 'file' && {
           hover: (event: MouseEvent) => this.opts.onFileHover?.(m, event),
           leave: () => this.opts.onFileLeave?.(),

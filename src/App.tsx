@@ -998,6 +998,9 @@ export function App() {
     switch (action) {
       case 'copy':
         return term?.copy()
+      case 'selection-file':
+        // Depois de o menu fechar e devolver o foco, para o card não fechar junto.
+        return void requestAnimationFrame(() => term?.openSelectionAsFile?.())
       case 'paste':
         return term?.paste()
       case 'select-all':

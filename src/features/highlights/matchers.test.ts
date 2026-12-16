@@ -13,12 +13,39 @@ import {
   findTriggers,
   folderLength,
   isValidRulePattern,
+  pathFromSelection,
   stackFrame,
   TRIGGER_INTERVAL_MS,
   triggerGate,
 } from './matchers'
 
 const kinds = (line: string) => findLinks(line).map((m) => `${m.kind}:${m.text}`)
+
+describe('pathFromSelection', () => {
+  test('nome com espaço que a detecção automática corta', () => {
+    expect(pathFromSelection('  meu arquivo lorem.pdf ')).toEqual({ path: 'meu arquivo lorem.pdf' })
+  })
+
+  test('tira aspas, crases, parênteses, @ e a pontuação do fim', () => {
+    expect(pathFromSelection('"notas da reunião.md".')).toEqual({ path: 'notas da reunião.md' })
+    expect(pathFromSelection('(`docs/a b.txt`),')).toEqual({ path: 'docs/a b.txt' })
+    expect(pathFromSelection('@Downloads/plano final.xlsx')).toEqual({ path: 'Downloads/plano final.xlsx' })
+    // Aspas só de um lado ficam: podem ser parte do nome.
+    expect(pathFromSelection("it's.txt")).toEqual({ path: "it's.txt" })
+  })
+
+  test('posição no fim vira linha e coluna; a unidade não', () => {
+    expect(pathFromSelection('src/a b.ts:12:3')).toEqual({ path: 'src/a b.ts', line: 12, column: 3 })
+    expect(pathFromSelection('x y.ts(4,2)')).toEqual({ path: 'x y.ts', line: 4, column: 2 })
+    expect(pathFromSelection('C:\\a b\\c.pdf')).toEqual({ path: 'C:\\a b\\c.pdf' })
+  })
+
+  test('vazio, várias linhas e URL não são caminho', () => {
+    expect(pathFromSelection('  ')).toBeNull()
+    expect(pathFromSelection('a.txt\nb.txt')).toBeNull()
+    expect(pathFromSelection('https://x.com/a.pdf')).toBeNull()
+  })
+})
 
 describe('findLinks: arquivos', () => {
   test('caminho com linha e coluna (TypeScript, Biome, Rust)', () => {
@@ -38,6 +65,27 @@ describe('findLinks: arquivos', () => {
       column: 3,
     })
     expect(findLinks('veja ../docs/README.md')[0]).toMatchObject({ path: '../docs/README.md', line: undefined })
+  })
+
+  test('caminho do Windows com espaço e acento nas pastas e no nome', () => {
+    const line = String.raw`  C:\Users\PC\Downloads\APRECIACAO DE MAQUINAS\03 - Placas\Placas_identificacao_NR-12_novas_Acougue.pdf`
+    expect(findLinks(line)).toMatchObject([
+      {
+        path: String.raw`C:\Users\PC\Downloads\APRECIACAO DE MAQUINAS\03 - Placas\Placas_identificacao_NR-12_novas_Acougue.pdf`,
+        start: 2,
+      },
+    ])
+    // String comum, não String.raw: o Bun troca o acento por \u00C1 dentro de String.raw.
+    expect(findLinks('salvo em C:\\Users\\PC\\Área de Trabalho\\relatório final.docx:3')[0]).toMatchObject({
+      path: 'C:\\Users\\PC\\Área de Trabalho\\relatório final.docx',
+      line: 3,
+    })
+    // Dois caminhos na mesma linha não se juntam, e a frase depois do caminho fica de fora.
+    expect(kinds(String.raw`de C:\a b\x.pdf para D:\c\y.md, feito`)).toEqual([
+      String.raw`file:C:\a b\x.pdf`,
+      String.raw`file:D:\c\y.md`,
+    ])
+    expect(kinds(String.raw`limpei C:\temp\ e depois abri notas.txt`)).toEqual(['file:notas.txt'])
   })
 
   test('erros do rustc, da pilha do Node e do Biome', () => {

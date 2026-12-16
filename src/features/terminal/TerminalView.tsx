@@ -35,7 +35,7 @@ import { imagePasteKey } from '../claude-bar/claude'
 import type { TerminalActions } from '../context-menu/types'
 import { FileCard, type FileCardTarget } from '../files/FileCard'
 import { ErrorPanel, type ErrorPanelState } from '../highlights/ErrorPanel'
-import type { Severity, TriggerHit } from '../highlights/matchers'
+import { pathFromSelection, type Severity, type TriggerHit } from '../highlights/matchers'
 import { SearchBar } from '../highlights/SearchBar'
 import { TerminalHighlights } from '../highlights/terminalHighlights'
 import { HistorySearch } from '../history-search/HistorySearch'
@@ -56,7 +56,7 @@ import { MODE_TONE, modeOf } from '../shell-profiles/modes'
 import { isAppShortcut } from '../tabs/shortcuts'
 import { ContextBar } from './ContextBar'
 import { CopyModeOverlay } from './CopyModeOverlay'
-import { refreshLinksOnChange, registerWrappedUrlLinks } from './lineLinks'
+import { isPrimaryClick, refreshLinksOnChange, registerWrappedUrlLinks } from './lineLinks'
 import { attachProgramOsc, type Progress } from './programOsc'
 import { isClaudePrompt, stepPrompt } from './promptNav'
 import { type CellGeometry, QuickSelectOverlay } from './QuickSelectOverlay'
@@ -317,6 +317,8 @@ export function TerminalView({
   const stepPromptRef = useRef<(dir: 'prev' | 'next') => void>(() => {})
   const refreshDimRef = useRef<() => void>(() => {})
   const openCopyModeRef = useRef<() => void>(() => {})
+  /** Abre o card de arquivo para o texto selecionado (o menu do botão direito). */
+  const openSelectionFileRef = useRef<() => void>(() => {})
   /** Marcadores: marcar a linha (sob o mouse, a seleção ou a última da saída) e pular entre eles. */
   const bookmarkRef = useRef<(op: 'toggle' | 'prev' | 'next' | 'clear') => void>(() => {})
   const insertTextRef = useRef<(text: string) => void>(() => {})
@@ -414,7 +416,7 @@ export function TerminalView({
       // (com `window.open`), fora do painel e do `open_url` validado no Rust. Só http/https.
       linkHandler: {
         activate: (e, uri) => {
-          if (/^https?:\/\//i.test(uri)) openLink(uri, e.ctrlKey || e.metaKey)
+          if (isPrimaryClick(e) && /^https?:\/\//i.test(uri)) openLink(uri, e.ctrlKey || e.metaKey)
         },
         allowNonHttpProtocols: false,
       },
@@ -450,7 +452,7 @@ export function TerminalView({
     // Clique abre no painel ao lado ou no navegador, conforme a configuração; Ctrl+clique faz o contrário.
     // Antes do WebLinksAddon: a URL que o programa quebrou em várias linhas ganha dos pedaços dela.
     const wrappedUrls = registerWrappedUrlLinks(term, (url, e) => openLink(url, e.ctrlKey || e.metaKey))
-    term.loadAddon(new WebLinksAddon((e, uri) => openLink(uri, e.ctrlKey || e.metaKey)))
+    term.loadAddon(new WebLinksAddon((e, uri) => isPrimaryClick(e) && openLink(uri, e.ctrlKey || e.metaKey)))
     // Imagens: Sixel (chafa, img2sixel) e protocolo inline do iTerm2 (imgcat).
     term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, enableSizeReports: true }))
 
@@ -635,6 +637,8 @@ export function TerminalView({
     let fileHide: ReturnType<typeof setTimeout> | undefined
     /** Muda a cada hover e saída: um card que esperava a pasta do Claude não abre depois que o mouse saiu. */
     let fileSeq = 0
+    /** Com o menu do terminal aberto o card não aparece: abriria embaixo dele, em cima do link. */
+    let menuOpen = false
     // Sai do caminho: o card espera um pouco, para dar tempo de o mouse chegar nele.
     const hideFileCard = () => {
       fileSeq++
@@ -648,6 +652,56 @@ export function TerminalView({
       clearTimeout(fileShow)
       setFileCard(null)
     })
+    /** Pasta para resolver um caminho relativo da saída. */
+    const fileCwd = async () => {
+      // O Claude Code não tem integração de shell: a pasta dele vem da linha de status (a mesma da barra).
+      const claudeCwd =
+        !shell.cwd && claudeRef.current && sessionId != null
+          ? await ipc.claudeLine(sessionId).then(
+              (l) => l?.cwd || null,
+              () => null,
+            )
+          : null
+      return shell.cwd ?? claudeCwd ?? cwd ?? null
+    }
+    /** Mostra o card do arquivo junto da coluna `clientX`, embaixo (ou em cima) da linha `row` da tela. */
+    const showFileCard = (
+      file: { path: string; line?: number; column?: number },
+      folder: string | null,
+      clientX: number,
+      row: number,
+    ) => {
+      const area = wrap.getBoundingClientRect()
+      const screen = term.element?.querySelector('.xterm-screen')?.getBoundingClientRect()
+      if (!screen || screen.height <= 0) return
+      const cell = screen.height / term.rows
+      const lineTop = screen.top + row * cell - area.top
+      setFileCard({
+        ...file,
+        cwd: folder,
+        x: clientX - area.left,
+        lineTop,
+        lineBottom: lineTop + cell,
+        width: area.width,
+        height: area.height,
+      })
+    }
+    // Abrir a seleção como arquivo: para o nome que a detecção automática não pegou ("meu arquivo lorem.pdf").
+    openSelectionFileRef.current = async () => {
+      const file = pathFromSelection(term.getSelection())
+      const sel = term.getSelectionPosition()
+      if (!file || !sel) return
+      const screen = term.element?.querySelector('.xterm-screen')?.getBoundingClientRect()
+      if (!screen) return
+      fileSeq++
+      clearTimeout(fileShow)
+      clearTimeout(fileHide)
+      const folder = await fileCwd()
+      // O card fica embaixo do fim da seleção (ou na borda da tela, se ela rolou para fora).
+      const row = Math.min(Math.max(sel.end.y - term.buffer.active.viewportY, 0), term.rows - 1)
+      const x = screen.left + ((sel.start.x + sel.end.x) / 2) * (screen.width / term.cols)
+      showFileCard(file, folder, x, row)
+    }
     const highlights = new TerminalHighlights(term, {
       settings: settings.highlights,
       colors: highlightColors(terminalTheme),
@@ -658,34 +712,16 @@ export function TerminalView({
       onFileHover: (m, e) => {
         clearTimeout(fileHide)
         clearTimeout(fileShow)
+        if (menuOpen) return
         // Um instante parado em cima: passar o mouse pela saída não abre card nenhum.
         const seq = ++fileSeq
         fileShow = setTimeout(async () => {
-          // O Claude Code não tem integração de shell: a pasta dele vem da linha de status (a mesma da barra).
-          const claudeCwd =
-            !shell.cwd && claudeRef.current && sessionId != null
-              ? await ipc.claudeLine(sessionId).then(
-                  (l) => l?.cwd || null,
-                  () => null,
-                )
-              : null
+          const folder = await fileCwd()
           if (seq !== fileSeq) return
-          const area = wrap.getBoundingClientRect()
           const screen = term.element?.querySelector('.xterm-screen')?.getBoundingClientRect()
           if (!screen || screen.height <= 0) return
-          const cell = screen.height / term.rows
-          const lineTop = screen.top + Math.floor((e.clientY - screen.top) / cell) * cell - area.top
-          setFileCard({
-            path: m.path ?? m.text,
-            line: m.line,
-            column: m.column,
-            cwd: shell.cwd ?? claudeCwd ?? cwd ?? null,
-            x: e.clientX - area.left,
-            lineTop,
-            lineBottom: lineTop + cell,
-            width: area.width,
-            height: area.height,
-          })
+          const row = Math.floor((e.clientY - screen.top) / (screen.height / term.rows))
+          showFileCard({ path: m.path ?? m.text, line: m.line, column: m.column }, folder, e.clientX, row)
         }, FILE_CARD_DELAY)
       },
       onFileLeave: () => hideFileCard(),
@@ -905,6 +941,14 @@ ${warn(`não foi possível copiar: ${err}`)}`),
       find: () => openSearchRef.current(),
       quickSelect: () => openQuickRef.current(),
       copyMode: () => openCopyModeRef.current(),
+      openSelectionAsFile: () => openSelectionFileRef.current(),
+      menuOpenChange: (open) => {
+        menuOpen = open
+        if (!open) return
+        fileSeq++
+        clearTimeout(fileShow)
+        setFileCard(null)
+      },
       bookmark: (op) => bookmarkRef.current(op),
       bookmarkCount: () => bookmarks.count,
       command: (text, run) => putCommandRef.current(text, run),

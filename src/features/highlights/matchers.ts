@@ -28,9 +28,14 @@ const EXT =
  * Caminhos com extensão, opcionalmente com posição:
  * `src/App.tsx:42:10`, `C:\proj\main.rs:7`, `./a/b.ts(12,5)`, `../x.json`, `D:/x/y.md`, `@docs/a.pdf` (menção do
  * Claude Code: o `@` fica fora do caminho).
+ * Com unidade (`C:\`), os nomes aceitam espaço e acento (`C:\Users\PC\Área de Trabalho\03 - Placas\x.pdf`): o
+ * começo é inequívoco e cada nome para nos caracteres que o Windows proíbe. Nenhum nome começa com espaço, para
+ * "C:\temp\ e depois x.pdf" não virar um caminho só. Sem unidade, espaço continua cortando (não há como saber onde
+ * o caminho começa no meio de uma frase).
  */
+const WIN_NAME = String.raw`(?! )[^\\/:*?"<>|\r\n]`
 const FILE_RE = new RegExp(
-  String.raw`(?<![\w/\\.@-])@?((?:[A-Za-z]:[\\/]|\.{1,2}[\\/]|[\\/])?(?:[\w@.+-]+[\\/])*[\w@.+-]*\.(?:${EXT}))(?:(?::(\d+))(?::(\d+))?|\((\d+),(\d+)\))?(?![\w])`,
+  String.raw`(?<![\w/\\.@-])@?((?:[A-Za-z]:[\\/](?:${WIN_NAME}+[\\/])*(?:${WIN_NAME}[^\\/:*?"<>|\r\n]*?)?|(?:\.{1,2}[\\/]|[\\/])?(?:[\w@.+-]+[\\/])*[\w@.+-]*)\.(?:${EXT}))(?:(?::(\d+))(?::(\d+))?|\((\d+),(\d+)\))?(?![\w])`,
   'gi',
 )
 
@@ -76,6 +81,34 @@ export function findLinks(line: string): TextMatch[] {
   add(HASH_RE, 'hash')
 
   return found.sort((a, b) => a.start - b.start)
+}
+
+/**
+ * Caminho escolhido à mão (a pessoa selecionou um trecho que a detecção automática não pegou, como
+ * "meu arquivo lorem.pdf"): tira espaços, aspas, crases, parênteses e o `@` de menção em volta, a pontuação do fim
+ * da frase e a posição (`:12:3` ou `(12,3)`). Não exige extensão: quem confere se o arquivo existe é o card.
+ * `null` para seleção vazia, de mais de uma linha ou URL.
+ */
+export function pathFromSelection(text: string): { path: string; line?: number; column?: number } | null {
+  let s = text.trim()
+  if (!s || /[\r\n]/.test(s) || /^[a-z][\w+.-]*:\/\//i.test(s)) return null
+  for (let prev = ''; prev !== s; ) {
+    prev = s
+    s = s
+      .replace(/^(["'`(<[{])(.*)(["'`)>\]}])$/s, (all, a: string, mid: string, b: string) =>
+        '"\'`'.includes(a) ? (a === b ? mid : all) : '(<[{'.indexOf(a) === ')>]}'.indexOf(b) ? mid : all,
+      )
+      .replace(/[.,;!?]+$/, '')
+      .replace(/^@/, '')
+      .trim()
+  }
+  const pos = /(?::(\d+)(?::(\d+))?|\((\d+),(\d+)\))$/.exec(s)
+  // "C:" sozinho não é posição: o `:` da unidade vem logo depois da letra.
+  if (pos && pos.index > 1) {
+    const path = s.slice(0, pos.index)
+    return path ? { path, line: Number(pos[1] ?? pos[3]), column: Number(pos[2] ?? pos[4]) || undefined } : null
+  }
+  return s ? { path: s } : null
 }
 
 /** Trecho que faz parte de uma URL (http://...) — o addon de links já cuida dela. */

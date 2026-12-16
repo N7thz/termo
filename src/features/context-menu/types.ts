@@ -14,6 +14,10 @@ export interface TerminalActions {
   find: () => void
   /** Rótulos sobre URLs, caminhos, hashes e números da tela para copiar pelo teclado (Ctrl+Shift+Espaço). */
   quickSelect?: () => void
+  /** Mostra o card de arquivo do texto selecionado, para o nome que a detecção automática não pegou. */
+  openSelectionAsFile?: () => void
+  /** O menu do terminal abriu ou fechou: aberto, o card de arquivo do hover não aparece (ficaria embaixo dele). */
+  menuOpenChange?: (open: boolean) => void
   /** Modo de cópia pelo teclado: cursor próprio pela saída e pelo histórico (Ctrl+Shift+X). */
   copyMode?: () => void
   /** Marcadores na saída: marcar/desmarcar a linha (sob o mouse, a seleção ou a última), ir ao anterior/próximo, limpar. */
@@ -69,6 +73,7 @@ export type TabMenuAction =
 
 export type TerminalMenuAction =
   | 'copy'
+  | 'selection-file'
   | 'paste'
   | 'select-all'
   | 'clear'

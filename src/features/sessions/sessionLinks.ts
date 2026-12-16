@@ -4,7 +4,7 @@
  * ouve o evento de foco; o terminal só lê o diretório.
  */
 import type { IDisposable, ILink, Terminal } from '@xterm/xterm'
-import { linkRange, logicalLine, touchesRow } from '../terminal/lineLinks'
+import { isPrimaryClick, linkRange, logicalLine, touchesRow } from '../terminal/lineLinks'
 
 /** Pedido de foco numa aba, ouvido pelo App (`detail.key`). */
 export const FOCUS_TAB_EVENT = 'termo-focus-tab'
@@ -119,8 +119,8 @@ export function registerSessionLinks(term: Terminal): IDisposable {
           decorations: { underline: m.key != null, pointerCursor: m.key != null },
           hover: () => setHint(m.hint),
           leave: () => setHint(null),
-          activate: () => {
-            if (m.key == null) return
+          activate: (e: MouseEvent) => {
+            if (m.key == null || !isPrimaryClick(e)) return
             window.dispatchEvent(new CustomEvent(FOCUS_TAB_EVENT, { detail: { key: m.key } }))
           },
         }))

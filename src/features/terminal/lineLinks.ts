@@ -85,6 +85,12 @@ export function refreshLinksOnChange(term: Terminal): IDisposable {
   })
 }
 
+/**
+ * Clique com o botão esquerdo. O xterm ativa o link no mouseup de qualquer botão: sem isto, soltar o botão direito
+ * em cima de um link (para abrir o menu de contexto) já abria o link.
+ */
+export const isPrimaryClick = (e?: MouseEvent) => !e || e.button === 0
+
 /** Linhas lógicas que uma URL quebrada pode atravessar. */
 const MAX_HARD_ROWS = 8
 /** Folga à direita: o Claude Code quebra o texto um pouco antes da última coluna. */
@@ -181,7 +187,7 @@ export function registerWrappedUrlLinks(term: Terminal, open: (url: string, even
       const links = hardWrappedUrls(term.buffer.active, y, term.cols).flatMap((w) =>
         w.ranges
           .filter((range) => touchesRow(range, y))
-          .map((range) => ({ range, text: w.url, activate: (e: MouseEvent) => open(w.url, e) })),
+          .map((range) => ({ range, text: w.url, activate: (e: MouseEvent) => isPrimaryClick(e) && open(w.url, e) })),
       )
       cb(links.length ? links : undefined)
     },

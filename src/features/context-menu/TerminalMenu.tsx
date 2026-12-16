@@ -22,8 +22,9 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
   return (
     <Menu
       onOpenChange={(open) => {
-        if (!open) return
         const a = actions()
+        a?.menuOpenChange?.(open)
+        if (!open) return
         setReady(Boolean(a))
         setHasSelection(a?.hasSelection() ?? false)
         setHasFailure(a?.hasFailure?.() ?? false)
@@ -40,14 +41,18 @@ export function TerminalMenu({ children, actions, onAction }: Props) {
         {children}
       </MenuContextTrigger>
       {/* O foco volta ao xterm, não à área do gatilho, que não é focável. */}
+      {/* pointer-events-auto: o menu é montado dentro da área da aba, que é pointer-events-none; sem isso os cliques nele caíam no terminal. */}
       <MenuContent
-        className={menuContent}
+        className={`${menuContent} pointer-events-auto`}
         aria-label="Ações do terminal"
         finalFocus={() => areaRef.current?.querySelector<HTMLElement>('.xterm-helper-textarea') ?? null}
       >
         <Scroller className="min-h-0" viewportClassName="min-h-0">
           <MenuItem className={menuItem} value="copy" shortcut="mod+shift+c" disabled={!hasSelection}>
             Copiar
+          </MenuItem>
+          <MenuItem className={menuItem} value="selection-file" disabled={!hasSelection}>
+            Abrir seleção como arquivo
           </MenuItem>
           <MenuItem className={menuItem} value="paste" shortcut="mod+v" disabled={!ready}>
             Colar
