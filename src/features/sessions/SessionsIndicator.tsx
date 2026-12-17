@@ -1,9 +1,9 @@
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import { Activity } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { ipc } from '../../lib/ipc'
 import { actionButton, tooltip, tooltipKbd } from '../../lib/ui'
 import { keysFor } from '../tabs/shortcuts'
+import { coordAgentsShared } from './coordShared'
 import { type AgentsResponse, counts } from './sessions'
 
 /** `claude agents` custa um processo por leitura: o indicador lê devagar e para com a janela escondida. */
@@ -20,8 +20,7 @@ export function SessionsIndicator({ onOpen }: { onOpen: () => void }) {
     let alive = true
     const load = () => {
       if (document.hidden) return
-      ipc
-        .coordAgents()
+      coordAgentsShared()
         .then((a) => alive && setN(counts((a as AgentsResponse).sessoes ?? [])))
         .catch(() => alive && setN(null))
     }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ipc } from '../../lib/ipc'
 import type { SettingsReset } from '../../shared/types'
 import type { AgentState } from '../agent-status/agentState'
+import { coordAgentsShared } from '../sessions/coordShared'
 import type { AgentsResponse } from '../sessions/sessions'
 import {
   addItem,
@@ -86,8 +86,7 @@ export function useInbox(opts: { persist: boolean; commandSecs: number }): Inbox
     let seen: Map<string, SessionSeen> | null = null
     const poll = () => {
       if (document.hidden) return
-      ipc
-        .coordAgents()
+      coordAgentsShared()
         .then((raw) => {
           if (!alive) return
           const res = raw as AgentsResponse

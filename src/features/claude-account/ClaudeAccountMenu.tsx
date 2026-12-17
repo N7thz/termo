@@ -1,76 +1,31 @@
 import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { ArrowRightLeft, Check, ChevronDown, ScrollText } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { errorText, toast } from '../../lib/toast'
 import { menuContent, menuItem, menuSeparator, titleLabel } from '../../lib/ui'
-import { useDocumentVisible } from '../../lib/useDocumentVisible'
-import { accountTone, accountView, type ClaudeAccounts, shortName } from './account'
+import { accountTone, accountView, shortName } from './account'
 import type { HandoffMode } from './handoff'
-
-/** A conta da aba muda no `/login`, no `/clear` e ao abrir outro `claude`: relida neste ritmo com a janela à vista. */
-const TAB_POLL_MS = 5_000
-
-const groupLabel = 'px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.04em] text-muted uppercase'
+import type { TabAccounts } from './useTabAccounts'
 
 interface Props {
-  /** pty da aba ativa (a conta do Claude que roda nela). */
-  activePtyId: () => number | null | undefined
-  /** Muda quando a aba ativa muda, para reler a conta dela na hora. */
-  activeKey: string | number | null
+  /** Contas e a conta de cada aba, lidas uma vez no App (useTabAccounts). */
+  accounts: TabAccounts
+  /** Aba ativa: a conta do Claude que roda nela aparece na barra. */
+  activeKey: number | null
   /** Continua a sessão do Claude da aba ativa numa aba nova na conta `dir` (handoff.ts). */
   onContinue: (dir: string, mode: HandoffMode) => void
 }
+
+const groupLabel = 'px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.04em] text-muted uppercase'
 
 /**
  * Conta do Claude Code na barra de título: um ponto com a cor da conta e o primeiro nome. Mostra a conta do
  * Claude da aba ativa, se houver; senão, a escolhida para os próximos. O clique troca a conta (o mesmo que o
  * `termo conta`), que vale para o próximo `claude` aberto em qualquer aba.
  */
-export function ClaudeAccountMenu({ activePtyId, activeKey, onContinue }: Props) {
-  const [data, setData] = useState<ClaudeAccounts | null>(null)
-  const [tabDir, setTabDir] = useState<string | null>(null)
-  const visible = useDocumentVisible()
-  const ptyRef = useRef(activePtyId)
-  ptyRef.current = activePtyId
-
-  const load = useCallback(() => {
-    ipc
-      .claudeAccounts()
-      .then(setData)
-      .catch(() => {})
-  }, [])
-
-  // Lista ao abrir, ao voltar a janela (um login feito fora) e quando o `termo conta` troca.
-  useEffect(() => {
-    if (visible) load()
-  }, [visible, load])
-  useEffect(() => {
-    const off = ipc.onClaudeAccount(load)
-    return () => {
-      void off.then((f) => f())
-    }
-  }, [load])
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: activeKey só dispara a releitura da aba nova
-  useEffect(() => {
-    if (!visible) return
-    let alive = true
-    const read = () => {
-      const id = ptyRef.current()
-      if (id == null) return setTabDir(null)
-      ipc.claudeTabAccount(id).then(
-        (d) => alive && setTabDir(d),
-        () => alive && setTabDir(null),
-      )
-    }
-    read()
-    const timer = window.setInterval(read, TAB_POLL_MS)
-    return () => {
-      alive = false
-      window.clearInterval(timer)
-    }
-  }, [visible, activeKey])
+export function ClaudeAccountMenu({ accounts, activeKey, onContinue }: Props) {
+  const { data, reload: load, setData } = accounts
+  const tabDir = activeKey == null ? null : (accounts.dirs.get(activeKey) ?? null)
 
   const view = accountView(data, tabDir)
   if (!data || !view.shown) return null
