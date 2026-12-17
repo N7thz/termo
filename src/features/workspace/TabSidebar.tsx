@@ -23,6 +23,7 @@ import { MAX_PROFILES } from '../../shared/settings'
 import type { Profile, SessionKind } from '../../shared/types'
 import { AGENT_LABEL, type AgentState, needsAttention } from '../agent-status/agentState'
 import { openLink } from '../browser/links'
+import type { TabAccount } from '../claude-account/useTabAccounts'
 import { TabMenu } from '../context-menu/TabMenu'
 import type { TabMenuAction } from '../context-menu/types'
 import { ProfileEditor } from '../profiles/ProfileEditor'
@@ -77,6 +78,8 @@ interface Props {
   partnerOf: (key: number) => number | undefined
   /** Estado do Claude Code de cada aba (avatar no lugar do ícone). */
   agents?: ReadonlyMap<number, AgentState>
+  /** Conta do Claude de cada aba (só com 2+ contas): borda suave na cor da conta. */
+  accounts?: ReadonlyMap<number, TabAccount>
   /** Abas do Gerente (agente `sessoes`): cartão no tom do Claude, para achá-las de relance. */
   managers?: ReadonlySet<number>
   /** Plano da tarefa no coord de cada aba do Claude (etapas feitas e a atual). */
@@ -370,6 +373,8 @@ export function TabSidebar(props: Props) {
     }
     const isActive = tab.key === active
     const partner = props.partnerOf(tab.key)
+    const account = props.accounts?.get(tab.key)
+    if (account) said.push(`conta ${account.name}`)
     return (
       <TabMenu
         key={tab.key}
@@ -414,6 +419,7 @@ export function TabSidebar(props: Props) {
             <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-full bg-claude" />
           </span>
         )}
+        {account && <AccountRing tone={account.tone} />}
         {/*
           Cartão de duas linhas em todas as abas: o título e, embaixo, pasta · branch. O diff não cabe junto na
           largura da lateral: o da aba ativa fica na barra de status (ou no topo, sem ela).
@@ -592,6 +598,7 @@ Agora: ${task.atual}`
     const label = tabLabel(tab, props.shellName, railAgent != null && railAgent !== 'off')
     const isActive = tab.key === active
     const partner = props.partnerOf(tab.key)
+    const account = props.accounts?.get(tab.key)
     return (
       <TabMenu
         key={tab.key}
@@ -624,7 +631,7 @@ Agora: ${task.atual}`
           className="absolute inset-0 rounded-[10px] outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
           aria-current={isActive ? 'page' : undefined}
           aria-label={`${label}${cwd ? `, ${cwd}` : ''}`}
-          title={`${label}${cwd ? `\n${cwd}` : ''}${partner != null ? '\nEm tela dividida' : ''}`}
+          title={`${label}${cwd ? `\n${cwd}` : ''}${account ? `\nConta ${account.name}` : ''}${partner != null ? '\nEm tela dividida' : ''}`}
           onClick={() => onActivate(tab.key)}
         />
         {props.managers?.has(tab.key) && (
@@ -633,6 +640,7 @@ Agora: ${task.atual}`
             className="pointer-events-none absolute inset-0 rounded-[10px] bg-claude/10 ring-1 ring-claude/60 ring-inset"
           />
         )}
+        {account && <AccountRing tone={account.tone} />}
         <span className="pointer-events-none">
           <TabKindIcon kind={tab.kind} shell={tab.shell} size={18} agent={railAgent} />
         </span>
@@ -920,6 +928,17 @@ function groupAgents(inside: readonly Tab[], agents: ReadonlyMap<number, AgentSt
     else if (a === 'waiting' || a === 'blocked' || a === 'done') waiting++
   }
   return { busy, waiting }
+}
+
+/** Borda suave na cor da conta do Claude da aba (a mesma cor do ponto da barra de título). */
+function AccountRing({ tone }: { tone: string }) {
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-0 rounded-[10px] border transition-[border-color] duration-200 motion-reduce:transition-none"
+      style={{ borderColor: `color-mix(in srgb, ${tone} 45%, transparent)` }}
+    />
+  )
 }
 
 const YELLOW = 'var(--tone-yellow, var(--accent))'

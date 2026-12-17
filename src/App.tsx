@@ -26,6 +26,7 @@ import { BrowserPanel } from './features/browser/BrowserPanel'
 import { accountTopic } from './features/claude-account/account'
 import { ClaudeAccountMenu } from './features/claude-account/ClaudeAccountMenu'
 import { continueWithToast } from './features/claude-account/handoff'
+import { useTabAccounts } from './features/claude-account/useTabAccounts'
 import { type CliContext, installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
 import { TabMenu } from './features/context-menu/TabMenu'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
@@ -552,6 +553,10 @@ export function App() {
   }, [claudeSessions, state.tabs])
   const tasks = useTaskProgress(liveSessions)
   const isClaudeTab = (t: Tab) => t.kind === 'claude' || (agents.get(t.key) ?? 'off') !== 'off'
+  const tabAccounts = useTabAccounts(
+    tabs.filter(isClaudeTab).map((t) => t.key),
+    (key) => terminalActions.current.get(key)?.ptyId?.(),
+  )
   const broadcastTo = broadcast ? broadcastTargets(state, state.active, isClaudeTab) : []
   const receiving = new Set(broadcastTo)
   // Quem transmite (a aba ativa) e quem recebe ganham a indicação; sem destino, ninguém.
@@ -1254,6 +1259,7 @@ export function App() {
                   partnerOf={partnerOf}
                   broadcasting={broadcasting}
                   agents={agents}
+                  accounts={tabAccounts}
                   tasks={tasks}
                   managers={new Set(tabs.filter((t) => isManagerLaunch(launches.current.get(t.key))).map((t) => t.key))}
                   servers={servers}
