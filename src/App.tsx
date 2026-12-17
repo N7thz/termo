@@ -1,9 +1,8 @@
 import { listen } from '@tauri-apps/api/event'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { Button } from '@ui-sdk/react/button'
-import { Tabs, TabsList, TabsTab, TabsTabIcon } from '@ui-sdk/react/tabs'
-import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from '@ui-sdk/react/tooltip'
-import { Plus, Radio, X } from 'lucide-react'
+import { Tabs } from '@ui-sdk/react/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
 import {
   type CSSProperties,
   lazy,
@@ -16,22 +15,19 @@ import {
   useState,
 } from 'react'
 import { type AgentState, afterSeen, withAgentState } from './features/agent-status/agentState'
-import { BackgroundLayer, requestNextBackground } from './features/background/BackgroundLayer'
-import { isBackgroundActive, transparentTheme, wantsTransparentTerminal } from './features/background/background'
+import { BackgroundLayer } from './features/background/BackgroundLayer'
+import { transparentTheme, wantsTransparentTerminal } from './features/background/background'
 import { GlowLayer } from './features/background/GlowLayer'
 import { SAVE_WORKFLOW_EVENT } from './features/blocks/commandBlocks'
 import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
-import { accountTopic, nextAccount, shortName } from './features/claude-account/account'
-import { ClaudeAccountMenu } from './features/claude-account/ClaudeAccountMenu'
+import { accountTopic } from './features/claude-account/account'
 import { continueWithToast } from './features/claude-account/handoff'
 import { useTabAccounts } from './features/claude-account/useTabAccounts'
-import { type CliContext, installCliOnPath, placeFor, useCliActions } from './features/cli/useCliActions'
-import { TabMenu } from './features/context-menu/TabMenu'
+import { type CliContext, placeFor, useCliActions } from './features/cli/useCliActions'
 import { TerminalMenu } from './features/context-menu/TerminalMenu'
 import type { TabMenuAction, TerminalActions, TerminalMenuAction } from './features/context-menu/types'
-import { pickFolder } from './features/folder-picker/pickFolder'
 import type { Severity } from './features/highlights/matchers'
 import { ResizeEdge, useStoredWidth } from './features/layout/ResizeEdge'
 import { LayoutManager } from './features/layouts/LayoutManager'
@@ -39,14 +35,14 @@ import { LayoutsContext } from './features/layouts/LayoutsContext'
 import { captureLayout, layoutCommands, openLayoutAction } from './features/layouts/layouts'
 import { useBackgroundMemory } from './features/memory/useBackgroundMemory'
 import { NoteDialog } from './features/notes/NoteDialog'
-import { InboxPanel } from './features/notifications/InboxPanel'
 import { type FinishedCommand, tabFinished } from './features/notifications/notifications'
 import { TabAlert, type TabAlertState } from './features/notifications/TabAlert'
 import { useInbox } from './features/notifications/useInbox'
 import { useNotifier } from './features/notifications/useNotifier'
+import { appPaletteActions } from './features/palette/appActions'
 import { CommandCenter } from './features/palette/CommandCenter'
 import { CommandPalette } from './features/palette/CommandPalette'
-import { connectPortTabs, OPEN_PORTS_EVENT } from './features/ports/tabs'
+import { connectPortTabs } from './features/ports/tabs'
 import { OPEN_PROBLEMS_EVENT } from './features/problems/ProblemsPanel'
 import { reportProblems } from './features/problems/store'
 import {
@@ -56,7 +52,8 @@ import {
   profileAgentLaunch,
   profileColorCss,
 } from './features/profiles/profiles'
-import { type AgentDef, RolesContext } from './features/roles/RolesContext'
+import { RolesContext } from './features/roles/RolesContext'
+import { useRoleAgents } from './features/roles/useRoleAgents'
 import {
   portLabel,
   type ServerAction,
@@ -66,24 +63,21 @@ import {
   type TabServer,
 } from './features/server/server'
 import type { TabSummary } from './features/sessions/board'
-import { SessionsIndicator } from './features/sessions/SessionsIndicator'
 import type { SessionsView } from './features/sessions/SessionsPage'
 import { FOCUS_TAB_EVENT, type SessionEntry, setSessionDirectory } from './features/sessions/sessionLinks'
 import { useBoard } from './features/sessions/useBoard'
 import { useInterfaceZoom } from './features/settings/interfaceSize'
-import { SettingsButton } from './features/settings/SettingsButton'
 import { ModeChoices } from './features/shell-profiles/ModeChoices'
-import { NewShellMenu } from './features/shell-profiles/NewShellMenu'
 import { useShells } from './features/shell-profiles/useShells'
 import { useSshHosts } from './features/shell-profiles/useSshHosts'
 import { ShortcutsDialog } from './features/shortcuts/ShortcutsDialog'
-import { ClaudeIcon } from './features/tabs/ClaudeIcon'
+import { useAppShortcuts } from './features/tabs/appShortcuts'
 import { emptyHistory, step as stepHistory, type TabHistory, visit } from './features/tabs/history'
 import { PaneNotice } from './features/tabs/PaneNotice'
 import { SplitDivider } from './features/tabs/SplitDivider'
-import { actionFor, keysFor, setKeybindings } from './features/tabs/shortcuts'
+import { setKeybindings } from './features/tabs/shortcuts'
 import { type Direction, layoutRects, neighbor, type SplitDir } from './features/tabs/splitTree'
-import { TabKindIcon } from './features/tabs/TabKindIcon'
+import { TopTabStrip } from './features/tabs/TopTabStrip'
 import {
   initialTabs,
   outputIdFor,
@@ -104,9 +98,9 @@ import { TerminalView } from './features/terminal/TerminalView'
 import { setCustomThemes } from './features/theme/themes'
 import { useTheme } from './features/theme/useTheme'
 import { useTrayActions } from './features/tray/useTrayActions'
-import { requestUpdateCheck, UpdateButton } from './features/updater/UpdateButton'
-import { UsageBattery } from './features/usage-battery/UsageBattery'
 import { ViewerHost } from './features/viewer/ViewerHost'
+import { TitleBarActions } from './features/window/TitleBarActions'
+import { TitleBarStatus } from './features/window/TitleBarStatus'
 import { WindowControls } from './features/window/WindowControls'
 import { paramsSupported } from './features/workflows/params'
 import { WorkflowDialog } from './features/workflows/WorkflowDialog'
@@ -124,16 +118,9 @@ import { copyText } from './lib/clipboard'
 import { ipc } from './lib/ipc'
 import { cdCommand } from './lib/shell'
 import { errorText, toast } from './lib/toast'
-import { actionButton, titleLabel, tooltip, tooltipKbd } from './lib/ui'
+import { actionButton, titleLabel, tooltip } from './lib/ui'
 import { clampFontSize, DEFAULT_SETTINGS } from './shared/settings'
 import type { ClaudeLaunch, Profile, SavedLayout, SessionKind, Settings, Workflow } from './shared/types'
-
-// Feedback no pointer-down (active:), sem esperar o click. Ao fechar, a aba encolhe até sumir.
-const TAB =
-  'group/tab flex h-7 min-w-27.5 max-w-50 animate-tab-in cursor-default items-center gap-1.5 rounded-lg pr-1.5 pl-2.5 text-[12.5px] tracking-[0.005em] text-muted [transition:background-color_160ms_ease-out,color_160ms_ease-out,box-shadow_200ms_ease-out,scale_400ms_var(--spring)] hover:bg-surface-hover hover:text-text active:scale-[0.97] active:duration-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-accent data-active:bg-surface data-active:font-[560] data-active:text-text data-active:shadow-tab data-closing:pointer-events-none data-closing:-mx-px data-closing:max-w-0 data-closing:min-w-0 data-closing:overflow-hidden data-closing:px-0 data-closing:opacity-0 data-closing:[transition:max-width_180ms_var(--spring-soft),padding_180ms_var(--spring-soft),opacity_120ms_ease-out] motion-reduce:animate-none motion-reduce:[transition:background-color_120ms,color_120ms,opacity_120ms] motion-reduce:active:scale-100'
-
-const TAB_CLOSE =
-  'grid size-5 place-items-center rounded-[5px] text-[15px] leading-none opacity-0 [transition:opacity_120ms_ease-out,background-color_120ms_ease-out,scale_300ms_var(--spring)] group-hover/tab:opacity-70 group-data-active/tab:opacity-70 hover:bg-border hover:opacity-100 active:scale-[0.88] active:duration-50 motion-reduce:active:scale-100'
 
 /** Título de uma aba SSH (`ssh:<host>` → `<host>`). */
 const sshTitle = (shellId?: string) => (shellId?.startsWith('ssh:') ? shellId.slice(4) : undefined)
@@ -813,18 +800,8 @@ export function App() {
   }
 
   // ---- Papéis: agentes de .claude/agents (do projeto da aba ativa e do usuário) no menu "nova aba" ----
-  const [roleAgents, setRoleAgents] = useState<AgentDef[]>([])
   const roleCwd = state.active == null ? null : (workspace.info(state.active).cwd ?? null)
-  useEffect(() => {
-    let alive = true
-    ipc
-      .claudeAgents(roleCwd)
-      .then((a) => alive && setRoleAgents(a))
-      .catch(() => alive && setRoleAgents([]))
-    return () => {
-      alive = false
-    }
-  }, [roleCwd])
+  const roleAgents = useRoleAgents(roleCwd)
   const rolesApi = {
     agents: roleAgents,
     onOpen: (name: string) =>
@@ -1090,108 +1067,55 @@ export function App() {
     void ipc.windowProgress(taskbar?.state ?? 'none', taskbar?.value ?? 0).catch(() => undefined)
   }, [taskbarKey])
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const action = actionFor(e)
-      if (!action) return
-      e.preventDefault()
-      const size = settingsRef.current.fontSize
-      const activeTab = tabs.find((t) => t.key === state.active)
-      switch (action) {
-        case 'new-shell':
-          return openTab('shell')
-        case 'new-claude':
-          return openTab('claude')
-        case 'duplicate-tab':
-          return activeTab && runTabAction(activeTab, 'duplicate')
-        case 'split-tab':
-          return activeTab && runTabAction(activeTab, 'split-new')
-        case 'split-down':
-          return activeTab && runTabAction(activeTab, 'split-new-down')
-        case 'focus-left':
-          return focusPane('left')
-        case 'focus-right':
-          return focusPane('right')
-        case 'focus-up':
-          return focusPane('up')
-        case 'focus-down':
-          return focusPane('down')
-        case 'zoom-pane':
-          return state.active != null && dispatch({ type: 'zoom', key: state.active })
-        case 'broadcast':
-          return setBroadcast((v) => !v)
-        case 'close-tab':
-          return state.active != null && closeTab(state.active)
-        case 'next-tab':
-          return dispatch({ type: 'cycle', delta: 1 })
-        case 'prev-tab':
-          return dispatch({ type: 'cycle', delta: -1 })
-        case 'move-tab-left':
-          return activeTab && runTabAction(activeTab, 'move-left')
-        case 'move-tab-right':
-          return activeTab && runTabAction(activeTab, 'move-right')
-        case 'last-tab': {
-          const last = tabs.at(-1)
-          return last && dispatch({ type: 'activate', key: last.key })
-        }
-        case 'font-up':
-          return updateSettings({ fontSize: clampFontSize(size + 1) })
-        case 'font-down':
-          return updateSettings({ fontSize: clampFontSize(size - 1) })
-        case 'font-reset':
-          return updateSettings({ fontSize: DEFAULT_SETTINGS.fontSize })
-        case 'themes':
-          setShowSettings(false)
-          return setShowThemes((v) => !v)
-        case 'settings':
-          setShowThemes(false)
-          return setShowSettings((v) => !v)
-        case 'new-window':
-          return void ipc
-            .newWindow(activeTab ? (workspace.info(activeTab.key).cwd ?? activeTab.cwd) : cwd)
-            .catch((err) => console.error('[termo] falha ao abrir a janela', err))
-        case 'inbox':
-          return setShowInbox((v) => !v)
-        case 'sessions':
-          setShowThemes(false)
-          return setShowSessions((v) => !v)
-        case 'code-review':
-          return setShowReview((v) => !v)
-        case 'problems':
-          return void window.dispatchEvent(new Event(OPEN_PROBLEMS_EVENT))
-        case 'fullscreen':
-          return void toggleFullscreen()
-        case 'shortcuts':
-          return setShowShortcuts((v) => !v)
-        case 'palette':
-          return setShowPalette((v) => !v)
-        case 'workflows':
-          return setWorkflowDialog({ open: true, initial: null })
-        case 'toggle-sidebar':
-          return updateSettings({ layout: { ...layout, sidebar: !layout.sidebar } })
-        case 'collapse-sidebar':
-          // Com a lateral escondida, o atalho mostra já minimizada.
-          return updateSettings({
-            layout: { ...layout, sidebar: true, sidebarCollapsed: layout.sidebar ? !layout.sidebarCollapsed : true },
-          })
-        case 'next-profile':
-        case 'prev-profile': {
-          const step = action === 'next-profile' ? 1 : -1
-          const at = profiles.indexOf(profile)
-          return switchProfile(profiles[(at + step + profiles.length) % profiles.length].id)
-        }
-        default: {
-          if (action.startsWith('profile-')) {
-            const target = profiles[Number(action.slice('profile-'.length)) - 1]
-            return target && switchProfile(target.id)
-          }
-          const tab = tabs[Number(action.slice('tab-'.length)) - 1]
-          return tab && dispatch({ type: 'activate', key: tab.key })
-        }
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+  const activeTab = tabs.find((t) => t.key === state.active)
+  useAppShortcuts({
+    openTab: (kind) => openTab(kind),
+    tabAction: (action) => activeTab && runTabAction(activeTab, action),
+    focusPane,
+    zoomPane: () => state.active != null && dispatch({ type: 'zoom', key: state.active }),
+    toggleBroadcast: () => setBroadcast((v) => !v),
+    closeActive: () => state.active != null && closeTab(state.active),
+    cycleTab: (delta) => dispatch({ type: 'cycle', delta }),
+    activateAt: (index) => {
+      const tab = tabs.at(index)
+      if (tab) dispatch({ type: 'activate', key: tab.key })
+    },
+    changeFont: (step) =>
+      updateSettings({
+        fontSize: step === 0 ? DEFAULT_SETTINGS.fontSize : clampFontSize(settingsRef.current.fontSize + step),
+      }),
+    toggleThemes: () => {
+      setShowSettings(false)
+      setShowThemes((v) => !v)
+    },
+    toggleSettings: () => {
+      setShowThemes(false)
+      setShowSettings((v) => !v)
+    },
+    newWindow: () =>
+      void ipc
+        .newWindow(activeTab ? (workspace.info(activeTab.key).cwd ?? activeTab.cwd) : cwd)
+        .catch((err) => console.error('[termo] falha ao abrir a janela', err)),
+    toggleInbox: () => setShowInbox((v) => !v),
+    toggleSessions: () => {
+      setShowThemes(false)
+      setShowSessions((v) => !v)
+    },
+    toggleReview: () => setShowReview((v) => !v),
+    openProblems: () => void window.dispatchEvent(new Event(OPEN_PROBLEMS_EVENT)),
+    toggleFullscreen: () => void toggleFullscreen(),
+    toggleShortcuts: () => setShowShortcuts((v) => !v),
+    togglePalette: () => setShowPalette((v) => !v),
+    openWorkflows: () => setWorkflowDialog({ open: true, initial: null }),
+    toggleSidebar: () => updateSettings({ layout: { ...layout, sidebar: !layout.sidebar } }),
+    // Com a lateral escondida, o atalho mostra já minimizada.
+    collapseSidebar: () =>
+      updateSettings({
+        layout: { ...layout, sidebar: true, sidebarCollapsed: layout.sidebar ? !layout.sidebarCollapsed : true },
+      }),
+    profiles,
+    profile,
+    switchProfile,
   })
 
   return (
@@ -1304,67 +1228,23 @@ export function App() {
                     </TooltipContent>
                   </Tooltip>
                 )}
-                <TabsList
-                  className={`flex min-w-0 gap-0.5 overflow-x-auto py-0.5 [scrollbar-width:none] ${layout.sidebar ? 'hidden' : ''}`}
-                  aria-label="Abas"
-                >
-                  {tabs.map((tab, index) => (
-                    <TabMenu
-                      key={tab.key}
-                      first={index === 0}
-                      last={index === tabs.length - 1}
-                      alone={tabs.length === 1}
-                      groups={visibleGroups(state).filter((g) => g.id !== tab.group)}
-                      inGroup={!!tab.group}
-                      split={partnerOf(tab.key) != null}
-                      canSplitWithActive={
-                        state.active != null && tab.key !== state.active && partnerOf(tab.key) !== state.active
-                      }
-                      onAction={(action) => runTabAction(tab, action)}
-                      trigger={
-                        <div
-                          data-active={tab.key === state.active || undefined}
-                          data-closing={closing.has(tab.key) || undefined}
-                          className={TAB}
-                          onAuxClick={(e) => e.button === 1 && closeTab(tab.key)}
-                          title={tabLabel(tab, shellName, isClaudeTab(tab))}
-                        />
-                      }
-                    >
-                      <TabsTab
-                        className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-start outline-none"
-                        value={String(tab.key)}
-                      >
-                        <TabsTabIcon className="flex">
-                          <TabKindIcon kind={tab.kind} shell={tab.shell} agent={agents.get(tab.key)} />
-                        </TabsTabIcon>
-                        <span className="flex-1 truncate">{tabLabel(tab, shellName, isClaudeTab(tab))}</span>
-                        {broadcasting.has(tab.key) && (
-                          <Radio
-                            size={12}
-                            className="flex-none text-accent"
-                            aria-label="Recebendo o que é digitado"
-                            role="img"
-                          />
-                        )}
-                        <TabAlert
-                          alert={alerts.get(tab.key)}
-                          progress={progress.get(tab.key)}
-                          colors={theme.terminal}
-                        />
-                      </TabsTab>
-                      {/* Fora do tab (botão dentro de botão é inválido) e fora da ordem de Tab: pelo teclado é Ctrl+Shift+W. */}
-                      <Button
-                        className={TAB_CLOSE}
-                        tabIndex={-1}
-                        aria-label={`Fechar ${tabLabel(tab, shellName, isClaudeTab(tab))}`}
-                        onClick={() => closeTab(tab.key)}
-                      >
-                        <X size={12} />
-                      </Button>
-                    </TabMenu>
-                  ))}
-                </TabsList>
+                <TopTabStrip
+                  hidden={layout.sidebar}
+                  tabs={tabs}
+                  active={state.active}
+                  groups={visibleGroups(state)}
+                  closing={closing}
+                  shellName={shellName}
+                  agents={agents}
+                  broadcasting={broadcasting}
+                  alerts={alerts}
+                  progress={progress}
+                  colors={theme.terminal}
+                  partnerOf={partnerOf}
+                  isClaudeTab={isClaudeTab}
+                  onAction={runTabAction}
+                  onClose={closeTab}
+                />
                 <span data-tauri-drag-region className="flex-1 self-stretch" />
                 {/* Com as abas na barra (sem a lateral), o centro é delas: o campo só aparece com a lateral. */}
                 {layout.sidebar && (
@@ -1391,107 +1271,44 @@ export function App() {
                   </Button>
                 )}
                 {/* Status primeiro (sessões, uso do Claude, atualização), separado das ações por um fio. */}
-                <div className="flex flex-none items-center gap-1">
-                  <InboxPanel
-                    inbox={inbox}
-                    open={showInbox}
-                    onOpenChange={setShowInbox}
-                    tabExists={(key) => stateRef.current.tabs.some((t) => t.key === key)}
-                    onOpenTab={(key) => {
-                      setShowSessions(false)
-                      setShowSettings(false)
-                      dispatch({ type: 'activate', key })
-                    }}
-                    onOpenSessions={() => setShowSessions(true)}
-                  />
-                  <SessionsIndicator onOpen={() => setShowSessions((v) => !v)} />
-                  <ClaudeAccountMenu
-                    accounts={tabAccounts}
-                    activeKey={state.active}
-                    onContinue={(dir, mode) => {
-                      const key = stateRef.current.active
-                      if (key != null) continueWithToast(cliContext, key, dir, mode)
-                    }}
-                  />
-                  <UsageBattery
-                    settings={settings.usage}
-                    onMark={(mark) => {
-                      // Perto do fim da sessão: oferece levar o Claude da aba ativa para a próxima conta.
-                      const key = stateRef.current.active
-                      const dir = key == null ? undefined : tabAccounts.dirs.get(key)
-                      const to = nextAccount(tabAccounts.data, dir)
-                      if (mark < 95 || key == null || !to) return
-                      toast.warning(`Claude: ${mark}% da sessão usados`, {
-                        id: 'usage-handoff',
-                        duration: 30_000,
-                        description: `Dá para seguir esta sessão na conta ${shortName(to)}, numa aba nova.`,
-                        action: {
-                          label: `Continuar em ${shortName(to)}`,
-                          onAction: () => continueWithToast(cliContext, key, to.dir, 'new'),
-                        },
-                      })
-                    }}
-                    activePtyId={() => {
-                      const key = stateRef.current.active
-                      return key == null ? null : terminalActions.current.get(key)?.ptyId?.()
-                    }}
-                    onOpenSettings={() => {
-                      setShowSessions(false)
-                      setShowSettings(true)
-                    }}
-                  />
-                  <UpdateButton />
-                </div>
+                <TitleBarStatus
+                  inbox={inbox}
+                  inboxOpen={showInbox}
+                  onInboxOpenChange={setShowInbox}
+                  tabExists={(key) => stateRef.current.tabs.some((t) => t.key === key)}
+                  onOpenTab={(key) => {
+                    setShowSessions(false)
+                    setShowSettings(false)
+                    dispatch({ type: 'activate', key })
+                  }}
+                  onOpenSessions={() => setShowSessions(true)}
+                  onToggleSessions={() => setShowSessions((v) => !v)}
+                  accounts={tabAccounts}
+                  activeKey={state.active}
+                  activePtyId={() => {
+                    const key = stateRef.current.active
+                    return key == null ? null : terminalActions.current.get(key)?.ptyId?.()
+                  }}
+                  onContinue={(key, dir, mode) => continueWithToast(cliContext, key, dir, mode)}
+                  usage={settings.usage}
+                  onOpenUsageSettings={() => {
+                    setShowSessions(false)
+                    setShowSettings(true)
+                  }}
+                />
                 <span aria-hidden className="mx-1 h-4 w-px flex-none bg-hairline" />
-                <div className="flex flex-none gap-1">
-                  {/* Com a lateral, abrir aba fica no "Nova aba" dela; o + e o menu de modos só sem a lateral. */}
-                  {!layout.sidebar && (
-                    <>
-                      {/* Os atalhos são ligados em actionFor; o shortcut do Tooltip só mostra e anuncia. */}
-                      <Tooltip shortcut={keysFor('new-shell')}>
-                        <TooltipTrigger
-                          render={
-                            <Button className={actionButton} aria-label="Nova aba" onClick={() => openTab('shell')} />
-                          }
-                        >
-                          <Plus size={15} />
-                        </TooltipTrigger>
-                        <TooltipContent className={tooltip} sideOffset={6}>
-                          Nova aba <TooltipShortcut className={tooltipKbd} />
-                        </TooltipContent>
-                      </Tooltip>
-                      <NewShellMenu
-                        defaultShell={settings.defaultShell}
-                        onPick={(kind, shellId, dir) => openTab(kind, { shellId, cwd: dir })}
-                        cwd={state.active == null ? cwd : (workspace.info(state.active).cwd ?? cwd)}
-                      />
-                    </>
-                  )}
-                  <Tooltip shortcut={keysFor('new-claude')}>
-                    <TooltipTrigger
-                      render={
-                        <Button
-                          className={`${actionButton} text-[12px] font-[560] tracking-[0.01em] text-claude`}
-                          aria-label="Nova aba com Claude Code"
-                          onClick={() => openTab('claude')}
-                        />
-                      }
-                    >
-                      <ClaudeIcon size={13} /> <span className={titleLabel}>Claude</span>
-                    </TooltipTrigger>
-                    <TooltipContent className={tooltip} sideOffset={6}>
-                      Nova aba com Claude Code <TooltipShortcut className={tooltipKbd} />
-                    </TooltipContent>
-                  </Tooltip>
-                  <SettingsButton
-                    open={showSettings}
-                    onToggle={() => {
-                      setShowThemes(false)
-                      setShowSessions(false)
-                      setShowSettings((v) => !v)
-                    }}
-                  />
-                </div>
+                <TitleBarActions
+                  sidebar={layout.sidebar}
+                  defaultShell={settings.defaultShell}
+                  cwd={state.active == null ? cwd : (workspace.info(state.active).cwd ?? cwd)}
+                  onNew={(kind, opts) => openTab(kind, opts)}
+                  settingsOpen={showSettings}
+                  onToggleSettings={() => {
+                    setShowThemes(false)
+                    setShowSessions(false)
+                    setShowSettings((v) => !v)
+                  }}
+                />
                 <WindowControls />
               </header>
 
@@ -1861,179 +1678,38 @@ export function App() {
                 return t?.kind === 'shell' ? familyOfShell(t.shell ?? settings.defaultShell) : null
               })()}
               onRunTask={(command) => sendWorkflow(command, true)}
-              actions={[
-                {
-                  id: 'ports',
-                  label: 'Portas em escuta (processos, abrir, encerrar)',
-                  run: () => {
-                    if (!layout.statusBar) updateSettings({ layout: { ...layout, statusBar: true } })
-                    window.setTimeout(() => window.dispatchEvent(new Event(OPEN_PORTS_EVENT)), 80)
-                  },
-                },
-                { id: 'new-shell', label: 'Nova aba', keys: keysFor('new-shell'), run: () => openTab('shell') },
-                {
-                  id: 'new-claude',
-                  label: 'Nova aba com Claude Code',
-                  keys: keysFor('new-claude'),
-                  run: () => openTab('claude'),
-                },
-                {
-                  id: 'new-claude-in',
-                  label: 'Claude Code em outra pasta…',
-                  run: () =>
-                    void pickFolder(
-                      'Abrir o Claude Code em…',
-                      state.active == null ? cwd : (workspace.info(state.active).cwd ?? cwd),
-                    ).then((dir) => dir && openTab('claude', { cwd: dir })),
-                },
-                {
-                  id: 'worktree',
-                  label: 'Claude Code numa cópia isolada (worktree)',
-                  run: openWorktrees,
-                },
-                { id: 'install-cli', label: 'Instalar o comando termo no PATH', run: () => void installCliOnPath() },
-                // Um item por shell instalado: "Nova aba: Prompt de Comando", "Nova aba: Ubuntu (WSL)"...
-                ...sshHosts.map((host) => ({
-                  id: `new-ssh-${host}`,
-                  label: `Nova aba SSH: ${host}`,
-                  run: () => openTab('shell', { shellId: `ssh:${host}` }),
-                })),
-                ...installedShells.map((s) => ({
-                  id: `new-shell-${s.id}`,
-                  label: `Nova aba: ${s.label}`,
-                  run: () => openTab('shell', { shellId: s.id }),
-                })),
-                { id: 'themes', label: 'Temas', keys: keysFor('themes'), run: openThemes },
-                { id: 'settings', label: 'Configurações', keys: keysFor('settings'), run: () => setShowSettings(true) },
-                { id: 'check-update', label: 'Verificar atualizações', run: requestUpdateCheck },
-                {
-                  id: 'copy-mode',
-                  label: 'Modo de cópia: selecionar a saída pelo teclado',
-                  keys: 'mod+shift+x',
-                  run: () =>
-                    requestAnimationFrame(() =>
-                      state.active != null ? terminalActions.current.get(state.active)?.copyMode?.() : undefined,
-                    ),
-                },
-                ...(
-                  [
-                    ['toggle', 'Marcadores: marcar ou desmarcar a última linha da saída', 'mod+alt+k'],
-                    ['next', 'Marcadores: ir ao próximo', 'mod+alt+l'],
-                    ['prev', 'Marcadores: ir ao anterior', 'mod+alt+j'],
-                    ['clear', 'Marcadores: limpar os desta aba', undefined],
-                  ] as const
-                ).map(([op, label, keys]) => ({
-                  id: `bookmark-${op}`,
-                  label,
-                  keys,
-                  run: () =>
-                    requestAnimationFrame(() =>
-                      state.active != null ? terminalActions.current.get(state.active)?.bookmark?.(op) : undefined,
-                    ),
-                })),
-                {
-                  id: 'quick-select',
-                  label: 'Seleção rápida: copiar URL, caminho, hash ou número da tela',
-                  keys: 'mod+shift+space',
-                  // A paleta fecha antes e devolve o foco; o rAF espera isso para os rótulos ficarem com o teclado.
-                  run: () =>
-                    requestAnimationFrame(() =>
-                      state.active != null ? terminalActions.current.get(state.active)?.quickSelect?.() : undefined,
-                    ),
-                },
-                {
-                  id: 'new-window',
-                  label: 'Nova janela',
-                  keys: keysFor('new-window'),
-                  run: () => void ipc.newWindow(state.active != null ? workspace.info(state.active).cwd : cwd),
-                },
-                {
-                  id: 'code-review',
-                  label: showReview ? 'Fechar a revisão de código' : 'Revisão de código',
-                  keys: keysFor('code-review'),
-                  run: () => setShowReview((v) => !v),
-                },
-                {
-                  id: 'problems',
-                  label: 'Problemas: erros e avisos da saída das abas',
-                  keys: keysFor('problems'),
-                  // Depois de a paleta fechar: o painel abre preso ao botão da barra inferior.
-                  run: () => window.setTimeout(() => window.dispatchEvent(new Event(OPEN_PROBLEMS_EVENT)), 0),
-                },
-                {
-                  id: 'sessions',
-                  label: 'Sessões do Claude Code',
-                  keys: keysFor('sessions'),
-                  run: () => setShowSessions(true),
-                },
-                {
-                  id: 'sidebar',
-                  label: layout.sidebar ? 'Ocultar abas na lateral' : 'Mostrar abas na lateral',
-                  keys: keysFor('toggle-sidebar'),
-                  run: () => updateSettings({ layout: { ...layout, sidebar: !layout.sidebar } }),
-                },
-                {
-                  id: 'collapse-sidebar',
-                  label: layout.sidebarCollapsed ? 'Expandir a lateral' : 'Minimizar a lateral',
-                  keys: keysFor('collapse-sidebar'),
-                  run: () =>
-                    updateSettings({
-                      layout: { ...layout, sidebar: true, sidebarCollapsed: !layout.sidebarCollapsed },
-                    }),
-                },
-                {
-                  id: 'broadcast',
-                  label: broadcast
-                    ? 'Parar de digitar em vários painéis'
-                    : 'Digitar em vários painéis (grupo ou tela dividida)',
-                  keys: keysFor('broadcast'),
-                  run: () => setBroadcast((v) => !v),
-                },
-                ...(split
-                  ? [
-                      {
-                        id: 'zoom-pane',
-                        label: zoomed ? 'Voltar aos dois painéis' : 'Ampliar o painel atual',
-                        keys: keysFor('zoom-pane'),
-                        run: () => state.active != null && dispatch({ type: 'zoom', key: state.active }),
-                      },
-                    ]
-                  : []),
-                { id: 'layouts', label: 'Layouts salvos', run: () => setLayoutManager({ open: true, saving: false }) },
-                {
-                  id: 'layout-save',
-                  label: 'Salvar o layout atual (abas, grupos e divisões)',
-                  run: () => setLayoutManager({ open: true, saving: true }),
-                },
-                ...savedLayouts.map((l, i) => ({
-                  id: `layout-${i}`,
-                  label: `Abrir layout: ${l.name}`,
-                  run: () => openLayout(l),
-                })),
-                {
-                  id: 'shortcuts',
-                  label: 'Atalhos de teclado',
-                  keys: keysFor('shortcuts'),
-                  run: () => setShowShortcuts(true),
-                },
-                ...(isBackgroundActive(settings.background) && settings.background.images.length > 1
-                  ? [{ id: 'background-next', label: 'Próxima imagem de fundo', run: requestNextBackground }]
-                  : []),
-                {
-                  id: 'workflows',
-                  label: 'Workflows (comandos salvos)',
-                  keys: keysFor('workflows'),
-                  run: () => setWorkflowDialog({ open: true, initial: null }),
-                },
-                ...profiles
-                  .filter((p) => p.id !== profile.id)
-                  .map((p) => ({
-                    id: `profile-${p.id}`,
-                    label: `Trocar para o perfil ${p.name}`,
-                    run: () => switchProfile(p.id),
-                  })),
-                { id: 'new-profile', label: 'Novo perfil', run: addProfile },
-              ]}
+              actions={appPaletteActions({
+                active: state.active,
+                cwd,
+                info: workspace.info,
+                terminal: () => (state.active == null ? undefined : terminalActions.current.get(state.active)),
+                settings,
+                layout,
+                updateSettings,
+                profiles,
+                profile,
+                switchProfile,
+                addProfile,
+                sshHosts,
+                installedShells,
+                savedLayouts,
+                openLayout,
+                openLayouts: (saving) => setLayoutManager({ open: true, saving }),
+                openTab: (kind, opts) => openTab(kind, opts),
+                openThemes,
+                openWorktrees,
+                openWorkflows: () => setWorkflowDialog({ open: true, initial: null }),
+                showSettings: () => setShowSettings(true),
+                showSessions: () => setShowSessions(true),
+                showShortcuts: () => setShowShortcuts(true),
+                showReview,
+                toggleReview: () => setShowReview((v) => !v),
+                broadcast,
+                toggleBroadcast: () => setBroadcast((v) => !v),
+                split: split != null,
+                zoomed,
+                zoomPane: () => state.active != null && dispatch({ type: 'zoom', key: state.active }),
+              })}
               onActivateTab={(key) => dispatch({ type: 'activate', key })}
               workflows={settings.workflows}
               onWorkflow={(w) => setWorkflowDialog({ open: true, initial: w })}
