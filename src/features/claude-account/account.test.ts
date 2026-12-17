@@ -5,6 +5,7 @@ import {
   accountView,
   type ClaudeAccount,
   type ClaudeAccounts,
+  nextAccount,
   sameDir,
   shortName,
 } from './account'
@@ -79,4 +80,13 @@ describe('accountTopic', () => {
     expect(accountTopic('termo', two, null)).toBe('termo')
     expect(accountTopic('termo', { accounts: [two.accounts[0]], active: '' }, 'C:\\u\\.claude')).toBe('termo')
   })
+})
+
+test('nextAccount: a seguinte, voltando ao começo; nada com uma conta ou pasta desconhecida', () => {
+  const data: ClaudeAccounts = { accounts: [empresa, pessoal], active: empresa.dir }
+  expect(nextAccount(data, empresa.dir)?.dir).toBe(pessoal.dir)
+  expect(nextAccount(data, `${pessoal.dir}\\`)?.dir).toBe(empresa.dir)
+  expect(nextAccount(data, 'C:\\outra')).toBeNull()
+  expect(nextAccount({ accounts: [empresa], active: empresa.dir }, empresa.dir)).toBeNull()
+  expect(nextAccount(null, empresa.dir)).toBeNull()
 })

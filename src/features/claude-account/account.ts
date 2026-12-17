@@ -86,3 +86,14 @@ export function accountTopic(project: string, data: ClaudeAccounts | null, tabDi
   const i = indexOfDir(data.accounts, tabDir)
   return i < 0 ? project : `${project} · ${shortName(data.accounts[i])}`
 }
+
+/**
+ * Conta para onde levar a sessão quando a desta (`dir`) chega ao limite: a seguinte na lista, voltando ao começo.
+ * `null` com uma conta só ou com `dir` fora da lista.
+ */
+export function nextAccount(data: ClaudeAccounts | null, dir: string | null | undefined): ClaudeAccount | null {
+  if (!data || data.accounts.length < 2) return null
+  const i = indexOfDir(data.accounts, dir)
+  if (i < 0) return null
+  return data.accounts[(i + 1) % data.accounts.length]
+}

@@ -23,7 +23,7 @@ import { SAVE_WORKFLOW_EVENT } from './features/blocks/commandBlocks'
 import { bootDone } from './features/boot/boot'
 import { broadcastTargets, isTyped } from './features/broadcast/broadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
-import { accountTopic } from './features/claude-account/account'
+import { accountTopic, nextAccount, shortName } from './features/claude-account/account'
 import { ClaudeAccountMenu } from './features/claude-account/ClaudeAccountMenu'
 import { continueWithToast } from './features/claude-account/handoff'
 import { useTabAccounts } from './features/claude-account/useTabAccounts'
@@ -1259,7 +1259,7 @@ export function App() {
                   partnerOf={partnerOf}
                   broadcasting={broadcasting}
                   agents={agents}
-                  accounts={tabAccounts}
+                  accounts={tabAccounts.marks}
                   tasks={tasks}
                   managers={new Set(tabs.filter((t) => isManagerLaunch(launches.current.get(t.key))).map((t) => t.key))}
                   servers={servers}
@@ -1406,18 +1406,31 @@ export function App() {
                   />
                   <SessionsIndicator onOpen={() => setShowSessions((v) => !v)} />
                   <ClaudeAccountMenu
+                    accounts={tabAccounts}
                     activeKey={state.active}
                     onContinue={(dir, mode) => {
                       const key = stateRef.current.active
                       if (key != null) continueWithToast(cliContext, key, dir, mode)
                     }}
-                    activePtyId={() => {
-                      const key = stateRef.current.active
-                      return key == null ? null : terminalActions.current.get(key)?.ptyId?.()
-                    }}
                   />
                   <UsageBattery
                     settings={settings.usage}
+                    onMark={(mark) => {
+                      // Perto do fim da sessão: oferece levar o Claude da aba ativa para a próxima conta.
+                      const key = stateRef.current.active
+                      const dir = key == null ? undefined : tabAccounts.dirs.get(key)
+                      const to = nextAccount(tabAccounts.data, dir)
+                      if (mark < 95 || key == null || !to) return
+                      toast.warning(`Claude: ${mark}% da sessão usados`, {
+                        id: 'usage-handoff',
+                        duration: 30_000,
+                        description: `Dá para seguir esta sessão na conta ${shortName(to)}, numa aba nova.`,
+                        action: {
+                          label: `Continuar em ${shortName(to)}`,
+                          onAction: () => continueWithToast(cliContext, key, to.dir, 'new'),
+                        },
+                      })
+                    }}
                     activePtyId={() => {
                       const key = stateRef.current.active
                       return key == null ? null : terminalActions.current.get(key)?.ptyId?.()

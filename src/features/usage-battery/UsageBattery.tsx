@@ -160,6 +160,8 @@ interface Props {
   /** pty da aba ativa, lido quando o painel abre (só aba do Claude tem linha de status). */
   activePtyId: () => number | null | undefined
   onOpenSettings: () => void
+  /** A sessão passou de uma marca de aviso (80, 95), uma vez por janela de 5 h. */
+  onMark?: (mark: number) => void
 }
 
 /**
@@ -168,7 +170,9 @@ interface Props {
  * travar. O clique abre um painel com as duas janelas e a aba ativa; perto do fim da sessão, um aviso
  * do Windows.
  */
-export function UsageBattery({ settings, activePtyId, onOpenSettings }: Props) {
+export function UsageBattery({ settings, activePtyId, onOpenSettings, onMark }: Props) {
+  const onMarkRef = useRef(onMark)
+  onMarkRef.current = onMark
   const [usage, setUsage] = useState<ClaudeUsage | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [open, setOpen] = useState(false)
@@ -222,6 +226,7 @@ export function UsageBattery({ settings, activePtyId, onOpenSettings }: Props) {
     const mark = crossedMark(w.usedPct, marks)
     if (mark == null) return
     writeNotified({ key, marks: [...marks, mark] })
+    onMarkRef.current?.(mark)
     const t = Date.now()
     void ipc
       .notify(
