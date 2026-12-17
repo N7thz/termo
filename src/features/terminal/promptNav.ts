@@ -11,3 +11,15 @@ export function stepPrompt(lines: readonly number[], from: number, dir: 'prev' |
   if (dir === 'next') return sorted.find((l) => l > from) ?? null
   return sorted.filter((l) => l < from).pop() ?? null
 }
+
+/**
+ * De onde parte o próximo salto: o último prompt visitado se ele ainda está na tela; senão, o fim (quando a
+ * tela está no fundo) ou o topo da tela.
+ */
+export function promptOrigin(
+  last: number | null,
+  view: { viewportY: number; baseY: number; rows: number; length: number },
+) {
+  if (last != null && last >= view.viewportY && last < view.viewportY + view.rows) return last
+  return view.viewportY >= view.baseY ? view.length : view.viewportY
+}
