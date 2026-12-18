@@ -126,8 +126,13 @@ src/                 frontend (React + xterm.js)
   lib/Skeleton.tsx   esqueleto de carregamento (linhas e barras) das listas e da aba abrindo
   lib/shell.ts       citar argumentos e montar o `cd` de cada shell (PowerShell, cmd, bash, WSL), num lugar só
   shared/            tipos e regras compartilhadas (configurações)
-  features/tabs      abas (reducer testado) e atalhos
-  features/terminal  TerminalView: xterm, addons, copiar/colar, vazão
+  App.tsx            só a composição: liga os hooks de cada área às telas e à janela
+  features/boot      carga inicial: configurações, abas guardadas e o que abrir primeiro
+  features/window    barra de título, diálogos, telas (carregadas sob demanda), navegação e painéis laterais
+  features/tabs      abas (reducer testado), atalhos, tela dividida, abrir/fechar e o estado de cada aba
+  features/terminal  TerminalView (xterm, addons, copiar/colar, vazão), com um hook por área, e o palco dos painéis
+  features/context-menu  menu do botão direito do terminal e das abas
+  features/cli       execução dos pedidos do comando `termo`
   features/settings  painel de configurações
   features/blocks    blocos por comando (OSC 133/633): status, duração, copiar e explicar erro
   features/blocks/dataView.ts  saída como dados (JSON, NDJSON, CSV/TSV, tabela do PowerShell) e o DataViewer (árvore/tabela)
