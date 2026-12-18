@@ -1,6 +1,6 @@
 {
   "name": "termo",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Terminal moderno inspirado no Warp, com ligaduras, imagens e atalho para o Claude Code",
   "private": true,
   "type": "module",
