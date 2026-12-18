@@ -1,6 +1,6 @@
 //! Agentes, situação e uso do Claude Code (agents.rs, agent_status.rs, usage.rs).
 
-use crate::{agent_status, agents, claude_account, usage};
+use crate::{agent_status, agents, claude_account, claude_commands, usage};
 
 /// Agentes (`.claude/agents`) do projeto da pasta e do usuário, para abrir o Claude com um papel.
 #[tauri::command]
@@ -50,4 +50,16 @@ pub async fn claude_tab_account(id: u32) -> Option<String> {
 #[tauri::command]
 pub async fn claude_handoff(id: u32) -> Option<claude_account::Handoff> {
     claude_account::handoff(id)
+}
+
+/// Comandos de barra próprios (`commands/*.md`) do projeto da pasta e da conta em que roda o Claude da aba `id`;
+/// antes de a sessão começar, vale a conta escolhida no Termo.
+#[tauri::command]
+pub async fn claude_commands(id: u32, cwd: Option<String>) -> Vec<claude_commands::SlashCommand> {
+    let cwd = cwd.map(std::path::PathBuf::from).filter(|p| p.is_dir() && !crate::paths::is_network_path(&p.to_string_lossy()));
+    let account = agent_status::session_transcript(id)
+        .as_deref()
+        .and_then(claude_account::dir_of_transcript)
+        .unwrap_or_else(|| claude_account::read().active);
+    claude_commands::list(cwd.as_deref(), Some(std::path::Path::new(&account)))
 }

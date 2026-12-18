@@ -1,5 +1,5 @@
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
-import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
+import { Menu, MenuContent, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator, MenuTrigger } from '@ui-sdk/react/menu'
 import type { ITheme } from '@xterm/xterm'
 import {
   Check,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 import { type CSSProperties, useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
-import { menuContent, menuItem } from '../../lib/ui'
+import { menuContent, menuItem, menuSeparator } from '../../lib/ui'
 import { useDocumentVisible } from '../../lib/useDocumentVisible'
 import type { GitInfo } from '../../shared/types'
 import { ClawdStage, hasScene } from '../agent-status/ClawdStage'
@@ -42,9 +42,11 @@ import {
   QUICK_COMMANDS,
   REMOTE_CONTROL,
   SHIFT_TAB,
+  type SlashCommand,
   VOICE_MODES,
 } from './claude'
 import { useBarCollapsed } from './useBarCollapsed'
+import { useRecentCommands } from './useRecentCommands'
 
 const POLL_MS = 3000
 const groupLabel = 'px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.04em] text-muted uppercase'
@@ -90,6 +92,8 @@ export function ClaudeBar({
 }: Props) {
   const [line, setLine] = useState<ClaudeLine | null>(null)
   const [collapsed, setCollapsed] = useBarCollapsed()
+  const [recent, addRecent] = useRecentCommands()
+  const [custom, setCustom] = useState<SlashCommand[]>([])
 
   const windowShown = useDocumentVisible()
   useEffect(() => {
@@ -137,6 +141,26 @@ export function ClaudeBar({
         ? tone('yellow')
         : tone('green')
     : undefined
+  // Comandos do menu: os rápidos, os da conta/projeto e os recentes, com o texto de cada um para a seção Recentes.
+  const known = new Map<string, { label: string; hint: string }>([
+    ...QUICK_COMMANDS.map((c) => [c.command, { label: c.label, hint: c.hint }] as const),
+    ...custom.map(
+      (c) => [c.command, { label: c.description || c.command, hint: c.project ? 'do projeto' : 'da conta' }] as const,
+    ),
+  ])
+  const run = (command: string) => {
+    addRecent(command)
+    onCommand(command)
+  }
+  const commandItem = (command: string, label: string, hint: string) => (
+    <MenuItem key={command} className={menuItem} onSelect={() => run(command)}>
+      <span className="w-24 flex-none truncate font-mono text-[12px] text-accent">{command}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate">{label}</span>
+        {hint && <span className="truncate text-[11px] text-muted">{hint}</span>}
+      </span>
+    </MenuItem>
+  )
   const menuProps = { side: 'top' as const, align: 'start' as const, sideOffset: 6, collisionPadding: 8 }
 
   /**
@@ -262,26 +286,49 @@ export function ClaudeBar({
             <span className="truncate">{permission ?? 'Permissões'}</span>
           </button>
 
-          <Menu>
+          <Menu
+            onOpenChange={(open) =>
+              open && ptyId != null && void ipc.claudeCommands(ptyId, dir).then(setCustom, () => setCustom([]))
+            }
+          >
             <MenuTrigger className={`${chip} text-text`} disabled={busy} title={waitTitle ?? 'Comandos do Claude'}>
               <Slash aria-hidden size={12} className="flex-none text-muted" />
               <span>Comandos</span>
               <ChevronDown aria-hidden size={12} className="flex-none opacity-60" />
             </MenuTrigger>
             <MenuContent
-              className={`${menuContent} max-w-[min(380px,90vw)]`}
+              className={`${menuContent} max-h-[min(480px,70vh)] max-w-[min(380px,90vw)] overflow-y-auto`}
               {...menuProps}
               aria-label="Comandos do Claude"
             >
-              {QUICK_COMMANDS.map((c) => (
-                <MenuItem key={c.command} className={menuItem} onSelect={() => onCommand(c.command)}>
-                  <span className="w-18 flex-none font-mono text-[12px] text-accent">{c.command}</span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span>{c.label}</span>
-                    <span className="truncate text-[11px] text-muted">{c.hint}</span>
-                  </span>
-                </MenuItem>
-              ))}
+              {recent.length > 0 && (
+                <>
+                  <MenuGroup>
+                    <MenuGroupLabel className={groupLabel}>Recentes</MenuGroupLabel>
+                    {recent.map((c) => commandItem(c, known.get(c)?.label ?? c, known.get(c)?.hint ?? ''))}
+                  </MenuGroup>
+                  <MenuSeparator className={menuSeparator} />
+                </>
+              )}
+              <MenuGroup>
+                <MenuGroupLabel className={groupLabel}>Rápidos</MenuGroupLabel>
+                {QUICK_COMMANDS.map((c) => commandItem(c.command, c.label, c.hint))}
+              </MenuGroup>
+              {custom.length > 0 && (
+                <>
+                  <MenuSeparator className={menuSeparator} />
+                  <MenuGroup>
+                    <MenuGroupLabel className={groupLabel}>Da conta e do projeto</MenuGroupLabel>
+                    {custom.map((c) =>
+                      commandItem(
+                        c.command,
+                        known.get(c.command)?.label ?? c.command,
+                        known.get(c.command)?.hint ?? '',
+                      ),
+                    )}
+                  </MenuGroup>
+                </>
+              )}
             </MenuContent>
           </Menu>
 

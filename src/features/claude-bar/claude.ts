@@ -50,6 +50,21 @@ export const QUICK_COMMANDS = [
   { command: '/resume', label: 'Retomar outra conversa', hint: 'lista as conversas anteriores' },
 ] as const
 
+/** Comando de barra próprio (`commands/*.md` da conta ou do projeto), de src-tauri/src/claude_commands.rs. */
+export interface SlashCommand {
+  command: string
+  description: string
+  project: boolean
+}
+
+/** Quantos comandos a seção Recentes guarda. */
+export const RECENT_MAX = 5
+
+/** Recentes com `command` na frente, sem repetir e no máximo [RECENT_MAX]. */
+export function pushRecent(list: readonly string[], command: string): string[] {
+  return [command, ...list.filter((c) => c !== command)].slice(0, RECENT_MAX)
+}
+
 /**
  * Modos do ditado por voz (`/voice [hold|tap|off]`; só em contas do claude.ai). O Claude Code grava pelo
  * microfone do Windows e transcreve na caixa de mensagem.

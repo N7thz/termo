@@ -2,6 +2,7 @@ mod agent_status;
 mod agents;
 mod ai;
 mod claude_account;
+mod claude_commands;
 mod boot_color;
 mod browser;
 mod cli;
@@ -218,6 +219,7 @@ pub fn run() {
             commands::claude::claude_accounts,
             commands::claude::set_claude_account,
             commands::claude::claude_tab_account,
+            commands::claude::claude_commands,
             commands::claude::claude_handoff,
             commands::claude::claude_line,
             commands::claude::claude_session,

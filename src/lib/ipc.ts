@@ -7,7 +7,7 @@ import { listen } from '@tauri-apps/api/event'
 import type { BrowserBounds } from '../features/browser/types'
 import type { ClaudeAccounts } from '../features/claude-account/account'
 import type { Handoff } from '../features/claude-account/handoff'
-import type { ClaudeLine } from '../features/claude-bar/claude'
+import type { ClaudeLine, SlashCommand } from '../features/claude-bar/claude'
 import type { CliReply, CliRequest } from '../features/cli/cli'
 import type { FileDiff, ReviewStatus } from '../features/code-review/diff'
 import type { CommitDetail, LogPage, Stash } from '../features/code-review/history'
@@ -171,6 +171,8 @@ export const ipc = {
   setClaudeAccount: (dir: string) => invoke<ClaudeAccounts>('set_claude_account', { dir }),
   /** Pasta da conta em que roda o Claude da aba (`id` do pty); `null` sem Claude. */
   claudeTabAccount: (id: number) => invoke<string | null>('claude_tab_account', { id }),
+  /** Comandos de barra próprios (`commands/*.md`) do projeto da pasta e da conta do Claude da aba. */
+  claudeCommands: (id: number, cwd: string | null) => invoke<SlashCommand[]>('claude_commands', { id, cwd }),
   /** Conversa, pasta, estado e última resposta do Claude da aba, para continuar a sessão em outra conta. */
   claudeHandoff: (id: number) => invoke<Handoff | null>('claude_handoff', { id }),
   /** A conta foi trocada pelo `termo conta`. */
