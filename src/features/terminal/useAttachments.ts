@@ -26,6 +26,9 @@ export function useAttachments() {
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [attachError, setAttachError] = useState<string | null>(null)
   const [dropping, setDropping] = useState(false)
+  /** Imagens coladas ainda sendo salvas (a faixa mostra o carregando). */
+  const [pasting, setPasting] = useState(0)
+  const pastingRef = useRef(0)
   const insertPathsRef = useRef<(paths: string[]) => void>(() => {})
   const insertTextRef = useRef<(text: string) => void>(() => {})
   const pasteImageRef = useRef<() => void>(() => {})
@@ -74,6 +77,8 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     /** Imagem copiada (print): vira um PNG temporário. No Claude a tecla de colar imagem anexa; aqui só a miniatura. */
     pasteImageRef.current = () => {
       if (claudeRef.current) pty.send(imagePasteKey(navigator.userAgent))
+      pastingRef.current += 1
+      setPasting(pastingRef.current)
       ipc
         .clipboardSaveImage()
         .then((path) => {
@@ -82,6 +87,10 @@ ${warn(`não foi possível copiar: ${err}`)}`),
           else insertPathsRef.current([path])
         })
         .catch((err) => setAttachError(`Não deu para salvar a imagem colada: ${String(err)}`))
+        .finally(() => {
+          pastingRef.current = Math.max(0, pastingRef.current - 1)
+          setPasting(pastingRef.current)
+        })
     }
     const pasteClipboard = () => {
       ipc
@@ -131,5 +140,5 @@ ${warn(`não foi possível copiar: ${err}`)}`),
     }
   }
 
-  return { attachments, attachError, dropping, insertTextRef, clear, remove, dismissError, attach }
+  return { attachments, attachError, dropping, pasting, pastingRef, insertTextRef, clear, remove, dismissError, attach }
 }

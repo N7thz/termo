@@ -12,6 +12,8 @@ export interface KeyContext {
   blocks: Pick<CommandBlocks, 'hasSelection' | 'perform' | 'clearSelection'>
   kindRef: MutableRefObject<SessionKind>
   claudeRef: MutableRefObject<boolean>
+  /** Imagens coladas ainda sendo salvas: o Enter do Claude espera. */
+  pastingRef: MutableRefObject<number>
   historyReadyRef: MutableRefObject<boolean>
   suggestionsRef: MutableRefObject<PathSuggestion[]>
   openHistory: () => void
@@ -82,6 +84,11 @@ export function handleTerminalKey(e: KeyboardEvent, c: KeyContext): boolean {
   if (c.claudeRef.current && e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
     e.preventDefault()
     if (!c.pty.exited) c.pty.send('\x1b\r')
+    return false
+  }
+  // Enter no Claude com imagem colada ainda sendo salva: a mensagem iria sem ela. A faixa mostra "Colando imagem…".
+  if (c.claudeRef.current && e.key === 'Enter' && c.pastingRef.current > 0) {
+    e.preventDefault()
     return false
   }
   const ctrl = e.ctrlKey && !e.altKey

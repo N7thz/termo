@@ -341,6 +341,7 @@ export function TerminalView(props: TerminalViewProps) {
         blocks,
         kindRef,
         claudeRef,
+        pastingRef: attachments.pastingRef,
         historyReadyRef: input.historyReadyRef,
         suggestionsRef: suggest.suggestionsRef,
         openHistory: () => input.openHistoryRef.current(),
@@ -539,6 +540,7 @@ export function TerminalView(props: TerminalViewProps) {
         <AttachmentStrip
           items={attachments.attachments}
           error={attachments.attachError}
+          pasting={attachments.pasting}
           onDismiss={attachments.remove}
           onDismissError={attachments.dismissError}
         />

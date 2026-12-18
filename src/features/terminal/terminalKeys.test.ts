@@ -21,6 +21,7 @@ const context = (over: Partial<KeyContext> = {}) =>
     blocks: { hasSelection: () => false, perform: mock(), clearSelection: mock() },
     kindRef: { current: 'shell' },
     claudeRef: { current: false },
+    pastingRef: { current: 0 },
     historyReadyRef: { current: false },
     suggestionsRef: { current: [] },
     openHistory: mock(),
@@ -54,6 +55,14 @@ test('Shift+Enter quebra a linha só com o Claude rodando', () => {
   const c = context({ claudeRef: { current: true } })
   expect(handleTerminalKey(key({ key: 'Enter', shiftKey: true }), c)).toBe(false)
   expect(c.pty.send).toHaveBeenCalledWith('\x1b\r')
+})
+
+test('Enter no Claude espera a imagem colada ser salva', () => {
+  const c = context({ claudeRef: { current: true }, pastingRef: { current: 1 } })
+  expect(handleTerminalKey(key({ key: 'Enter' }), c)).toBe(false)
+  c.pastingRef.current = 0
+  expect(handleTerminalKey(key({ key: 'Enter' }), c)).toBe(true)
+  expect(handleTerminalKey(key({ key: 'Enter' }), context({ pastingRef: { current: 1 } }))).toBe(true)
 })
 
 test('atalhos do painel', () => {

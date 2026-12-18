@@ -13,12 +13,15 @@ type Thumb = { state: 'ok'; src: string } | { state: 'error' }
 export function AttachmentStrip({
   items,
   error,
+  pasting = 0,
   onDismiss,
   onDismissError,
 }: {
   items: readonly Attachment[]
   /** Aviso curto (falha ao salvar a imagem colada, por exemplo). */
   error: string | null
+  /** Imagens coladas ainda sendo salvas: cada uma vira um cartão carregando. */
+  pasting?: number
   onDismiss: (path: string) => void
   onDismissError: () => void
 }) {
@@ -44,7 +47,7 @@ export function AttachmentStrip({
     }
   }, [items])
 
-  if (items.length === 0 && !error) return null
+  if (items.length === 0 && !error && pasting === 0) return null
 
   return (
     <section
@@ -89,6 +92,19 @@ export function AttachmentStrip({
           </div>
         )
       })}
+      {Array.from({ length: pasting }, (_, i) => (
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: cartões iguais, sem identidade própria
+          key={i}
+          className="flex h-12 flex-none items-center gap-2 rounded-[9px] border border-hairline bg-surface pr-3 pl-1 text-[12px] text-muted shadow-[inset_0_1px_0_var(--highlight)]"
+          role="status"
+        >
+          <span className="grid size-10 flex-none place-items-center rounded-[6px] bg-field">
+            <LoaderCircle aria-hidden size={15} className="animate-spin motion-reduce:animate-none" />
+          </span>
+          Colando imagem…
+        </div>
+      ))}
       {error && (
         <p
           className="m-0 flex flex-none items-center gap-1.5 rounded-[9px] border border-hairline bg-surface px-2 py-1 text-[12px] text-claude"
