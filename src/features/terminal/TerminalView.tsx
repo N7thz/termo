@@ -272,12 +272,15 @@ export function TerminalView(props: TerminalViewProps) {
     highlightsRef.current = highlights
     openSearchRef.current = () => setSearch(searchAddon)
 
-    loadLigatures(term)
-    const disposeWebgl = attachWebgl(term, {
-      visibleRef,
-      attachRef: attachWebglRef,
-      disposed: () => pty.disposed,
-    })
+    // Modo batata: renderizador DOM (sem atlas de texturas do WebGL) e sem ligaduras (lê a fonte inteira).
+    if (!settings.potatoMode) loadLigatures(term)
+    const disposeWebgl = settings.potatoMode
+      ? () => undefined
+      : attachWebgl(term, {
+          visibleRef,
+          attachRef: attachWebglRef,
+          disposed: () => pty.disposed,
+        })
 
     quickLayers.attach(term, wrap)
     const bookmarks = attachBookmarks(term, wrap)

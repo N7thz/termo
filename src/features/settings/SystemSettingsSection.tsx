@@ -88,6 +88,24 @@ export function SystemSettingsSection({ settings, onChange, switchClass, thumbCl
 
       <TrayFields settings={settings} onChange={onChange} switchClass={switchClass} thumbClass={thumbClass} />
 
+      <Field className="flex flex-col gap-1 text-[13px] tracking-[0.005em]">
+        <span className={ROW}>
+          <FieldLabel>Modo batata</FieldLabel>
+          <Switch
+            className={switchClass}
+            checked={settings.potatoMode}
+            onCheckedChange={(potatoMode) => onChange({ potatoMode })}
+          >
+            <SwitchThumb className={thumbClass} />
+          </Switch>
+        </span>
+        <FieldDescription className="m-0 text-[11px] text-muted">
+          O mínimo de memória: a interface fica sempre no modo de pouca memória e as abas novas guardam 1.000 linhas,
+          sem aceleração de vídeo, imagens no terminal, ligaduras nem cursor piscando. Para valer em todas as abas,
+          reabra o Termo.
+        </FieldDescription>
+      </Field>
+
       {toggle('Procurar atualização ao abrir', settings.autoUpdate, (autoUpdate) => onChange({ autoUpdate }))}
       <UpdateCheck />
     </section>

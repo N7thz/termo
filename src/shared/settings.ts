@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dimOldBlocks: true,
   customThemes: [],
   statusItems: [],
+  potatoMode: false,
   setupDone: false,
 }
 

@@ -63,6 +63,7 @@
     },
     "oscClipboard": true,
     "oscNotifications": true,
+    "potatoMode": false,
     "profiles": [
       {
         "agent": "",

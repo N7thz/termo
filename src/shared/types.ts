@@ -71,6 +71,8 @@ export interface Settings {
   customThemes: TerminalScheme[]
   /** Itens próprios da barra de status (um comando rodado de tempos em tempos); até 10. */
   statusItems: StatusItem[]
+  /** Modo batata: o mínimo de memória (WebView2 enxuto; nas abas novas, histórico curto, sem WebGL, imagens nem ligaduras). */
+  potatoMode: boolean
   /** O assistente de primeiro acesso já foi visto (concluído ou pulado). */
   setupDone: boolean
 }

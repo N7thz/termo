@@ -21,10 +21,11 @@ export function createTerminal(host: HTMLElement, settings: Settings, theme: ITh
     lineHeight: LINE_HEIGHT.shell,
     // Caracteres que se sobrepõem à célula seguinte (alguns ícones e setas) encolhem para caber nela.
     rescaleOverlappingGlyphs: true,
-    cursorBlink: true,
+    // Modo batata: sem piscar (acorda a renderização) e com histórico curto (cada linha guardada custa memória).
+    cursorBlink: !settings.potatoMode,
     cursorStyle: 'bar',
     allowProposedApi: true,
-    scrollback: 10000,
+    scrollback: settings.potatoMode ? 1000 : 10000,
     theme: withRuler(theme),
     // Fundo transparente quando há imagem de fundo atrás do terminal (features/background).
     allowTransparency: isTranslucent(theme.background),
@@ -50,7 +51,9 @@ export function createTerminal(host: HTMLElement, settings: Settings, theme: ITh
   const wrappedUrls = registerWrappedUrlLinks(term, (url, e) => openLink(url, e.ctrlKey || e.metaKey))
   term.loadAddon(new WebLinksAddon((e, uri) => isPrimaryClick(e) && openLink(uri, e.ctrlKey || e.metaKey)))
   // Imagens: Sixel (chafa, img2sixel) e protocolo inline do iTerm2 (imgcat).
-  term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, enableSizeReports: true }))
+  // Fora do modo batata: o cache de imagens chega a 128 MB por aba.
+  if (!settings.potatoMode)
+    term.loadAddon(new ImageAddon({ sixelSupport: true, iipSupport: true, enableSizeReports: true }))
 
   const searchAddon = new SearchAddon()
   term.loadAddon(searchAddon)

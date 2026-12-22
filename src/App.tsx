@@ -91,7 +91,7 @@ export function App() {
   const { theme, terminalTheme, diffColors } = useAppearance(settings, panels.previewTheme)
   const { saveSettings, updateSettings } = useSaveSettings(setSettings)
   const notifier = useNotifier(settings.notifications)
-  useBackgroundMemory()
+  useBackgroundMemory(settings.potatoMode)
   const inbox = useInbox({ persist: IS_MAIN_WINDOW, commandSecs: settings.notifications.commandSecs })
   const installedShells = useShells()
   const sshHosts = useSshHosts()

@@ -83,7 +83,11 @@ export const SECTIONS: Section[] = [
   { id: 'workflows', label: 'Workflows', keys: ['workflows'] },
   { id: 'layouts', label: 'Layouts salvos', keys: ['layouts'] },
   { id: 'statusItems', label: 'Itens da barra de status', keys: ['statusItems'] },
-  { id: 'system', label: 'Avisos e sistema', keys: ['notifications', 'usage', 'globalHotkey', 'tray', 'autoUpdate'] },
+  {
+    id: 'system',
+    label: 'Avisos e sistema',
+    keys: ['notifications', 'usage', 'globalHotkey', 'tray', 'autoUpdate', 'potatoMode'],
+  },
   { id: 'keybindings', label: 'Atalhos de teclado', keys: ['keybindings'] },
 ]
 

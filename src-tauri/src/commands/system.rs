@@ -13,11 +13,12 @@ pub async fn memory_usage() -> memory::MemoryUsage {
 
 /// Janela entrou ou saiu do segundo plano. Com o modo leve ligado, em segundo plano o WebView2 vai para
 /// o modo de pouca memória e a memória ociosa volta ao Windows; ao voltar, o WebView2 volta ao normal.
-/// Devolve o uso depois (em segundo plano, já com a memória devolvida).
+/// No modo batata o WebView2 fica sempre no modo de pouca memória. Devolve o uso depois.
 #[tauri::command]
 pub async fn memory_background(window: tauri::WebviewWindow, settings: State<'_, SettingsStore>, hidden: bool) -> Result<memory::MemoryUsage, ()> {
-    let light = settings.get().tray.light_background;
-    memory::set_webview_low(&window, hidden && light);
+    let s = settings.get();
+    let light = s.tray.light_background || s.potato_mode;
+    memory::set_webview_low(&window, (hidden && light) || s.potato_mode);
     Ok(if hidden && light { memory::trim() } else { memory::usage() })
 }
 

@@ -9,7 +9,8 @@ const RETRIM_MS = 5 * 60_000
  * WebView2 no modo de pouca memória e devolve ao Windows a memória ociosa do Termo e das abas (se a
  * opção estiver ligada). Ao voltar, o WebView2 volta ao normal.
  */
-export function useBackgroundMemory() {
+export function useBackgroundMemory(potato: boolean) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o Rust lê o modo batata das configurações; `potato` só reaplica
   useEffect(() => {
     let timer: number | undefined
     const apply = () => {
@@ -18,12 +19,14 @@ export function useBackgroundMemory() {
       window.clearInterval(timer)
       if (hidden) timer = window.setInterval(() => void ipc.memoryBackground(true).catch(() => undefined), RETRIM_MS)
     }
+    // Também ao abrir e ao trocar o modo batata, que deixa o WebView2 no modo de pouca memória mesmo à vista.
+    apply()
     document.addEventListener('visibilitychange', apply)
     return () => {
       document.removeEventListener('visibilitychange', apply)
       window.clearInterval(timer)
     }
-  }, [])
+  }, [potato])
 }
 
 /** "1,2 GB", "640 MB". */

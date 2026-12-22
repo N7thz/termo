@@ -117,6 +117,9 @@ pub struct Settings {
     pub custom_themes: Vec<CustomTheme>,
     /// Itens próprios da barra de status: um comando que roda de tempos em tempos (status_items.rs).
     pub status_items: Vec<StatusItem>,
+    /// Modo batata: o mínimo de memória. WebView2 sempre no modo de pouca memória e, nas abas novas,
+    /// histórico curto, sem WebGL, sem imagens no terminal e sem ligaduras.
+    pub potato_mode: bool,
     /// Bateria do uso do Claude na barra de título.
     pub usage: UsageSettings,
     /// O assistente de primeiro acesso já foi visto (concluído ou pulado). Sem `settings.json` vale `false`
@@ -170,6 +173,7 @@ impl Default for Settings {
             dim_old_blocks: true,
             custom_themes: Vec::new(),
             status_items: Vec::new(),
+            potato_mode: false,
             usage: UsageSettings::default(),
             setup_done: false,
         }
@@ -217,6 +221,7 @@ pub struct SettingsPatch {
     pub sticky_command: Option<bool>,
     pub auto_open_json: Option<bool>,
     pub dim_old_blocks: Option<bool>,
+    pub potato_mode: Option<bool>,
     pub setup_done: Option<bool>,
     /// Substitui a lista inteira de temas importados (validada no apply).
     pub custom_themes: Option<Vec<CustomTheme>>,
@@ -317,6 +322,9 @@ impl Settings {
             if is_valid_shell(v.trim()) {
                 self.default_shell = v.trim().to_string();
             }
+        }
+        if let Some(v) = patch.potato_mode {
+            self.potato_mode = v;
         }
         if let Some(v) = patch.dim_inactive_pane {
             self.dim_inactive_pane = v;
