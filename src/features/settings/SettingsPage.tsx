@@ -11,6 +11,8 @@ import { actionButton } from '../../lib/ui'
 import { CONTRAST_LEVELS } from '../../shared/settings'
 import type { Settings } from '../../shared/types'
 import { BackgroundSettingsSection } from '../background/BackgroundSettingsSection'
+import { LinkAppField } from '../browser/LinkAppField'
+import { openLink } from '../browser/links'
 import { ConfigTransferSection } from '../config-io/ConfigTransferSection'
 import { HighlightSettingsSection } from '../highlights/HighlightSettingsSection'
 import { ShellSettingsSection } from '../shell-profiles/ShellSettingsSection'
@@ -317,12 +319,7 @@ export function SettingsPage({
                 checked={settings.historySearch}
                 onChange={(historySearch) => save({ historySearch })}
               />
-              <Toggle
-                label="Abrir links num painel ao lado"
-                description="Ctrl+clique faz o contrário: abre no navegador padrão (ou no painel, se desligado)."
-                checked={settings.linkTarget === 'panel'}
-                onChange={(on) => save({ linkTarget: on ? 'panel' : 'browser' })}
-              />
+              <LinkAppField value={settings.linkApp} onChange={(linkApp) => save({ linkApp })} inputClass={INPUT} />
               <Toggle
                 label="Comando fixo no topo"
                 description="Quando a saída de um comando passa da tela, o comando fica preso em cima, com o estado e a duração. O clique volta a ele."
@@ -592,7 +589,10 @@ export function ClaudeStartToggle({
             <RefreshCw size={13} aria-hidden />
             Verificar de novo
           </Button>
-          <Button className={`${actionButton} text-[12.5px] text-muted`} onClick={() => void ipc.openUrl(CLAUDE_DOCS)}>
+          <Button
+            className={`${actionButton} text-[12.5px] text-muted`}
+            onClick={(e) => openLink(CLAUDE_DOCS, e.ctrlKey)}
+          >
             <ExternalLink size={13} aria-hidden />
             Outras formas de instalar
           </Button>

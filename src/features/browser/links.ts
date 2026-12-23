@@ -1,9 +1,10 @@
 /**
- * Decide onde um link do terminal abre: no painel ao lado ou no navegador padrão.
- * O terminal chama `openLink`; o `BrowserPanel` assina os pedidos e informa a preferência atual.
+ * Decide onde um link abre: no painel do Termo, num navegador ou perguntando (menu "Abrir com").
+ * Quem tem um link chama `openLink`; o `BrowserPanel` e o `OpenWithMenu` assinam os pedidos.
  */
 import { ipc } from '../../lib/ipc'
-import type { LinkTarget } from './types'
+import { errorText, toast } from '../../lib/toast'
+import type { LinkApp } from '../../shared/types'
 
 export interface LinkRequest {
   url: string
@@ -11,36 +12,57 @@ export interface LinkRequest {
   id: number
 }
 
-let target: LinkTarget = 'panel'
-let panelMounted = false
+let preferred: LinkApp = 'ask'
 let nextId = 1
-const listeners = new Set<(req: LinkRequest) => void>()
+let openPanel: ((req: LinkRequest) => void) | null = null
+let askWhere: ((url: string) => void) | null = null
 
-/** O destino do clique: `invert` (Ctrl+clique) troca painel por navegador e vice-versa. */
-export function resolveTarget(preferred: LinkTarget, invert: boolean, panelAvailable: boolean): LinkTarget {
-  const chosen = invert ? (preferred === 'panel' ? 'browser' : 'panel') : preferred
-  return chosen === 'panel' && !panelAvailable ? 'browser' : chosen
+/** O destino do clique: `choose` (Ctrl+clique) sempre pergunta; sem painel ou menu na tela, o navegador padrão. */
+export function resolveApp(app: LinkApp, choose: boolean, hasPanel: boolean, hasMenu: boolean): LinkApp {
+  const chosen = choose ? 'ask' : app
+  if ((chosen === 'ask' && !hasMenu) || (chosen === 'panel' && !hasPanel)) return 'browser'
+  return chosen
 }
 
-export function openLink(url: string, invert = false) {
-  if (resolveTarget(target, invert, panelMounted && listeners.size > 0) === 'browser') {
-    void ipc.openUrl(url)
-    return
+export function openLink(url: string, choose = false) {
+  openLinkIn(url, resolveApp(preferred, choose, openPanel !== null, askWhere !== null))
+}
+
+export function openLinkIn(url: string, app: LinkApp) {
+  if (app === 'ask') askWhere?.(url)
+  else if (app === 'panel') openPanel?.({ url, id: nextId++ })
+  else void openOutside(url, app)
+}
+
+async function openOutside(url: string, app: LinkApp) {
+  if (app.startsWith('app:')) {
+    try {
+      return await ipc.openUrl(url, app.slice(4))
+    } catch (err) {
+      toast.warning('Não deu para abrir no navegador escolhido', {
+        description: `${errorText(err)}. Abrindo no navegador padrão.`,
+      })
+    }
   }
-  const req = { url, id: nextId++ }
-  for (const fn of listeners) fn(req)
+  await ipc.openUrl(url).catch((err) => toast.error('Não deu para abrir o link', { description: errorText(err) }))
 }
 
-/** Usado pelo painel: recebe os pedidos e mantém a preferência em dia. */
+/** Usado pelo painel: recebe os links que abrem nele. */
 export function connectPanel(onRequest: (req: LinkRequest) => void) {
-  listeners.add(onRequest)
-  panelMounted = true
+  openPanel = onRequest
   return () => {
-    listeners.delete(onRequest)
-    panelMounted = listeners.size > 0
+    openPanel = null
   }
 }
 
-export function setLinkTarget(value: LinkTarget) {
-  target = value
+/** Usado pelo menu "Abrir com": recebe os links em que é preciso perguntar. */
+export function connectMenu(onAsk: (url: string) => void) {
+  askWhere = onAsk
+  return () => {
+    askWhere = null
+  }
+}
+
+export function setLinkApp(value: LinkApp) {
+  preferred = value
 }

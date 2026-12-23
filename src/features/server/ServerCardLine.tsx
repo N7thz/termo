@@ -21,8 +21,8 @@ const link =
 
 interface Props {
   info: ServerInfo
-  /** Abre o endereço: no painel ao lado ou, com `invert` (Ctrl+clique), no navegador. */
-  onOpen?: (url: string, invert: boolean) => void
+  /** Abre o endereço: com `choose` (Ctrl+clique), pergunta em qual app. */
+  onOpen?: (url: string, choose: boolean) => void
   /** Leva à linha do primeiro erro, na aba. */
   onJumpError?: () => void
 }
@@ -63,7 +63,7 @@ export function ServerCardLine({ info, onOpen, onJumpError }: Props) {
               data-no-drag
               tabIndex={-1}
               className={`${link} flex-none`}
-              title={`${info.urls.join('\n')}\nClique: abre ao lado · Ctrl+clique: no navegador`}
+              title={`${info.urls.join('\n')}\nClique: abre · Ctrl+clique: escolher o app`}
               aria-label={`Abrir ${first}`}
               onClick={(e) => {
                 e.stopPropagation()

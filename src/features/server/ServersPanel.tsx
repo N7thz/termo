@@ -170,7 +170,7 @@ export function ServersPanel({ servers, className, onOpenTab, onAction }: Props)
             aria-label={first ? `Abrir ${first}` : 'Sem endereço ainda'}
             aria-disabled={!first || settled || undefined}
             title={
-              first ? `Abrir ${displayUrl(first)}\nClique: ao lado · Ctrl+clique: no navegador` : 'Sem endereço ainda'
+              first ? `Abrir ${displayUrl(first)}\nClique: abre · Ctrl+clique: escolher o app` : 'Sem endereço ainda'
             }
             onClick={(e) => {
               if (!first) return

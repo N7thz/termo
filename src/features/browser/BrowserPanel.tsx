@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowRight, ExternalLink, Globe, LoaderCircle, RotateCw, X }
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { currentZoom } from '../settings/interfaceSize'
-import { connectPanel, type LinkRequest, setLinkTarget } from './links'
-import type { BrowserBounds, BrowserEvent, LinkTarget } from './types'
+import { connectPanel, type LinkRequest } from './links'
+import type { BrowserBounds, BrowserEvent } from './types'
 import { splitUrl } from './url'
 
 const MIN_WIDTH = 320
@@ -57,7 +57,7 @@ function boundsOf(el: HTMLElement): BrowserBounds {
  * área `viewport`; este componente só desenha a barra de ferramentas e mantém o webview no lugar.
  * Sem página aberta, não ocupa espaço.
  */
-export function BrowserPanel({ linkTarget }: { linkTarget: LinkTarget }) {
+export function BrowserPanel() {
   const [request, setRequest] = useState<LinkRequest | null>(null)
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')
@@ -66,7 +66,6 @@ export function BrowserPanel({ linkTarget }: { linkTarget: LinkTarget }) {
   const viewport = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
 
-  useEffect(() => setLinkTarget(linkTarget), [linkTarget])
   useEffect(() => connectPanel(setRequest), [])
 
   useEffect(() => {

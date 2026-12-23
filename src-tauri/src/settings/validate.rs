@@ -19,6 +19,16 @@ pub fn is_valid_shell(s: &str) -> bool {
     }
 }
 
+/// `ask` (perguntar), `panel` (painel do Termo), `browser` (padrão do Windows) ou `app:<id>` (um navegador instalado).
+pub(super) fn is_valid_link_app(s: &str) -> bool {
+    match s {
+        "ask" | "panel" | "browser" => true,
+        _ => s.strip_prefix("app:").is_some_and(|id| {
+            (1..=255).contains(&id.len()) && !id.chars().any(|c| c.is_control() || c == '\\')
+        }),
+    }
+}
+
 pub(super) fn is_hex_color(c: &str) -> bool {
     c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|c| c.is_ascii_hexdigit())
 }

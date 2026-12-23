@@ -4,6 +4,9 @@ import type { TerminalScheme } from '../features/theme/derive'
 
 export type SessionKind = 'shell' | 'claude'
 
+/** `app:<id>` é um navegador de `ipc.browsers()`. */
+export type LinkApp = 'ask' | 'panel' | 'browser' | `app:${string}`
+
 export interface Settings {
   /** Abre a primeira aba já rodando o Claude Code. */
   startWithClaude: boolean
@@ -21,8 +24,8 @@ export interface Settings {
   layout: LayoutSettings
   /** Perfis (como no Dia): cada um com as suas abas, cor de moldura, pasta inicial e pastas fixadas. */
   profiles: Profile[]
-  /** Onde os links do terminal abrem: painel ao lado ou navegador do sistema (Ctrl+clique faz o contrário). */
-  linkTarget: 'panel' | 'browser'
+  /** Onde os links abrem: perguntar, painel do Termo, padrão do Windows ou um navegador (Ctrl+clique sempre pergunta). */
+  linkApp: LinkApp
   /** Tamanho da interface (zoom do webview, com a fonte do terminal compensada). */
   interfaceSize: 'small' | 'medium' | 'large'
   /** Reabre as abas, grupos e divisões de cada perfil ao abrir o app. */

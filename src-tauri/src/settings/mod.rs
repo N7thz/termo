@@ -34,7 +34,7 @@ use notifications::{COMMAND_SECS_MAX, COMMAND_SECS_MIN};
 use profiles::{default_profiles, sanitize_profiles};
 use status_items::sanitize_status_items;
 use themes::sanitize_custom_themes;
-use validate::is_valid_theme_id;
+use validate::{is_valid_link_app, is_valid_theme_id};
 use workflows::sanitize_workflows;
 
 use std::collections::BTreeMap;
@@ -66,8 +66,8 @@ pub struct Settings {
     pub layout: LayoutSettings,
     /// Perfis (como no Dia): cada um com as suas abas, cor de moldura, pasta inicial e pastas fixadas.
     pub profiles: Vec<Profile>,
-    /// Onde os links do terminal abrem: `panel` (painel ao lado) ou `browser` (navegador do sistema).
-    pub link_target: String,
+    /// Onde os links abrem (veja `is_valid_link_app`). Ocupou o lugar do antigo `linkTarget`, que não sabia perguntar.
+    pub link_app: String,
     /// Tamanho da interface: `small`, `medium` ou `large` (zoom do webview).
     pub interface_size: String,
     /// Reabre as abas, grupos e divisões de cada perfil ao abrir o app.
@@ -149,7 +149,7 @@ impl Default for Settings {
             highlights: HighlightSettings::default(),
             layout: LayoutSettings::default(),
             profiles: default_profiles(),
-            link_target: "panel".into(),
+            link_app: "ask".into(),
             interface_size: "medium".into(),
             restore_session: true,
             input_editor: false,
@@ -194,7 +194,7 @@ pub struct SettingsPatch {
     pub layout: Option<LayoutSettings>,
     /// Substitui a lista inteira de perfis (validada no apply).
     pub profiles: Option<Vec<Profile>>,
-    pub link_target: Option<String>,
+    pub link_app: Option<String>,
     pub interface_size: Option<String>,
     pub restore_session: Option<bool>,
     pub input_editor: Option<bool>,
@@ -273,9 +273,9 @@ impl Settings {
                 self.interface_size = v;
             }
         }
-        if let Some(v) = patch.link_target {
-            if v == "panel" || v == "browser" {
-                self.link_target = v;
+        if let Some(v) = patch.link_app {
+            if is_valid_link_app(&v) {
+                self.link_app = v;
             }
         }
         if let Some(v) = patch.restore_session {
@@ -405,8 +405,8 @@ impl SettingsStore {
                 // Arquivo editado à mão pode trazer valores fora da faixa.
                 s.font_size = s.font_size.clamp(FONT_MIN, FONT_MAX);
                 s.profiles = sanitize_profiles(std::mem::take(&mut s.profiles));
-                if s.link_target != "panel" && s.link_target != "browser" {
-                    s.link_target = "panel".into();
+                if !is_valid_link_app(&s.link_app) {
+                    s.link_app = "ask".into();
                 }
                 if !INTERFACE_SIZES.contains(&s.interface_size.as_str()) {
                     s.interface_size = "medium".into();
@@ -629,19 +629,20 @@ mod tests {
     }
 
     #[test]
-    fn accepts_only_known_link_targets() {
+    fn accepts_only_known_link_apps() {
         let mut s = Settings::default();
-        assert_eq!(s.link_target, "panel");
-        s.apply(SettingsPatch {
-            link_target: Some("browser".into()),
-            ..Default::default()
-        });
-        assert_eq!(s.link_target, "browser");
-        s.apply(SettingsPatch {
-            link_target: Some("arc".into()),
-            ..Default::default()
-        });
-        assert_eq!(s.link_target, "browser");
+        assert_eq!(s.link_app, "ask");
+        for ok in ["panel", "browser", "app:Google Chrome", "ask", "app:Vivaldi.DHHM5"] {
+            s.apply(SettingsPatch { link_app: Some(ok.into()), ..Default::default() });
+            assert_eq!(s.link_app, ok);
+        }
+        for bad in ["arc", "app:", r"app:..\outra", ""] {
+            s.apply(SettingsPatch { link_app: Some(bad.into()), ..Default::default() });
+            assert_eq!(s.link_app, "app:Vivaldi.DHHM5");
+        }
+        // Arquivo de antes do menu "Abrir com": volta a perguntar.
+        let old: Settings = serde_json::from_str(r#"{"linkTarget":"panel"}"#).unwrap();
+        assert_eq!(old.link_app, "ask");
     }
 
     #[test]

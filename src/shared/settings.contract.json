@@ -53,7 +53,7 @@
       "statusBar": true
     },
     "layouts": [],
-    "linkTarget": "panel",
+    "linkApp": "ask",
     "minimumContrast": 1.0,
     "notifications": {
       "claude": true,

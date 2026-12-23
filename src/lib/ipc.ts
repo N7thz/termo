@@ -4,7 +4,7 @@
  */
 import { Channel, invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import type { BrowserBounds } from '../features/browser/types'
+import type { BrowserBounds, InstalledBrowser } from '../features/browser/types'
 import type { ClaudeAccounts } from '../features/claude-account/account'
 import type { Handoff } from '../features/claude-account/handoff'
 import type { ClaudeLine, SlashCommand } from '../features/claude-bar/claude'
@@ -245,7 +245,9 @@ export const ipc = {
   /** "Salvar como" de um bloco exportado; devolve o caminho gravado ou `null` se cancelou. */
   exportSave: (name: string, ext: 'txt' | 'md' | 'png', data: Uint8Array) =>
     invoke<string | null>('export_save', { name, ext, data: Array.from(data) }),
-  openUrl: (url: string) => invoke<void>('open_url', { url }),
+  /** Sem `browser` (id de `browsers`), abre no navegador padrão do Windows. */
+  openUrl: (url: string, browser?: string) => invoke<void>('open_url', { url, browser }),
+  browsers: () => invoke<InstalledBrowser[]>('browsers_list'),
 
   /** Painel de navegador ao lado do terminal (webview nativo posicionado em `bounds`, em pixels lógicos). */
   browserOpen: (url: string, bounds: BrowserBounds) => invoke<void>('browser_open', { url, bounds }),

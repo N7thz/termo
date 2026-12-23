@@ -4,7 +4,7 @@ use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
 use super::blocking;
-use crate::{editor, viewer};
+use crate::{browsers, editor, viewer};
 
 /// Abre um arquivo citado na saída: VS Code na linha/coluna; sem VS Code, o app padrão do arquivo.
 #[tauri::command]
@@ -86,10 +86,20 @@ pub async fn open_folder(app: AppHandle, path: String) -> Result<(), String> {
     app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Navegadores instalados, o padrão do Windows primeiro.
 #[tauri::command]
-pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
+pub async fn browsers_list() -> Vec<browsers::Browser> {
+    browsers::installed()
+}
+
+/// Abre o link no navegador `browser` (id de `browsers_list`); sem ele, no padrão do Windows.
+#[tauri::command]
+pub fn open_url(app: AppHandle, url: String, browser: Option<String>) -> Result<(), String> {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
         return Err("só links http(s) podem ser abertos".into());
+    }
+    if let Some(id) = browser {
+        return browsers::open(&id, &url);
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }

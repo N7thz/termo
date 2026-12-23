@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
     { id: 'trabalho', name: 'Trabalho', color: 'green', cwd: '', pinned: [], agent: '' },
     { id: 'pessoal', name: 'Pessoal', color: 'yellow', cwd: '', pinned: [], agent: '' },
   ],
-  linkTarget: 'panel',
+  linkApp: 'ask',
   interfaceSize: 'medium',
   restoreSession: true,
   inputEditor: false,

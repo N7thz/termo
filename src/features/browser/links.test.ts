@@ -1,20 +1,21 @@
 import { expect, test } from 'bun:test'
-import { resolveTarget } from './links'
+import { resolveApp } from './links'
 import { splitUrl } from './url'
 
-test('clique normal segue a preferência', () => {
-  expect(resolveTarget('panel', false, true)).toBe('panel')
-  expect(resolveTarget('browser', false, true)).toBe('browser')
+test('clique normal segue a configuração', () => {
+  for (const app of ['ask', 'panel', 'browser', 'app:Google Chrome'] as const)
+    expect(resolveApp(app, false, true, true)).toBe(app)
 })
 
-test('Ctrl+clique faz o contrário', () => {
-  expect(resolveTarget('panel', true, true)).toBe('browser')
-  expect(resolveTarget('browser', true, true)).toBe('panel')
+test('Ctrl+clique sempre pergunta', () => {
+  expect(resolveApp('panel', true, true, true)).toBe('ask')
+  expect(resolveApp('app:Google Chrome', true, true, true)).toBe('ask')
 })
 
-test('sem painel na tela, tudo vai para o navegador', () => {
-  expect(resolveTarget('panel', false, false)).toBe('browser')
-  expect(resolveTarget('browser', true, false)).toBe('browser')
+test('sem painel ou menu na tela, vai para o navegador padrão', () => {
+  expect(resolveApp('panel', false, false, true)).toBe('browser')
+  expect(resolveApp('ask', false, true, false)).toBe('browser')
+  expect(resolveApp('app:Google Chrome', true, true, false)).toBe('browser')
 })
 
 test('endereço separado em host e resto', () => {

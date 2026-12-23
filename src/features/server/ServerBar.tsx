@@ -8,8 +8,8 @@ interface Props {
   info: ServerInfo
   fontFamily: string
   fontSize: number
-  /** Abre o endereço: no painel ao lado ou, com `invert` (Ctrl+clique), no navegador. */
-  onOpen: (url: string, invert: boolean) => void
+  /** Abre o endereço: com `choose` (Ctrl+clique), pergunta em qual app. */
+  onOpen: (url: string, choose: boolean) => void
   onRestart: () => void
   onStop: () => void
   /** Parando há alguns segundos sem sair: encerra o processo à força. */
@@ -115,7 +115,7 @@ export function ServerBar({ info, fontFamily, fontSize, onOpen, onRestart, onSto
           <button
             type="button"
             className={`${chip} min-w-0 flex-[0_1_auto] text-accent`}
-            title={`${first}\nClique: abre ao lado · Ctrl+clique: no navegador`}
+            title={`${first}\nClique: abre · Ctrl+clique: escolher o app`}
             onClick={(e) => onOpen(first, e.ctrlKey || e.metaKey)}
           >
             <span className="min-w-0 truncate">{displayUrl(first)}</span>

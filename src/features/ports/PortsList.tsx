@@ -73,7 +73,7 @@ export function PortsList({ onLeave }: { onLeave: () => void }) {
           type="button"
           className={ICON_BUTTON}
           aria-label={`Abrir ${url}`}
-          title={`Abrir ${url}\nClique: ao lado · Ctrl+clique: no navegador`}
+          title={`Abrir ${url}\nClique: abre · Ctrl+clique: escolher o app`}
           onClick={(e) => {
             onLeave()
             openLink(url, e.ctrlKey || e.metaKey)

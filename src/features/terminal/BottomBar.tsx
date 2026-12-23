@@ -64,7 +64,7 @@ export function BottomBar(p: Props) {
       <ServerBar
         info={p.server}
         {...font}
-        onOpen={(url, invert) => openLink(url, invert)}
+        onOpen={openLink}
         onRestart={() => p.onServerAction('restart')}
         onStop={() => p.onServerAction('stop')}
         onForceStop={() => p.onServerAction('force-stop')}

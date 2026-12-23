@@ -4409,6 +4409,7 @@ dependencies = [
  "webview2-com",
  "which",
  "windows",
+ "windows-registry",
 ]
 
 [[package]]

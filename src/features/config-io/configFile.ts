@@ -66,7 +66,7 @@ export const SECTIONS: Section[] = [
       'shellPredictions',
       'inputEditor',
       'historySearch',
-      'linkTarget',
+      'linkApp',
       'startWithClaude',
       'restoreSession',
       'restoreOutput',

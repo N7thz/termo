@@ -8,6 +8,7 @@ import { type KeyboardEvent, useEffect, useMemo, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { Scroller } from '../../lib/Scroller'
 import { actionButton } from '../../lib/ui'
+import { openLink } from '../browser/links'
 import type { TerminalScheme } from './derive'
 import { filterGallery, rowStep, type SchemeFilter } from './gallery'
 import { addCustomThemes, parseSchemeFile } from './importScheme'
@@ -225,7 +226,7 @@ export function ThemesPage({ value, onChange, onPreview, onClose, customThemes, 
               <button
                 type="button"
                 className="cursor-pointer text-accent underline-offset-2 hover:underline"
-                onClick={() => void ipc.openUrl(credit.source)}
+                onClick={(e) => openLink(credit.source, e.ctrlKey)}
               >
                 fonte
               </button>

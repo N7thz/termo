@@ -504,8 +504,8 @@ export function SessionsPage({
             </Button>
             <Button
               className={smallButton}
-              onClick={() => openLink(PANEL_URL, false)}
-              title="Abrir o painel do coord (127.0.0.1:4747) no painel de navegador"
+              onClick={() => openLink(PANEL_URL)}
+              title="Abrir o painel do coord (127.0.0.1:4747)"
             >
               <ExternalLink aria-hidden size={13} /> Painel completo
             </Button>

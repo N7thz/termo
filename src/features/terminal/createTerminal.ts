@@ -46,7 +46,7 @@ export function createTerminal(host: HTMLElement, settings: Settings, theme: ITh
   term.loadAddon(fit)
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = '11'
-  // Clique abre no painel ao lado ou no navegador, conforme a configuração; Ctrl+clique faz o contrário.
+  // Clique abre no app da configuração (ou pergunta); Ctrl+clique sempre pergunta.
   // Antes do WebLinksAddon: a URL que o programa quebrou em várias linhas ganha dos pedaços dela.
   const wrappedUrls = registerWrappedUrlLinks(term, (url, e) => openLink(url, e.ctrlKey || e.metaKey))
   term.loadAddon(new WebLinksAddon((e, uri) => isPrimaryClick(e) && openLink(uri, e.ctrlKey || e.metaKey)))

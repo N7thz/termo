@@ -36,6 +36,7 @@ log = "0.4"
 # Modo leve em segundo plano (memory.rs): as mesmas versões que o Tauri já usa.
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
+windows-registry = "0.6"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_NetworkManagement_IpHelper",

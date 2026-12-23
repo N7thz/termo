@@ -5,6 +5,7 @@ import { GlowLayer } from './features/background/GlowLayer'
 import { useStartup } from './features/boot/useStartup'
 import { useBroadcast } from './features/broadcast/useBroadcast'
 import { BrowserPanel } from './features/browser/BrowserPanel'
+import { OpenWithMenu } from './features/browser/OpenWithMenu'
 import { continueWithToast } from './features/claude-account/handoff'
 import { useTabAccounts } from './features/claude-account/useTabAccounts'
 import { useAppCli } from './features/cli/useAppCli'
@@ -546,7 +547,8 @@ export function App() {
                     }}
                   />
                 </TerminalStage>
-                <BrowserPanel linkTarget={settings.linkTarget} />
+                <BrowserPanel />
+                <OpenWithMenu linkApp={settings.linkApp} onChange={(linkApp) => updateSettings({ linkApp })} />
                 {reviewOpened.current && (
                   <Suspense fallback={null}>
                     <CodeReviewPanel

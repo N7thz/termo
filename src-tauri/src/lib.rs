@@ -5,6 +5,7 @@ mod claude_account;
 mod claude_commands;
 mod boot_color;
 mod browser;
+mod browsers;
 mod cli;
 mod commands;
 mod config_io;
@@ -200,6 +201,7 @@ pub fn run() {
             commands::viewer::file_reveal,
             commands::viewer::open_folder,
             commands::viewer::open_url,
+            commands::viewer::browsers_list,
             commands::browser::browser_open,
             commands::browser::browser_bounds,
             commands::browser::browser_visible,

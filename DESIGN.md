@@ -189,6 +189,12 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   notas, então o changelog é escrito à mão a partir dos commits (escolhido pelo usuário): versão nova pede uma entrada
   nova na página. 0.2.0–0.2.2 e 0.2.4 não foram publicadas; 0.2.3 aparece como a primeira e 0.2.4 entra na 0.2.5.
   Versões de novembro recolhidas; cada versão tem âncora (`#v0-9-0`). Sem revelar ao rolar: página de consulta.
+- 2026-12-23: menu "Abrir com" nos links (escolhido pelo usuário: perguntar até escolher, com os navegadores
+  instalados). O clique abre um menu junto ao ponteiro, no padrão dos menus de contexto: endereço no topo (host inteiro,
+  o resto cortado), Painel do Termo, navegadores do registro do Windows (o padrão primeiro, marcado "padrão") e "Usar
+  sempre o que eu escolher". Ctrl+clique deixa de inverter o destino e passa a sempre perguntar. Navegador que sumiu ou
+  não abriu: o link vai para o padrão, com aviso. Em Configurações › Terminal, "Abrir links em" troca a chave antiga;
+  quem já usava o Termo volta a ser perguntado uma vez.
 
 ## Open questions
 
