@@ -65,7 +65,8 @@ const TONES: Record<FileTone, string> = {
 }
 
 const WIDTH = 296
-const HEIGHT = 92
+/** Altura com os botões, só para saber se cabe embaixo da linha. */
+const HEIGHT = 98
 const GAP = 4
 
 type State = { state: 'loading' } | { state: 'ok'; info: FileInfo } | { state: 'error'; message: string }
@@ -78,7 +79,7 @@ function errorText(raw: string): string {
 }
 
 const BUTTON =
-  'inline-flex h-6 flex-1 items-center justify-center gap-1.5 rounded-md text-[11.5px] text-muted transition-colors duration-100 hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none'
+  'inline-flex h-7.5 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md text-[12px] text-muted transition-colors duration-100 hover:bg-surface-hover hover:text-text focus-visible:outline-2 focus-visible:outline-accent active:bg-border motion-reduce:transition-none'
 const PRIMARY =
   'bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] hover:text-accent'
 
@@ -124,7 +125,8 @@ export function FileCard({
 
   // Embaixo da linha; sem espaço, em cima. Sempre dentro da área do terminal.
   const below = target.lineBottom + GAP + HEIGHT <= target.height
-  const top = below ? target.lineBottom + GAP : Math.max(GAP, target.lineTop - GAP - HEIGHT)
+  // Em cima, preso pela base: sem os botões (erro, carregando) o card é mais baixo e ainda assim encosta na linha.
+  const place = below ? { top: target.lineBottom + GAP } : { bottom: target.height - target.lineTop + GAP }
   const left = Math.min(Math.max(GAP, target.x - 24), Math.max(GAP, target.width - WIDTH - GAP))
 
   const run = (action: () => Promise<void>, fail: string) => {
@@ -146,8 +148,9 @@ export function FileCard({
     <div
       role="dialog"
       aria-label={`Arquivo ${name}`}
-      className="absolute z-30 flex animate-fade-in flex-col gap-2 rounded-[10px] border border-hairline bg-material-thick p-2.5 font-sans text-[12px] text-text shadow-pop backdrop-blur-[28px] motion-reduce:animate-none reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none"
-      style={{ left, top, width: WIDTH }}
+      // O `before` cobre o vão até a linha: o mouse passa do caminho ao card sem sair dos dois.
+      className="absolute z-30 flex before:absolute before:inset-x-0 before:-inset-y-1.5 before:-z-1 animate-fade-in flex-col gap-2 rounded-[10px] border border-hairline bg-material-thick p-2.5 font-sans text-[12px] text-text shadow-pop backdrop-blur-[28px] motion-reduce:animate-none reduced-transparency:bg-surface reduced-transparency:backdrop-blur-none"
+      style={{ left, ...place, width: WIDTH }}
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
       onMouseDown={(e) => e.stopPropagation()}

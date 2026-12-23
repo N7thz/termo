@@ -6,6 +6,8 @@ import { pathFromSelection } from '../highlights/matchers'
 
 /** Tempo parado num caminho até o card do arquivo aparecer. */
 const FILE_CARD_DELAY = 350
+/** Tempo para o mouse chegar ao card depois de sair do caminho. */
+const HIDE_DELAY = 300
 
 type CardFile = { path: string; line?: number; column?: number }
 
@@ -27,7 +29,13 @@ export function useFileCard() {
   const hideRef = useRef<() => void>(() => {})
   /** Abre o card de arquivo para o texto selecionado (o menu do botão direito). */
   const openSelectionRef = useRef<() => void>(() => {})
-  const close = useCallback(() => setFileCard(null), [])
+  /** O mouse está no card: nada do terminal (saída do link, rolagem, outro link) o fecha ou troca. */
+  const insideRef = useRef(false)
+  const close = useCallback(() => {
+    // O card sai da tela sem avisar que o mouse saiu dele.
+    insideRef.current = false
+    setFileCard(null)
+  }, [])
 
   const attach = ({ term, wrap, shellCwd, tabCwd, claudeRunning, ptyId }: AttachOptions) => {
     let fileShow: ReturnType<typeof setTimeout> | undefined
@@ -38,16 +46,27 @@ export function useFileCard() {
     let menuOpen = false
     // Sai do caminho: o card espera um pouco, para dar tempo de o mouse chegar nele.
     const leave = () => {
+      // O xterm avisa que o mouse saiu do link depois de ele já ter entrado no card.
+      if (insideRef.current) return
       fileSeq++
       clearTimeout(fileShow)
       clearTimeout(fileHide)
-      fileHide = setTimeout(() => setFileCard(null), 200)
+      fileHide = setTimeout(close, HIDE_DELAY)
     }
-    keepRef.current = () => clearTimeout(fileHide)
-    hideRef.current = leave
-    term.onScroll(() => {
+    keepRef.current = () => {
+      insideRef.current = true
+      fileSeq++
       clearTimeout(fileShow)
-      setFileCard(null)
+      clearTimeout(fileHide)
+    }
+    hideRef.current = () => {
+      insideRef.current = false
+      leave()
+    }
+    term.onScroll(() => {
+      if (insideRef.current) return
+      clearTimeout(fileShow)
+      close()
     })
     /** Pasta para resolver um caminho relativo da saída. */
     const fileCwd = async () => {
@@ -98,6 +117,7 @@ export function useFileCard() {
 
     return {
       hover: (m: { path?: string; text: string; line?: number; column?: number }, e: MouseEvent) => {
+        if (insideRef.current) return
         clearTimeout(fileHide)
         clearTimeout(fileShow)
         if (menuOpen) return
@@ -118,7 +138,7 @@ export function useFileCard() {
         if (!open) return
         fileSeq++
         clearTimeout(fileShow)
-        setFileCard(null)
+        close()
       },
       dispose: () => {
         clearTimeout(fileShow)
