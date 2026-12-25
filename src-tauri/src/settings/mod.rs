@@ -72,7 +72,7 @@ pub struct Settings {
     pub interface_size: String,
     /// Reabre as abas, grupos e divisões de cada perfil ao abrir o app.
     pub restore_session: bool,
-    /// Editor de entrada no estilo do Warp (experimental).
+    /// Editor de entrada no estilo do Warp, com o comando colorido enquanto se digita.
     pub input_editor: bool,
     /// Avisos do Windows: Claude esperando você e comandos longos que terminam com a janela sem foco.
     pub notifications: NotificationSettings,
@@ -152,7 +152,7 @@ impl Default for Settings {
             link_app: "ask".into(),
             interface_size: "medium".into(),
             restore_session: true,
-            input_editor: false,
+            input_editor: true,
             notifications: NotificationSettings::default(),
             workflows: Vec::new(),
             global_hotkey: String::new(),

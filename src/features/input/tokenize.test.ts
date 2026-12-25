@@ -46,6 +46,21 @@ describe('tokenize', () => {
     expect(kinds('cd C:\\x\\y')).toEqual(['command:cd', 'path:C:\\x\\y'])
     expect(kinds('ls .\\src')).toEqual(['command:ls', 'path:.\\src'])
   })
+  test('caminho relativo sem .\\ e nome de arquivo', () => {
+    expect(kinds('code src\\App.tsx README.md .env')).toEqual([
+      'command:code',
+      'path:src\\App.tsx',
+      'path:README.md',
+      'path:.env',
+    ])
+    expect(kinds('src\\run.ps1')).toEqual(['command:src\\run.ps1'])
+  })
+  test('site, versão, regex e propriedade não são caminho', () => {
+    expect(kinds('ping google.com')).toEqual(['command:ping'])
+    expect(kinds('nvm use v20.1.0')).toEqual(['command:nvm'])
+    expect(kinds('sls \\d+')).toEqual(['command:sls'])
+    expect(kinds('echo $a.Length')).toEqual(['command:echo', 'variable:$a'])
+  })
   test('comando depois de ; e &&', () => {
     expect(kinds('a; b && c')).toEqual(['command:a', 'operator:;', 'command:b', 'operator:&&', 'command:c'])
   })
@@ -61,6 +76,6 @@ describe('tokenize', () => {
     ])
   })
   test('redirecionamento', () => {
-    expect(kinds('ls > out.txt')).toEqual(['command:ls', 'operator:>'])
+    expect(kinds('ls > out.txt')).toEqual(['command:ls', 'operator:>', 'path:out.txt'])
   })
 })

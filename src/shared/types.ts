@@ -30,7 +30,7 @@ export interface Settings {
   interfaceSize: 'small' | 'medium' | 'large'
   /** Reabre as abas, grupos e divisões de cada perfil ao abrir o app. */
   restoreSession: boolean
-  /** Editor de entrada no estilo do Warp (experimental). */
+  /** Editor de entrada no estilo do Warp, com o comando colorido enquanto se digita. */
   inputEditor: boolean
   /** Avisos do Windows: Claude esperando você e comandos longos que terminam com a janela sem foco. */
   notifications: NotificationSettings

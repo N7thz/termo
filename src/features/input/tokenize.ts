@@ -1,3 +1,5 @@
+import { fileType } from '../files/fileTypes'
+
 /**
  * Tokenizer simples de linha de comando do PowerShell, só para colorir. Sem pretensão de ser um
  * parser: o que importa é que a concatenação dos tokens devolva exatamente o texto de entrada.
@@ -49,6 +51,10 @@ const OPERATOR_START = /^(?:&&|\|\||>>|2>&1|[|;&<>=!+*,(){}[\]])/
 const WORD_BREAK = /[\s|;&<>(){},"']/
 const NUMBER = /^[+-]?(?:0x[0-9a-f]+|\d+(?:\.\d+)?)(?:kb|mb|gb|tb|pb)?$/i
 const WIN_PATH = /^(?:[a-z]:[\\/]|\\\\|\.{1,2}[\\/]|~[\\/]?)/i
+
+/** Argumento que é caminho sem `.\` na frente: `src\App.tsx`, `README.md`. `.com` fica fora: quase sempre é um site. */
+const isFileArg = (word: string) =>
+  /^[\w@.+-]+\\/.test(word) || (word.includes('.') && !/\.com$/i.test(word) && fileType(word).icon !== 'file')
 
 /** Fim da string que começa em `i` (aspa em `text[i]`); aceita `''` e `` `" `` como escape, ou o fim do texto. */
 function stringEnd(text: string, i: number): number {
@@ -115,7 +121,7 @@ export function tokenize(text: string): Token[] {
       const word = text.slice(i, j)
       let type: TokenType
       if (word.startsWith('-') && /^-[a-z_?]/i.test(word) && !expectCommand) type = 'parameter'
-      else if (WIN_PATH.test(word) || (/[/]/.test(word) && !expectCommand)) type = 'path'
+      else if (WIN_PATH.test(word) || (!expectCommand && (word.includes('/') || isFileArg(word)))) type = 'path'
       else if (NUMBER.test(word)) type = 'number'
       else if (expectCommand && KEYWORDS.has(word.toLowerCase())) type = 'keyword'
       else if (expectCommand) type = WIN_PATH.test(word) ? 'path' : 'command'

@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   linkApp: 'ask',
   interfaceSize: 'medium',
   restoreSession: true,
-  inputEditor: false,
+  inputEditor: true,
   notifications: { enabled: true, claude: true, commands: true, commandSecs: 30 },
   usage: { mode: 'session', weekAlert: 25, notify: true },
   workflows: [],

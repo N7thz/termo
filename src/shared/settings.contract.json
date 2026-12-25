@@ -43,7 +43,7 @@
       "uuids": true
     },
     "historySearch": true,
-    "inputEditor": false,
+    "inputEditor": true,
     "interfaceSize": "medium",
     "keybindings": {},
     "layout": {

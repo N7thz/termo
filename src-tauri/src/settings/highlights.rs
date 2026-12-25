@@ -170,6 +170,6 @@ mod tests {
         assert!(s.highlights.log_levels && s.highlights.diffs);
         assert!(s.highlights.timestamps && s.highlights.uuids);
         assert!(s.restore_session);
-        assert!(!s.input_editor);
+        assert!(s.input_editor);
     }
 }
