@@ -331,6 +331,8 @@ export interface LaunchInfo {
   shellName: string
   /** Aba do Claude pedida na linha de comando, além das abas de abertura. */
   launch: ClaudeLaunch | null
+  /** O Termo está rodando como administrador. */
+  elevated: boolean
 }
 
 export interface PathSuggestion {

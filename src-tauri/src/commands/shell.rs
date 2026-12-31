@@ -5,7 +5,7 @@ use tauri::State;
 
 use crate::settings::SettingsStore;
 use crate::shell::{self, CliArgs};
-use crate::{cli, shells, ssh};
+use crate::{cli, elevation, shells, ssh};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -17,6 +17,8 @@ pub struct LaunchInfo {
     shell_name: String,
     /// Aba do Claude pedida na linha de comando (`--title`, `--prompt-file`, `-- <args>`).
     launch: Option<cli::ClaudeLaunch>,
+    /// O Termo está rodando como administrador.
+    elevated: bool,
 }
 
 #[tauri::command]
@@ -28,6 +30,7 @@ pub fn launch_info(cli: State<CliArgs>, settings: State<SettingsStore>) -> Launc
         cwd: cli.cwd.clone().or_else(|| Some(s.default_cwd).filter(|c| !c.is_empty())),
         shell_name: shell::shell_name(&shell::detect_shell()),
         launch: cli.launch.clone(),
+        elevated: elevation::is_elevated(),
     }
 }
 

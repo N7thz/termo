@@ -29,6 +29,7 @@ interface Options {
 export function useStartup(o: Options) {
   const [ready, setReady] = useState(false)
   const [cwd, setCwd] = useState<string>()
+  const [elevated, setElevated] = useState(false)
   /** Aba do Claude pedida na linha de comando da primeira abertura, esperando o app ficar pronto. */
   const pendingLaunch = useRef<ClaudeLaunch | null>(null)
 
@@ -51,6 +52,7 @@ export function useStartup(o: Options) {
             })
             .catch(() => undefined)
         o.setShellName(info.shellName)
+        setElevated(info.elevated)
         setCwd((extra ? windowCwd : info.cwd) ?? undefined)
         const ids = (s.profiles?.length ? s.profiles : DEFAULT_SETTINGS.profiles).map((p) => p.id)
         // Aba pedida na linha de comando (termo.exe --claude --title ...): abre quando o app estiver pronto.
@@ -89,5 +91,5 @@ export function useStartup(o: Options) {
       })
   }, [])
 
-  return { ready, cwd, pendingLaunch }
+  return { ready, cwd, elevated, pendingLaunch }
 }

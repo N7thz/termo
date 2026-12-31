@@ -195,6 +195,14 @@ movimento com mola e respeito a "reduzir movimento". A cor aparece pouco e signi
   sempre o que eu escolher". Ctrl+clique deixa de inverter o destino e passa a sempre perguntar. Navegador que sumiu ou
   não abriu: o link vai para o padrão, com aviso. Em Configurações › Terminal, "Abrir links em" troca a chave antiga;
   quem já usava o Termo volta a ser perguntado uma vez.
+- 2026-12-30: Termo como administrador (escolhido pelo usuário: selo + borda, instância à parte). Selo "Administrador"
+  com escudo no começo da barra de título, nos dois layouts (só o ícone abaixo de 860px), e uma borda de 2px no amarelo do
+  tema em volta da janela, por cima de tudo. O brilho da moldura fica o do tema: todo amarelo virava um marrom que
+  destoava (testado e trocado pelo usuário). Amarelo e não vermelho, que é só falha. O texto do selo usa `--text`, porque o
+  amarelo de alguns temas claros não tem contraste. Selo e borda não dependem do brilho (desligado, contraste
+  alto ou transparência reduzida). Título da janela "Termo (administrador)" no Alt+Tab. A marca é da janela, não da aba: um
+  `sudo` numa aba não muda nada. Com o UAC, o elevado abre ao lado do normal, com sessão e configurações próprias
+  (a primeira abertura copia as do normal).
 
 ## Open questions
 

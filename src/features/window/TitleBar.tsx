@@ -1,5 +1,6 @@
 import { Button } from '@ui-sdk/react/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/react/tooltip'
+import { ShieldAlert } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { actionButton, titleLabel, tooltip } from '../../lib/ui'
 import type { Profile, Settings } from '../../shared/types'
@@ -12,6 +13,8 @@ import { TitleBarStatus } from './TitleBarStatus'
 import { WindowControls } from './WindowControls'
 
 interface Props {
+  /** Termo rodando como administrador: mostra o selo. */
+  elevated: boolean
   layout: Settings['layout']
   profile: Profile
   /** Vai para o perfil seguinte (o botão de perfil, sem a lateral). */
@@ -27,12 +30,24 @@ interface Props {
 }
 
 /** Sem a barra nativa: esta é a barra de título. Arrasta pelo fundo e pelo espaço vazio; duplo clique maximiza. */
-export function TitleBar({ layout, profile, ...p }: Props) {
+export function TitleBar({ elevated, layout, profile, ...p }: Props) {
   return (
     <header
       data-tauri-drag-region
       className="@container/titlebar relative z-5 flex h-10 flex-none items-center gap-2 px-2 select-none"
     >
+      {elevated && (
+        <span
+          data-tauri-drag-region
+          role="img"
+          aria-label="Termo como administrador"
+          title="Termo como administrador: tudo o que roda nas abas tem acesso total ao Windows"
+          className="flex h-6 flex-none items-center gap-1.5 rounded-[7px] border border-(--tone-yellow,var(--text)) bg-[color-mix(in_srgb,var(--tone-yellow,var(--text))_14%,transparent)] px-2 text-[12px] font-[600] text-text"
+        >
+          <ShieldAlert size={13} className="pointer-events-none text-(--tone-yellow,var(--text))" />
+          <span className={`${titleLabel} pointer-events-none`}>Administrador</span>
+        </span>
+      )}
       {!layout.sidebar && (
         <Tooltip>
           <TooltipTrigger

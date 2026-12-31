@@ -12,6 +12,7 @@ mod config_io;
 mod control;
 mod coord;
 mod editor;
+mod elevation;
 mod files;
 mod gitlog;
 mod git;
@@ -60,6 +61,10 @@ pub fn run() {
 
     logging::install_panic_hook();
 
+    let separate = elevation::is_separate();
+    let mut context = tauri::generate_context!();
+    elevation::configure(context.config_mut(), elevation::is_elevated(), separate);
+
     let app = tauri::Builder::default()
         // Antes de tudo: um segundo termo.exe só repassa o argv para este e sai.
         .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
@@ -81,6 +86,14 @@ pub fn run() {
         .plugin(tray::autostart_plugin())
         .setup(move |app| {
             let dir = app.path().app_config_dir()?;
+            if separate {
+                if let Err(e) = elevation::seed_settings(&dir) {
+                    log::warn!("configurações do modo administrador: {e}");
+                }
+                if let Err(e) = elevation::register_notifications(&app.config().identifier) {
+                    log::warn!("avisos do modo administrador: {e}");
+                }
+            }
             let store = SettingsStore::load(&dir);
             let initial = store.get();
             app.manage(store);
@@ -97,8 +110,11 @@ pub fn run() {
                 log::warn!("bandeja: {e}");
             }
             // O registro pode ter sido mudado por fora (Gerenciador de Tarefas): vale o que está salvo.
-            if let Err(e) = tray::apply_autostart(app.handle(), initial.tray.launch_at_login) {
-                log::warn!("início com o Windows: {e}");
+            // O registro é um só: quem manda nele é o Termo normal, não a cópia das configurações do administrador.
+            if !separate {
+                if let Err(e) = tray::apply_autostart(app.handle(), initial.tray.launch_at_login) {
+                    log::warn!("início com o Windows: {e}");
+                }
             }
             // Aberto pelo Windows no login, com "ficar só na bandeja": a janela principal nem aparece.
             if background && initial.tray.starts_hidden() {
@@ -115,7 +131,7 @@ pub fn run() {
             app.manage::<Ptys>(Arc::new(PtyManager::default()));
             app.manage(cli);
             // `termo open/run/tabs/send...` (cliente em cli/) fala com esta instância por 127.0.0.1.
-            if let Err(e) = control::serve(app.handle(), &dir) {
+            if let Err(e) = control::serve(app.handle(), &dir, separate) {
                 log::warn!("controle pela linha de comando: {e}");
             }
             Ok(())
@@ -257,7 +273,7 @@ pub fn run() {
             commands::system::update_check,
             commands::system::update_install,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("falha ao iniciar o Termo");
 
     app.run(|handle, event| {

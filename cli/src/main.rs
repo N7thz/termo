@@ -216,7 +216,8 @@ fn with_own_tab(args: &[String], pty: Option<&str>) -> Vec<String> {
     }
 }
 
-/// `%APPDATA%\dev.termo.app\control.json` (o `app_config_dir` do Tauri). `TERMO_CONTROL` troca o caminho.
+/// `%APPDATA%\dev.termo.app\control.json` (o `app_config_dir` do Tauri). `TERMO_CONTROL` troca o caminho
+/// ou, nas abas do Termo como administrador, traz o próprio JSON.
 fn control_file() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("TERMO_CONTROL") {
         return Some(PathBuf::from(p));
@@ -240,8 +241,16 @@ enum SendError {
     Lost(String),
 }
 
+fn control_info(file: &Path) -> Option<ControlFile> {
+    let raw = match file.to_str() {
+        Some(json) if json.starts_with('{') => json.as_bytes().to_vec(),
+        _ => std::fs::read(file).ok()?,
+    };
+    serde_json::from_slice(&raw).ok()
+}
+
 fn connect(file: &Path) -> Option<(TcpStream, String)> {
-    let info: ControlFile = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    let info = control_info(file)?;
     let addr = SocketAddr::from(([127, 0, 0, 1], info.port));
     Some((TcpStream::connect_timeout(&addr, Duration::from_millis(800)).ok()?, info.token))
 }
@@ -353,6 +362,13 @@ mod tests {
         assert!(!waits(&v(&["edit", "--", "-w"])));
         assert!(!waits(&v(&["run", "--wait"])));
         assert_eq!(with_own_tab(&v(&["edit", "-w", "x"]), Some("4")), v(&["edit", "--pty", "4", "-w", "x"]));
+    }
+
+    #[test]
+    fn control_info_accepts_inline_json() {
+        let info = control_info(Path::new(r#"{"port":4242,"token":"abc","pid":1}"#)).unwrap();
+        assert_eq!((info.port, info.token.as_str()), (4242, "abc"));
+        assert!(control_info(Path::new("nao-existe.json")).is_none());
     }
 
     #[test]

@@ -99,7 +99,7 @@ export function App() {
   const status = useTabStatus(state)
   const { agents } = status
   const { openTab, closeTab, closing } = useOpenTab(dispatch, shellName)
-  const { ready, cwd, pendingLaunch } = useStartup({
+  const { ready, cwd, elevated, pendingLaunch } = useStartup({
     isMain: IS_MAIN_WINDOW,
     windowCwd: WINDOW_CWD,
     dispatch,
@@ -381,6 +381,13 @@ export function App() {
           >
             {/* Brilho do tema nas bordas da janela: atrás da lateral, da barra e das frestas em volta do cartão. */}
             <GlowLayer settings={settings.background} theme={theme} />
+            {/* Como administrador: borda amarela na janela inteira, por cima de tudo e sem pegar cliques. */}
+            {elevated && (
+              <div
+                aria-hidden
+                className="pointer-events-none fixed inset-0 z-[2147483646] border-2 border-(--tone-yellow,var(--text))"
+              />
+            )}
             <SidebarFrame layout={layout}>
               <TabSidebar
                 profiles={profiles}
@@ -444,6 +451,7 @@ export function App() {
             </SidebarFrame>
             <div className="flex min-w-0 flex-1 flex-col">
               <TitleBar
+                elevated={elevated}
                 layout={layout}
                 profile={profile}
                 onNextProfile={() => switchProfile(profiles[(profiles.indexOf(profile) + 1) % profiles.length].id)}

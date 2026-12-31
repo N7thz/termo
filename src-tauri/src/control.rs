@@ -800,16 +800,25 @@ fn new_token() -> String {
 }
 
 /// Sobe o servidor e grava `control.json`. Só a janela principal (primeira instância) chama.
-pub fn serve(app: &AppHandle, config_dir: &Path) -> std::io::Result<()> {
+/// `private` (Termo como administrador): nada vai para o disco, porque um programa comum leria o token e
+/// rodaria comandos elevados; a porta e o token vão só no ambiente das abas.
+pub fn serve(app: &AppHandle, config_dir: &Path, private: bool) -> std::io::Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", 0))?;
     let info = ControlFile { port: listener.local_addr()?.port(), token: new_token(), pid: std::process::id() };
-    std::fs::create_dir_all(config_dir)?;
-    let file = config_dir.join(FILE);
-    write_atomic(&file, &serde_json::to_vec(&info).map_err(std::io::Error::other)?)?;
+    let json = serde_json::to_string(&info).map_err(std::io::Error::other)?;
     app.manage(Arc::new(Pending::default()));
     let bin = app.path().resource_dir().ok().map(|d| d.join("bin")).filter(|d| d.is_dir());
-    let _ = PTY_ENV.set(PtyEnv { control: file.clone(), bin });
-    app.manage(ControlPath(file));
+    let control = if private {
+        json
+    } else {
+        std::fs::create_dir_all(config_dir)?;
+        let file = config_dir.join(FILE);
+        write_atomic(&file, json.as_bytes())?;
+        let control = strip_verbatim(&file);
+        app.manage(ControlPath(file));
+        control
+    };
+    let _ = PTY_ENV.set(PtyEnv { control, bin });
     let app = app.clone();
     std::thread::spawn(move || {
         // Uma thread por conexão, com teto: um processo local abrindo conexões sem parar não esgota o app.
@@ -838,8 +847,9 @@ struct ControlPath(PathBuf);
 
 /// O que os terminais do Termo herdam para o `termo` funcionar dentro deles.
 struct PtyEnv {
-    /// `control.json` desta instância (o Termo de teste usa outro identificador e outra pasta).
-    control: PathBuf,
+    /// `control.json` desta instância (o Termo de teste usa outro identificador e outra pasta), ou o próprio JSON
+    /// no Termo como administrador.
+    control: String,
     /// Pasta do `termo.exe` que veio com o app, posta na frente do PATH.
     bin: Option<PathBuf>,
 }
@@ -851,7 +861,7 @@ static PTY_ENV: std::sync::OnceLock<PtyEnv> = std::sync::OnceLock::new();
 pub fn pty_env(id: u32) -> Vec<(String, String)> {
     let mut vars = vec![("TERMO_PTY".to_string(), id.to_string())];
     let Some(env) = PTY_ENV.get() else { return vars };
-    vars.push(("TERMO_CONTROL".into(), strip_verbatim(&env.control)));
+    vars.push(("TERMO_CONTROL".into(), env.control.clone()));
     if let Some(bin) = &env.bin {
         let path = std::env::var("PATH").unwrap_or_default();
         vars.push(("PATH".into(), format!("{};{path}", strip_verbatim(bin))));
